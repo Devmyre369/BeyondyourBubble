@@ -20,6 +20,7 @@ import ProfileRoute from './features/profile/components/ProfileRoute'
 import ProfileSetupPage from './features/profile/pages/ProfileSetupPage'
 import ProfilePage from './features/profile/pages/ProfilePage'
 import ProfileEditPage from './features/profile/pages/ProfileEditPage'
+import SettingsPage from './features/settings/SettingsPage'
 
 import FeedPage from './features/feed/FeedPage'
 import SavedPage from './features/feed/SavedPage'
@@ -132,6 +133,11 @@ export default function App() {
                 element={<ProfileSetupPage />}
               />
 
+              <Route
+                path="/settings"
+                element={<SettingsPage />}
+              />
+
               <Route element={<ProfileRoute />}>
                 <Route path="/home" element={<FeedPage />} />
 
@@ -174,7 +180,10 @@ export default function App() {
                   element={<NotificationsPage />}
                 />
 
-              <Route path="/handshakes" element={<HandshakesPage />} />
+                <Route
+                  path="/handshakes"
+                  element={<HandshakesPage />}
+                />
 
                 <Route path="/search" element={<SearchPage />} />
 

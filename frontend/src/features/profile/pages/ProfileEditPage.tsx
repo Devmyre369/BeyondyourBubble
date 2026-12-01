@@ -9,7 +9,7 @@ import profileApi, {
 } from '../../../services/profileApi'
 
 import './profile.css'
-import './vibespace.css'
+
 
 const initialForm: CreateProfileData = {
   first_name: '',

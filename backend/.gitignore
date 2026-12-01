@@ -1,2 +1,9 @@
 
 .env
+
+# Local SQLite databases
+*.sqlite3
+*.sqlite3-journal
+
+# Generated test output logs
+testout*.txt

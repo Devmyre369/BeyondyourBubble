@@ -11,7 +11,6 @@ import ProfileConnectionsList from '../components/ProfileConnectionsList'
 import ProfileSections from '../components/ProfileSections'
 import { resolveProfileSection } from '../components/profileSectionUtils'
 
-import './vibespace.css'
 
 function initials(firstName: string, lastName: string) {
   return `${firstName.charAt(0)}${lastName.charAt(0)}`.trim().toUpperCase()

@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.utils import timezone
@@ -800,3 +801,86 @@ class ProfileImageAPITests(APITestCase):
 
         self.assertEqual(response.status_code, 400)
         mock_upload.assert_not_called()
+
+
+# ==================================================
+# AUTHENTICATION RATE LIMITING TESTS
+# ==================================================
+
+@patch.dict(
+    "rest_framework.throttling.ScopedRateThrottle.THROTTLE_RATES",
+    {
+        "login": "1/minute",
+        "signup": "1/minute",
+        "signup_verify": "1/minute",
+        "password_reset": "1/minute",
+        "password_reset_confirm": "1/minute",
+    },
+)
+class AuthenticationThrottleTests(APITestCase):
+
+    AUTH_ENDPOINTS = [
+        "/api/accounts/signup/",
+        "/api/accounts/verify-signup/",
+        "/api/accounts/login/",
+        "/api/accounts/password-reset/",
+        "/api/accounts/password-reset/confirm/",
+    ]
+
+    def setUp(self):
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_authentication_endpoints_enforce_rate_limits(self):
+        """
+        Each authentication endpoint allows one request and rejects
+        the next request with HTTP 429.
+        """
+
+        for endpoint in self.AUTH_ENDPOINTS:
+            with self.subTest(endpoint=endpoint):
+                first_response = self.client.post(
+                    endpoint,
+                    {},
+                    format="json",
+                )
+
+                self.assertNotEqual(
+                    first_response.status_code,
+                    429,
+                    msg=f"First request unexpectedly throttled: {endpoint}",
+                )
+
+                second_response = self.client.post(
+                    endpoint,
+                    {},
+                    format="json",
+                )
+
+                self.assertEqual(
+                    second_response.status_code,
+                    429,
+                    msg=f"Second request was not throttled: {endpoint}",
+                )
+
+    def test_authentication_endpoints_have_independent_throttle_scopes(self):
+        """
+        Requests to one authentication endpoint must not consume
+        the throttle allowance of another endpoint.
+        """
+
+        for endpoint in self.AUTH_ENDPOINTS:
+            with self.subTest(endpoint=endpoint):
+                response = self.client.post(
+                    endpoint,
+                    {},
+                    format="json",
+                )
+
+                self.assertNotEqual(
+                    response.status_code,
+                    429,
+                    msg=f"Another endpoint consumed this scope: {endpoint}",
+                )

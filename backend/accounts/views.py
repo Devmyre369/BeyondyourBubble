@@ -3,8 +3,9 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from rest_framework.parsers import MultiPartParser, FormParser
+
 from rest_framework import status
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -20,7 +21,6 @@ from accounts.serializers import (
     PasswordResetConfirmSerializer,
     ProfileSerializer,
     UserSettingsSerializer,
-
 )
 
 from accounts.services.signup_service import (
@@ -38,6 +38,7 @@ from accounts.services.profile_image_service import (
     upload_profile_image,
     delete_profile_image,
 )
+
 from accounts.services.follow_service import (
     get_profile_statistics,
     is_following,
@@ -78,6 +79,7 @@ def generate_auth_response(user, message):
 class SignupView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_scope = "signup"
 
     def post(self, request):
         serializer = SignupSerializer(data=request.data)
@@ -112,6 +114,7 @@ class SignupView(APIView):
 class VerifySignupView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_scope = "signup_verify"
 
     def post(self, request):
         email = request.data.get("email", "").strip().lower()
@@ -162,6 +165,7 @@ class VerifySignupView(APIView):
 class LoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_scope = "login"
 
     def post(self, request):
         serializer = LoginSerializer(
@@ -181,6 +185,7 @@ class LoginView(APIView):
 class PasswordResetRequestView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_scope = "password_reset"
 
     def post(self, request):
         serializer = PasswordResetRequestSerializer(
@@ -207,6 +212,7 @@ class PasswordResetRequestView(APIView):
 class PasswordResetConfirmView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_scope = "password_reset_confirm"
 
     def post(self, request):
         serializer = PasswordResetConfirmSerializer(
@@ -323,7 +329,6 @@ class MyProfileView(APIView):
         )
 
 
-
 # ==================================================
 # PUBLIC USER PROFILE
 # ==================================================
@@ -344,10 +349,12 @@ class PublicProfileView(APIView):
             Profile.objects.select_related("user"),
             user=user,
         )
+
         is_owner = (
             request.user.is_authenticated
             and request.user.pk == user.pk
         )
+
         if (
             profile.visibility != Profile.Visibility.PUBLIC
             and not is_owner
@@ -365,6 +372,7 @@ class PublicProfileView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
 
 # ==================================================
 # PROFILE IMAGE UPLOAD / DELETE
@@ -498,7 +506,6 @@ class ProfileImageView(APIView):
             )
 
 
-
 # ==================================================
 # USER SETTINGS VIEWS
 # ==================================================
@@ -510,7 +517,9 @@ class UserSettingsView(APIView):
         settings_obj, _ = UserSettings.objects.get_or_create(
             user=request.user
         )
+
         serializer = UserSettingsSerializer(settings_obj)
+
         return Response(
             {
                 "success": True,
@@ -523,13 +532,16 @@ class UserSettingsView(APIView):
         settings_obj, _ = UserSettings.objects.get_or_create(
             user=request.user
         )
+
         serializer = UserSettingsSerializer(
             settings_obj,
             data=request.data,
             partial=True,
         )
+
         serializer.is_valid(raise_exception=True)
         serializer.save()
+
         return Response(
             {
                 "success": True,
@@ -538,6 +550,10 @@ class UserSettingsView(APIView):
             status=status.HTTP_200_OK,
         )
 
+
+# ==================================================
+# CHANGE PASSWORD
+# ==================================================
 
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
@@ -590,6 +606,10 @@ class ChangePasswordView(APIView):
             status=status.HTTP_200_OK,
         )
 
+
+# ==================================================
+# DELETE ACCOUNT
+# ==================================================
 
 class DeleteAccountView(APIView):
     permission_classes = [IsAuthenticated]

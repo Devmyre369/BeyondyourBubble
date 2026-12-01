@@ -42,6 +42,7 @@ if not SECRET_KEY:
         raise ImproperlyConfigured(
             "DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is disabled."
         )
+
 if not DEBUG and (
     len(SECRET_KEY) < 50
     or SECRET_KEY.startswith("django-insecure-")
@@ -53,13 +54,18 @@ if not DEBUG and (
 
 
 def env_list(name, default=""):
-    return [value.strip() for value in os.environ.get(name, default).split(",") if value.strip()]
+    return [
+        value.strip()
+        for value in os.environ.get(name, default).split(",")
+        if value.strip()
+    ]
 
 
 ALLOWED_HOSTS = env_list(
     "DJANGO_ALLOWED_HOSTS",
     "localhost,127.0.0.1,[::1]" if DEBUG else "",
 )
+
 if not DEBUG and not ALLOWED_HOSTS:
     raise ImproperlyConfigured(
         "DJANGO_ALLOWED_HOSTS must list the production API hostnames."
@@ -106,8 +112,6 @@ INSTALLED_APPS = [
     "accounts",
     "hubs",
     "search",
-    # BYB applications
-
     "events",
     "vibespace",
 ]
@@ -212,6 +216,35 @@ AUTH_PASSWORD_VALIDATORS = [
 
 
 # --------------------------------------------------
+# CACHE CONFIGURATION
+# --------------------------------------------------
+
+REDIS_URL = os.environ.get("REDIS_URL", "").strip()
+
+if not DEBUG and not REDIS_URL:
+    raise ImproperlyConfigured(
+        "REDIS_URL must be configured in production for shared rate limiting."
+    )
+
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "TIMEOUT": 60 * 60,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "byb-rate-limit-cache",
+            "TIMEOUT": 60 * 60,
+        }
+    }
+
+
+# --------------------------------------------------
 # DJANGO REST FRAMEWORK
 # --------------------------------------------------
 
@@ -222,6 +255,22 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.ScopedRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "login": os.environ.get("THROTTLE_LOGIN", "5/minute"),
+        "signup": os.environ.get("THROTTLE_SIGNUP", "3/hour"),
+        "signup_verify": os.environ.get(
+            "THROTTLE_SIGNUP_VERIFY", "5/minute"
+        ),
+        "password_reset": os.environ.get(
+            "THROTTLE_PASSWORD_RESET", "3/hour"
+        ),
+        "password_reset_confirm": os.environ.get(
+            "THROTTLE_PASSWORD_RESET_CONFIRM", "5/minute"
+        ),
+    },
 }
 
 
@@ -250,7 +299,9 @@ CORS_ALLOWED_ORIGINS = [
         "http://localhost:5173,http://127.0.0.1:5173" if DEBUG else "",
     ),
 ]
+
 CORS_ALLOW_CREDENTIALS = False
+
 CSRF_TRUSTED_ORIGINS = env_list(
     "CSRF_TRUSTED_ORIGINS",
     "http://localhost:5173,http://127.0.0.1:5173" if DEBUG else "",
@@ -262,17 +313,21 @@ CSRF_TRUSTED_ORIGINS = env_list(
 # --------------------------------------------------
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 SECURE_SSL_REDIRECT = os.environ.get(
     "SECURE_SSL_REDIRECT", "false" if DEBUG else "true",
 ).strip().lower() in {"1", "true", "yes", "on"}
+
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 X_FRAME_OPTIONS = "DENY"
+
 SECURE_HSTS_SECONDS = int(
     os.environ.get("SECURE_HSTS_SECONDS", "0" if DEBUG else "31536000")
 )
+
 SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
 SECURE_HSTS_PRELOAD = not DEBUG
 
@@ -287,20 +342,27 @@ EMAIL_BACKEND = os.environ.get(
     if DEBUG
     else "django.core.mail.backends.smtp.EmailBackend",
 )
+
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").strip().lower() in {
     "1", "true", "yes", "on",
 }
+
 EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "false").strip().lower() in {
     "1", "true", "yes", "on",
 }
+
 EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "10"))
+
 DEFAULT_FROM_EMAIL = os.environ.get(
-    "DEFAULT_FROM_EMAIL", "BYB <no-reply@localhost>" if DEBUG else "",
+    "DEFAULT_FROM_EMAIL",
+    "BYB <no-reply@localhost>" if DEBUG else "",
 )
+
 if not DEBUG and (
     EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend"
     or not EMAIL_HOST
@@ -331,6 +393,7 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
@@ -339,6 +402,7 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
+
 WHITENOISE_MANIFEST_STRICT = False
 
 

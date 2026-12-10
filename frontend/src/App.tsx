@@ -138,9 +138,11 @@ export default function App() {
                 element={<SettingsPage />}
               />
 
-              <Route element={<ProfileRoute />}>
-                <Route path="/home" element={<FeedPage />} />
+              {/* Feed is accessible without completing a profile. */}
+              <Route path="/home" element={<FeedPage />} />
 
+              {/* These routes still require an existing profile. */}
+              <Route element={<ProfileRoute />}>
                 <Route path="/saved" element={<SavedPage />} />
 
                 <Route

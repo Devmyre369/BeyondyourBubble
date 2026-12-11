@@ -1,3 +1,4 @@
+
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
@@ -9,6 +10,7 @@ from accounts.views import (
     SignupView,
     VerifySignupView,
     LoginView,
+    LogoutView,
     PasswordResetRequestView,
     PasswordResetConfirmView,
     MyProfileView,
@@ -44,6 +46,8 @@ urlpatterns = [
     ),
 
     path("login/", LoginView.as_view(), name="login"),
+
+    path("logout/", LogoutView.as_view(), name="logout"),
 
     path(
         "password-reset/",
@@ -89,28 +93,70 @@ urlpatterns = [
         {"relationship": "following"},
         name="profile-following",
     ),
-    path("handshakes/", HandshakeRequestCreateView.as_view(), name="handshake-request-create"),
-    path("handshakes/status/<str:username>/", HandshakeStatusView.as_view(), name="handshake-status"),
-    path("handshakes/incoming/", HandshakeListView.as_view(), {"list_type": "incoming"}, name="handshake-incoming"),
-    path("handshakes/outgoing/", HandshakeListView.as_view(), {"list_type": "outgoing"}, name="handshake-outgoing"),
-    path("handshakes/connections/", HandshakeListView.as_view(), {"list_type": "connections"}, name="handshake-connections"),
-    path("handshakes/requests/<uuid:handshake_id>/<str:decision>/", HandshakeResponseView.as_view(), name="handshake-request-action"),
-    path("handshakes/connections/<uuid:handshake_id>/", HandshakeConnectionDetailView.as_view(), name="handshake-connection-detail"),
+
+    path(
+        "handshakes/",
+        HandshakeRequestCreateView.as_view(),
+        name="handshake-request-create",
+    ),
+
+    path(
+        "handshakes/status/<str:username>/",
+        HandshakeStatusView.as_view(),
+        name="handshake-status",
+    ),
+
+    path(
+        "handshakes/incoming/",
+        HandshakeListView.as_view(),
+        {"list_type": "incoming"},
+        name="handshake-incoming",
+    ),
+
+    path(
+        "handshakes/outgoing/",
+        HandshakeListView.as_view(),
+        {"list_type": "outgoing"},
+        name="handshake-outgoing",
+    ),
+
+    path(
+        "handshakes/connections/",
+        HandshakeListView.as_view(),
+        {"list_type": "connections"},
+        name="handshake-connections",
+    ),
+
+    path(
+        "handshakes/requests/<uuid:handshake_id>/<str:decision>/",
+        HandshakeResponseView.as_view(),
+        name="handshake-request-action",
+    ),
+
+    path(
+        "handshakes/connections/<uuid:handshake_id>/",
+        HandshakeConnectionDetailView.as_view(),
+        name="handshake-connection-detail",
+    ),
+
     path(
         "notifications/",
         NotificationListView.as_view(),
         name="notification-list",
     ),
+
     path(
         "notifications/read-all/",
         NotificationReadAllView.as_view(),
         name="notification-read-all",
     ),
+
     path(
         "notifications/unread-count/",
         NotificationUnreadCountView.as_view(),
         name="notification-unread-count",
     ),
+
     path(
         "notifications/<uuid:notification_id>/read/",
         NotificationReadView.as_view(),
@@ -134,11 +180,13 @@ urlpatterns = [
         UserSettingsView.as_view(),
         name="my-settings",
     ),
+
     path(
         "me/change-password/",
         ChangePasswordView.as_view(),
         name="change-password",
     ),
+
     path(
         "me/delete-account/",
         DeleteAccountView.as_view(),

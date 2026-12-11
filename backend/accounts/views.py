@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 
 from accounts.models import Profile, UserSettings
 
@@ -161,7 +162,6 @@ class VerifySignupView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
 
-
 class LoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -180,6 +180,53 @@ class LoginView(APIView):
             generate_auth_response(user, "Login successful."),
             status=status.HTTP_200_OK,
         )
+
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        refresh_token = request.data.get("refresh")
+
+        if not isinstance(refresh_token, str) or not refresh_token:
+            return Response(
+                {
+                    "success": False,
+                    "message": "A valid refresh token is required.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            token = RefreshToken(refresh_token)
+
+            if str(token["user_id"]) != str(request.user.pk):
+                return Response(
+                    {
+                        "success": False,
+                        "message": "Invalid refresh token.",
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+            token.blacklist()
+
+        except (TokenError, KeyError, TypeError):
+            return Response(
+                {
+                    "success": False,
+                    "message": "Invalid or expired refresh token.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            {
+                "success": True,
+                "message": "Logout successful.",
+            },
+            status=status.HTTP_200_OK,
+        )
+
 
 
 class PasswordResetRequestView(APIView):

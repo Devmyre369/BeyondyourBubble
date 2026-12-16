@@ -1,6 +1,5 @@
 
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -8,13 +7,19 @@ import {
 } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import { useTheme } from '../../context/ThemeContext'
 import api from '../../services/api'
+import profileApi, {
+  type ProfileVisibility,
+} from '../../services/profileApi'
 import './settings.css'
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+type ThemeMode = 'dark' | 'light' | 'system'
+type Density = 'comfortable' | 'compact'
+type Permission = 'everyone' | 'registered' | 'connections'
 
 interface UserSettings {
-  theme: 'dark' | 'light' | 'system'
+  theme: ThemeMode
   mute_optional_notifications: boolean
   in_app_notifications: boolean
   email_notifications: boolean
@@ -29,13 +34,12 @@ interface UserSettings {
   vibe_interactions: boolean
   likes_and_comments: boolean
   byb_announcements: boolean
-  profile_visibility: 'everyone' | 'registered' | 'connections'
   discoverable: boolean
-  handshake_permission: 'everyone' | 'registered' | 'connections'
-  vibe_interaction_permission: 'everyone' | 'registered' | 'connections'
+  handshake_permission: Permission
+  vibe_interaction_permission: Permission
   preferred_city: string
   language: 'en'
-  density: 'comfortable' | 'compact'
+  density: Density
 }
 
 interface ChangePasswordForm {
@@ -44,25 +48,50 @@ interface ChangePasswordForm {
   confirm_password: string
 }
 
-// ─── API helpers ──────────────────────────────────────────────────────────────
+type SettingsSection =
+  | 'general'
+  | 'notifications'
+  | 'privacy'
+  | 'interactions'
+  | 'security'
+  | 'account'
+  | 'danger'
 
 const settingsApi = {
-  get: () =>
-    api.get<{ success: boolean; settings: UserSettings }>('/accounts/me/settings/').then((r) => r.data.settings),
+  get: async (): Promise<UserSettings> => {
+    const response = await api.get<{
+      success: boolean
+      settings: UserSettings
+    }>('/accounts/me/settings/')
 
-  update: (data: Partial<UserSettings>) =>
-    api.patch<{ success: boolean; settings: UserSettings }>('/accounts/me/settings/', data).then((r) => r.data.settings),
+    return response.data.settings
+  },
 
-  changePassword: (data: { current_password: string; new_password: string }) =>
-    api.post('/accounts/me/change-password/', data).then((r) => r.data),
+  update: async (
+    data: Partial<UserSettings>,
+  ): Promise<UserSettings> => {
+    const response = await api.patch<{
+      success: boolean
+      settings: UserSettings
+    }>('/accounts/me/settings/', data)
+
+    return response.data.settings
+  },
+
+  changePassword: (data: ChangePasswordForm) =>
+    api.post('/accounts/me/change-password/', data),
 
   deleteAccount: (password: string) =>
-    api
-      .post('/accounts/me/delete-account/', { password, confirmation: 'DELETE' })
-      .then((r) => r.data),
+    api.post('/accounts/me/delete-account/', {
+      password,
+      confirmation: 'DELETE',
+    }),
 }
 
-function extractApiError(err: unknown, fallback: string): string {
+function extractApiError(
+  err: unknown,
+  fallback: string,
+): string {
   if (
     err &&
     typeof err === 'object' &&
@@ -78,7 +107,11 @@ function extractApiError(err: unknown, fallback: string): string {
 
     for (const value of Object.values(data)) {
       if (Array.isArray(value)) {
-        messages.push(...value.filter((v): v is string => typeof v === 'string'))
+        messages.push(
+          ...value.filter(
+            (item): item is string => typeof item === 'string',
+          ),
+        )
       } else if (typeof value === 'string') {
         messages.push(value)
       }
@@ -90,41 +123,191 @@ function extractApiError(err: unknown, fallback: string): string {
   return fallback
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
+const sections: {
+  id: SettingsSection
+  label: string
+  description: string
+}[] = [
+  {
+    id: 'general',
+    label: 'General',
+    description: 'Appearance and regional preferences',
+  },
+  {
+    id: 'notifications',
+    label: 'Notifications',
+    description: 'Choose what updates reach you',
+  },
+  {
+    id: 'privacy',
+    label: 'Privacy',
+    description: 'Control profile visibility and discovery',
+  },
+  {
+    id: 'interactions',
+    label: 'Interactions',
+    description: 'Manage who can contact you',
+  },
+  {
+    id: 'security',
+    label: 'Security',
+    description: 'Manage your password',
+  },
+  {
+    id: 'account',
+    label: 'Account',
+    description: 'Your account information and session',
+  },
+  {
+    id: 'danger',
+    label: 'Danger zone',
+    description: 'Permanently remove your account',
+  },
+]
 
-type Tab = 'preferences' | 'password' | 'danger'
+const notificationOptions: {
+  key: keyof UserSettings
+  label: string
+  description: string
+}[] = [
+  {
+    key: 'in_app_notifications',
+    label: 'In-app notifications',
+    description: 'Receive updates inside BYB.',
+  },
+  {
+    key: 'email_notifications',
+    label: 'Email notifications',
+    description: 'Receive supported notifications by email.',
+  },
+  {
+    key: 'push_notifications',
+    label: 'Push notifications',
+    description: 'Enable push notification preferences.',
+  },
+  {
+    key: 'mute_optional_notifications',
+    label: 'Mute optional notifications',
+    description: 'Mute non-essential notification categories.',
+  },
+  {
+    key: 'event_updates',
+    label: 'Event updates',
+    description: 'Updates about events you follow.',
+  },
+  {
+    key: 'event_registration_updates',
+    label: 'Registration updates',
+    description: 'Changes to event registrations.',
+  },
+  {
+    key: 'event_reminders',
+    label: 'Event reminders',
+    description: 'Reminders about upcoming events.',
+  },
+  {
+    key: 'event_cancellations',
+    label: 'Event cancellations',
+    description: 'When an event is cancelled.',
+  },
+  {
+    key: 'hub_announcements',
+    label: 'Club announcements',
+    description: 'Announcements from organisations and communities.',
+  },
+  {
+    key: 'hub_activity',
+    label: 'Club activity',
+    description: 'Updates about community activity.',
+  },
+  {
+    key: 'handshake_requests',
+    label: 'Handshake requests',
+    description: 'When someone sends you a Handshake request.',
+  },
+  {
+    key: 'vibe_interactions',
+    label: 'Vibe interactions',
+    description: 'Interactions with your Vibes.',
+  },
+  {
+    key: 'likes_and_comments',
+    label: 'Likes and comments',
+    description: 'Reactions and comments on your content.',
+  },
+  {
+    key: 'byb_announcements',
+    label: 'BYB announcements',
+    description: 'Important platform announcements.',
+  },
+]
+
+function SettingsToggle({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string
+  description: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label className="settings-toggle">
+      <span className="settings-toggle-copy">
+        <span className="settings-toggle-label">{label}</span>
+        <span className="settings-toggle-description">
+          {description}
+        </span>
+      </span>
+
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+
+      <span className="settings-switch" aria-hidden="true" />
+    </label>
+  )
+}
 
 export default function SettingsPage() {
   const navigate = useNavigate()
-  const { logout } = useAuth()
+  const { user, profile, setProfile, logout } = useAuth()
+  const { setTheme } = useTheme()
 
-  const [tab, setTab] = useState<Tab>('preferences')
+  const [activeSection, setActiveSection] =
+    useState<SettingsSection>('general')
 
-  // Preferences state
   const [settings, setSettings] = useState<UserSettings | null>(null)
   const [loadingSettings, setLoadingSettings] = useState(true)
   const [settingsError, setSettingsError] = useState('')
   const [settingsSuccess, setSettingsSuccess] = useState('')
   const [savingSettings, setSavingSettings] = useState(false)
 
-  // Password state
-  const [passwordForm, setPasswordForm] = useState<ChangePasswordForm>({
-    current_password: '',
-    new_password: '',
-    confirm_password: '',
-  })
+  const [visibility, setVisibility] =
+    useState<ProfileVisibility>('public')
+  
+
+  const [passwordForm, setPasswordForm] =
+    useState<ChangePasswordForm>({
+      current_password: '',
+      new_password: '',
+      confirm_password: '',
+    })
+
   const [passwordError, setPasswordError] = useState('')
   const [passwordSuccess, setPasswordSuccess] = useState('')
   const [savingPassword, setSavingPassword] = useState(false)
 
-  // Delete account state
   const [deletePassword, setDeletePassword] = useState('')
   const [deleteError, setDeleteError] = useState('')
   const [deletingAccount, setDeletingAccount] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
-  const deleteInputRef = useRef<HTMLInputElement>(null)
 
-  // ── Load settings ──────────────────────────────────────────────────────────
+  const deleteInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     let active = true
@@ -132,10 +315,17 @@ export default function SettingsPage() {
     settingsApi
       .get()
       .then((data) => {
-        if (active) setSettings(data)
+        if (!active) return
+
+        setSettings(data)
+        setTheme(data.theme)
       })
-      .catch(() => {
-        if (active) setSettingsError('Unable to load your settings.')
+      .catch((error: unknown) => {
+        if (active) {
+          setSettingsError(
+            extractApiError(error, 'Unable to load your settings.'),
+          )
+        }
       })
       .finally(() => {
         if (active) setLoadingSettings(false)
@@ -144,31 +334,13 @@ export default function SettingsPage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [setTheme])
 
-  // ── Save settings ──────────────────────────────────────────────────────────
-
-  const handleSettingsSubmit = useCallback(
-    async (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault()
-      if (!settings || savingSettings) return
-
-      setSavingSettings(true)
-      setSettingsError('')
-      setSettingsSuccess('')
-
-      try {
-        const updated = await settingsApi.update(settings)
-        setSettings(updated)
-        setSettingsSuccess('Your preferences have been saved.')
-      } catch (err) {
-        setSettingsError(extractApiError(err, 'Unable to save your settings.'))
-      } finally {
-        setSavingSettings(false)
-      }
-    },
-    [settings, savingSettings],
-  )
+  useEffect(() => {
+    if (profile) {
+      setVisibility(profile.visibility)
+    }
+  }, [profile])
 
   function updateSetting<K extends keyof UserSettings>(
     key: K,
@@ -177,13 +349,95 @@ export default function SettingsPage() {
     setSettings((previous) =>
       previous ? { ...previous, [key]: value } : previous,
     )
+
     setSettingsSuccess('')
+    setSettingsError('')
+
+    if (key === 'theme') {
+      setTheme(value as ThemeMode)
+    }
   }
 
-  // ── Change password ────────────────────────────────────────────────────────
-
-  const handlePasswordSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  async function saveSettings(
+    event: FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault()
+
+    if (!settings || savingSettings) return
+
+    setSavingSettings(true)
+    setSettingsError('')
+    setSettingsSuccess('')
+
+    try {
+      let payload: Partial<UserSettings>
+
+      switch (activeSection) {
+        case 'general':
+          payload = {
+            theme: settings.theme,
+            preferred_city: settings.preferred_city,
+            density: settings.density,
+          }
+          break
+
+        case 'notifications':
+          payload = Object.fromEntries(
+            notificationOptions.map(({ key }) => [
+              key,
+              settings[key],
+            ]),
+          ) as Partial<UserSettings>
+          break
+
+        case 'privacy':
+          payload = {
+            discoverable: settings.discoverable,
+          }
+          break
+
+        case 'interactions':
+          payload = {
+            handshake_permission: settings.handshake_permission,
+            vibe_interaction_permission:
+              settings.vibe_interaction_permission,
+          }
+          break
+
+        default:
+          return
+      }
+
+      const updated = await settingsApi.update(payload)
+      setSettings(updated)
+
+      if (activeSection === 'privacy') {
+        if (!profile) {
+          throw new Error('Your profile has not loaded yet.')
+        }
+
+        const updatedProfile = await profileApi.updateProfile({
+          visibility,
+        })
+
+        setProfile(updatedProfile)
+      }
+
+      setSettingsSuccess('Your changes have been saved.')
+    } catch (error) {
+      setSettingsError(
+        extractApiError(error, 'Unable to save your changes.'),
+      )
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
+  async function handlePasswordSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault()
+
     if (savingPassword) return
 
     setPasswordError('')
@@ -199,7 +453,9 @@ export default function SettingsPage() {
       return
     }
 
-    if (passwordForm.new_password !== passwordForm.confirm_password) {
+    if (
+      passwordForm.new_password !== passwordForm.confirm_password
+    ) {
       setPasswordError('New passwords do not match.')
       return
     }
@@ -207,13 +463,10 @@ export default function SettingsPage() {
     setSavingPassword(true)
 
     try {
-      await settingsApi.changePassword({
-        current_password: passwordForm.current_password,
-        new_password: passwordForm.new_password,
-      })
+      await settingsApi.changePassword(passwordForm)
 
       setPasswordSuccess(
-        'Password changed successfully. Please log in again on other devices.',
+        'Password changed successfully. Other devices will need to log in again.',
       )
 
       setPasswordForm({
@@ -221,19 +474,20 @@ export default function SettingsPage() {
         new_password: '',
         confirm_password: '',
       })
-    } catch (err) {
+    } catch (error) {
       setPasswordError(
-        extractApiError(err, 'Unable to change your password.'),
+        extractApiError(error, 'Unable to change your password.'),
       )
     } finally {
       setSavingPassword(false)
     }
   }
 
-  // ── Delete account ─────────────────────────────────────────────────────────
-
-  const handleDeleteAccount = async (event: FormEvent<HTMLFormElement>) => {
+  async function handleDeleteAccount(
+    event: FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault()
+
     if (deletingAccount) return
 
     setDeleteError('')
@@ -249,10 +503,10 @@ export default function SettingsPage() {
       await settingsApi.deleteAccount(deletePassword)
       await logout()
       navigate('/welcome', { replace: true })
-    } catch (err) {
+    } catch (error) {
       setDeleteError(
         extractApiError(
-          err,
+          error,
           'Unable to delete your account. Check your password and try again.',
         ),
       )
@@ -260,200 +514,336 @@ export default function SettingsPage() {
     }
   }
 
-  // ── Render ─────────────────────────────────────────────────────────────────
+  async function handleSignOut() {
+    await logout()
+    navigate('/login', { replace: true })
+  }
+
+  function renderPermissionSelect(
+    label: string,
+    description: string,
+    value: Permission,
+    onChange: (value: Permission) => void,
+  ) {
+    return (
+      <label className="settings-field">
+        <span className="settings-field-copy">
+          <span className="settings-field-label">{label}</span>
+          <span className="settings-field-description">
+            {description}
+          </span>
+        </span>
+
+        <select
+          value={value}
+          onChange={(event) =>
+            onChange(event.target.value as Permission)
+          }
+        >
+          <option value="everyone">Everyone</option>
+          <option value="registered">Registered BYB users</option>
+          <option value="connections">Approved connections</option>
+        </select>
+      </label>
+    )
+  }
+
+  const activeDescription = sections.find(
+    (section) => section.id === activeSection,
+  )?.description
 
   return (
     <main className="settings-page">
       <header className="settings-header">
-        <span className="settings-eyebrow">BEYOND YOUR BUBBLE</span>
-        <h1>Settings</h1>
-        <p>Manage your preferences, security, and account.</p>
+        <div>
+          <span className="settings-eyebrow">
+            BEYOND YOUR BUBBLE
+          </span>
+          <h1>Settings</h1>
+          <p>Manage your preferences, privacy, and account security.</p>
+        </div>
       </header>
 
       <div className="settings-layout">
-        <nav className="settings-nav" aria-label="Settings sections">
-          <button
-            type="button"
-            className={tab === 'preferences' ? 'active' : ''}
-            onClick={() => setTab('preferences')}
-          >
-            Preferences
-          </button>
+        <nav
+          className="settings-nav"
+          aria-label="Settings sections"
+        >
+          <span className="settings-nav-heading">YOUR SETTINGS</span>
 
-          <button
-            type="button"
-            className={tab === 'password' ? 'active' : ''}
-            onClick={() => setTab('password')}
-          >
-            Password
-          </button>
-
-          <button
-            type="button"
-            className={tab === 'danger' ? 'active' : ''}
-            onClick={() => setTab('danger')}
-          >
-            Account
-          </button>
+          {sections.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              className={[
+                'settings-nav-item',
+                activeSection === section.id ? 'active' : '',
+                section.id === 'danger' ? 'danger-link' : '',
+              ].join(' ')}
+              aria-current={
+                activeSection === section.id ? 'page' : undefined
+              }
+              onClick={() => {
+                setActiveSection(section.id)
+                setSettingsError('')
+                setSettingsSuccess('')
+              }}
+            >
+              <span>{section.label}</span>
+              <span className="settings-nav-arrow" aria-hidden="true">
+                →
+              </span>
+            </button>
+          ))}
         </nav>
 
         <div className="settings-content">
+          <header className="settings-content-header">
+            <div>
+              <span className="settings-eyebrow">
+                ACCOUNT PREFERENCES
+              </span>
+              <h2>
+                {sections.find(
+                  (section) => section.id === activeSection,
+                )?.label}
+              </h2>
+              <p>{activeDescription}</p>
+            </div>
+          </header>
 
-          {/* ── Preferences ── */}
+          {settingsError && (
+            <p className="settings-error" role="alert">
+              {settingsError}
+            </p>
+          )}
 
-          {tab === 'preferences' && (
-            <>
-              {loadingSettings ? (
-                <p className="settings-state" role="status">
-                  Loading your settings…
-                </p>
-              ) : settingsError && !settings ? (
-                <p className="settings-error" role="alert">
-                  {settingsError}
-                </p>
-              ) : settings ? (
-                <form onSubmit={(e) => void handleSettingsSubmit(e)}>
-                  {settingsError && (
-                    <p className="settings-error" role="alert">
-                      {settingsError}
-                    </p>
-                  )}
+          {settingsSuccess && (
+            <p className="settings-success" role="status">
+              {settingsSuccess}
+            </p>
+          )}
 
-                  {settingsSuccess && (
-                    <p className="settings-success" role="status">
-                      {settingsSuccess}
-                    </p>
-                  )}
+          {(activeSection === 'general' ||
+            activeSection === 'notifications' ||
+            activeSection === 'privacy' ||
+            activeSection === 'interactions') && (
+            loadingSettings ? (
+              <p className="settings-state" role="status">
+                Loading your settings...
+              </p>
+            ) : settings ? (
+              <form onSubmit={(event) => void saveSettings(event)}>
+                {activeSection === 'general' && (
+                  <section className="settings-panel">
+                    <div className="settings-panel-heading">
+                      <h3>Appearance</h3>
+                      <p>Make BYB feel comfortable to use.</p>
+                    </div>
 
-                  {/* Theme */}
+                    <label className="settings-field">
+                      <span className="settings-field-copy">
+                        <span className="settings-field-label">
+                          Colour theme
+                        </span>
+                        <span className="settings-field-description">
+                          Choose how BYB looks on this device.
+                        </span>
+                      </span>
 
-                  <section className="settings-section">
-                    <h2>Appearance</h2>
-
-                    <label>
-                      Theme
                       <select
                         value={settings.theme}
-                        onChange={(e) =>
-                          updateSetting('theme', e.target.value as UserSettings['theme'])
-                        }
-                      >
-                        <option value="system">System default</option>
-                        <option value="light">Light</option>
-                        <option value="dark">Dark</option>
-                      </select>
-                    </label>
-                  </section>
-
-                  {/* Privacy */}
-
-                  <section className="settings-section">
-                    <h2>Privacy</h2>
-
-                    <label>
-                      Profile visibility
-                      <select
-                        value={settings.profile_visibility}
-                        onChange={(e) =>
+                        onChange={(event) =>
                           updateSetting(
-                            'profile_visibility',
-                            e.target.value as UserSettings['profile_visibility'],
+                            'theme',
+                            event.target.value as ThemeMode,
                           )
                         }
                       >
-                        <option value="everyone">Everyone</option>
-                        <option value="registered">Registered BYB users</option>
-                        <option value="connections">Approved connections</option>
+                        <option value="system">System default</option>
+                        <option value="dark">Dark</option>
+                        <option value="light">Light</option>
                       </select>
                     </label>
 
-                    <div className="settings-toggle-group">
-                      <label className="settings-toggle">
-                        <input
-                          type="checkbox"
-                          checked={settings.discoverable}
-                          onChange={(e) =>
-                            updateSetting('discoverable', e.target.checked)
-                          }
-                        />
-                        Discoverable in search
-                      </label>
+                    <label className="settings-field">
+                      <span className="settings-field-copy">
+                        <span className="settings-field-label">
+                          Display density
+                        </span>
+                        <span className="settings-field-description">
+                          Choose the spacing used across supported interfaces.
+                        </span>
+                      </span>
 
-                      <label className="settings-toggle">
-                        <input
-                          type="checkbox"
-                          checked={settings.handshake_requests}
-                          onChange={(e) =>
-                            updateSetting('handshake_requests', e.target.checked)
-                          }
-                        />
-                        Allow Handshake requests
-                      </label>
+                      <select
+                        value={settings.density}
+                        onChange={(event) =>
+                          updateSetting(
+                            'density',
+                            event.target.value as Density,
+                          )
+                        }
+                      >
+                        <option value="comfortable">Comfortable</option>
+                        <option value="compact">Compact</option>
+                      </select>
+                    </label>
+
+                    <label className="settings-field">
+                      <span className="settings-field-copy">
+                        <span className="settings-field-label">
+                          Preferred city
+                        </span>
+                        <span className="settings-field-description">
+                          Your preferred city for relevant local experiences.
+                        </span>
+                      </span>
+
+                      <input
+                        type="text"
+                        value={settings.preferred_city}
+                        maxLength={100}
+                        placeholder="Enter your city"
+                        onChange={(event) =>
+                          updateSetting(
+                            'preferred_city',
+                            event.target.value,
+                          )
+                        }
+                      />
+                    </label>
+
+                    <div className="settings-note">
+                      Language is currently English on BYB.
                     </div>
                   </section>
+                )}
 
-                  {/* Notifications */}
+                {activeSection === 'notifications' && (
+                  <section className="settings-panel">
+                    <div className="settings-panel-heading">
+                      <h3>Notification preferences</h3>
+                      <p>
+                        Select the updates you want to receive.
+                      </p>
+                    </div>
 
-                  <section className="settings-section">
-                    <h2>Notifications</h2>
-
-                    <div className="settings-toggle-group">
-                      {(
-                        [
-                          ['in_app_notifications', 'In-app notifications'],
-                          ['email_notifications', 'Email notifications'],
-                          ['push_notifications', 'Push notifications'],
-                          ['mute_optional_notifications', 'Mute optional notifications'],
-                          ['event_updates', 'Event updates'],
-                          ['event_registration_updates', 'Event registration updates'],
-                          ['event_reminders', 'Event reminders'],
-                          ['event_cancellations', 'Event cancellations'],
-                          ['hub_announcements', 'Hub announcements'],
-                          ['hub_activity', 'Hub activity'],
-                          ['handshake_requests', 'Handshake requests'],
-                          ['vibe_interactions', 'Vibe interactions'],
-                          ['likes_and_comments', 'Likes and comments'],
-                          ['byb_announcements', 'BYB announcements'],
-                          ['notification_saves', 'Saves on your posts'],
-                          ['notification_shares', 'Shares of your posts'],
-                          ['notification_follows', 'New followers'],
-                          ['notification_revibes', 'Revibes of your posts'],
-                          ['notification_handshakes', 'Handshake requests'],
-                          ['notification_events', 'Event updates'],
-                          ['notification_hubs', 'Hub activity'],
-                        ] as [keyof UserSettings, string][]
-                      ).map(([key, label]) => (
-                        <label key={key} className="settings-toggle">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(settings[key])}
-                            onChange={(e) =>
-                              updateSetting(key, e.target.checked as UserSettings[typeof key])
-                            }
-                          />
-                          {label}
-                        </label>
+                    <div className="settings-toggle-list">
+                      {notificationOptions.map((option) => (
+                        <SettingsToggle
+                          key={option.key}
+                          label={option.label}
+                          description={option.description}
+                          checked={Boolean(settings[option.key])}
+                          onChange={(checked) =>
+                            updateSetting(option.key, checked)
+                          }
+                        />
                       ))}
                     </div>
                   </section>
+                )}
 
-                  <div className="settings-actions">
-                    <button type="submit" disabled={savingSettings}>
-                      {savingSettings ? 'Saving…' : 'Save preferences'}
-                    </button>
-                  </div>
-                </form>
-              ) : null}
-            </>
+                {activeSection === 'privacy' && (
+                  <section className="settings-panel">
+                    <div className="settings-panel-heading">
+                      <h3>Profile visibility</h3>
+                      <p>
+                        Control whether other people can view your profile.
+                      </p>
+                    </div>
+
+                    <label className="settings-field">
+                      <span className="settings-field-copy">
+                        <span className="settings-field-label">
+                          Profile visibility
+                        </span>
+                        <span className="settings-field-description">
+                          Private profiles are restricted by the profile access rules.
+                        </span>
+                      </span>
+
+                      <select
+                        value={visibility}
+                        onChange={(event) =>
+                          setVisibility(
+                            event.target.value as ProfileVisibility,
+                          )
+                        }
+                      >
+                        <option value="public">Public</option>
+                        <option value="private">Private</option>
+                      </select>
+                    </label>
+
+                    <div className="settings-divider" />
+
+                    <SettingsToggle
+                      label="Discoverable in search"
+                      description="Allow people to find your profile through BYB search."
+                      checked={settings.discoverable}
+                      onChange={(checked) =>
+                        updateSetting('discoverable', checked)
+                      }
+                    />
+                  </section>
+                )}
+
+                {activeSection === 'interactions' && (
+                  <section className="settings-panel">
+                    <div className="settings-panel-heading">
+                      <h3>Interaction permissions</h3>
+                      <p>
+                        Choose who can initiate interactions with you.
+                      </p>
+                    </div>
+
+                    {renderPermissionSelect(
+                      'Handshake requests',
+                      'Who can send you a Handshake request?',
+                      settings.handshake_permission,
+                      (value) =>
+                        updateSetting('handshake_permission', value),
+                    )}
+
+                    <div className="settings-divider" />
+
+                    {renderPermissionSelect(
+                      'Vibe interactions',
+                      'Who can interact with your Vibes?',
+                      settings.vibe_interaction_permission,
+                      (value) =>
+                        updateSetting('vibe_interaction_permission', value),
+                    )}
+                  </section>
+                )}
+
+                <div className="settings-actions">
+                  <button
+                    type="submit"
+                    disabled={
+                      savingSettings ||
+                      (activeSection === 'privacy' && !profile)
+                    }
+                  >
+                    {savingSettings ? 'Saving...' : 'Save changes'}
+                  </button>
+                </div>
+              </form>
+            ) : null
           )}
 
-          {/* ── Password ── */}
-
-          {tab === 'password' && (
-            <form onSubmit={(e) => void handlePasswordSubmit(e)}>
-              <section className="settings-section">
-                <h2>Change password</h2>
-                <p>Choose a strong password of at least 8 characters.</p>
+          {activeSection === 'security' && (
+            <form onSubmit={(event) => void handlePasswordSubmit(event)}>
+              <section className="settings-panel">
+                <div className="settings-panel-heading">
+                  <h3>Change password</h3>
+                  <p>
+                    Use a strong password with at least 8 characters.
+                    Other active sessions will be revoked.
+                  </p>
+                </div>
 
                 {passwordError && (
                   <p className="settings-error" role="alert">
@@ -468,49 +858,49 @@ export default function SettingsPage() {
                 )}
 
                 <div className="settings-field-stack">
-                  <label>
+                  <label className="settings-input-field">
                     Current password
                     <input
                       type="password"
-                      value={passwordForm.current_password}
                       autoComplete="current-password"
-                      onChange={(e) =>
-                        setPasswordForm((prev) => ({
-                          ...prev,
-                          current_password: e.target.value,
+                      value={passwordForm.current_password}
+                      onChange={(event) =>
+                        setPasswordForm((previous) => ({
+                          ...previous,
+                          current_password: event.target.value,
                         }))
                       }
                       required
                     />
                   </label>
 
-                  <label>
+                  <label className="settings-input-field">
                     New password
                     <input
                       type="password"
-                      value={passwordForm.new_password}
                       autoComplete="new-password"
                       minLength={8}
-                      onChange={(e) =>
-                        setPasswordForm((prev) => ({
-                          ...prev,
-                          new_password: e.target.value,
+                      value={passwordForm.new_password}
+                      onChange={(event) =>
+                        setPasswordForm((previous) => ({
+                          ...previous,
+                          new_password: event.target.value,
                         }))
                       }
                       required
                     />
                   </label>
 
-                  <label>
+                  <label className="settings-input-field">
                     Confirm new password
                     <input
                       type="password"
-                      value={passwordForm.confirm_password}
                       autoComplete="new-password"
-                      onChange={(e) =>
-                        setPasswordForm((prev) => ({
-                          ...prev,
-                          confirm_password: e.target.value,
+                      value={passwordForm.confirm_password}
+                      onChange={(event) =>
+                        setPasswordForm((previous) => ({
+                          ...previous,
+                          confirm_password: event.target.value,
                         }))
                       }
                       required
@@ -521,22 +911,84 @@ export default function SettingsPage() {
 
               <div className="settings-actions">
                 <button type="submit" disabled={savingPassword}>
-                  {savingPassword ? 'Changing…' : 'Change password'}
+                  {savingPassword ? 'Changing...' : 'Change password'}
                 </button>
               </div>
             </form>
           )}
 
-          {/* ── Danger Zone ── */}
+          {activeSection === 'account' && (
+            <section className="settings-panel">
+              <div className="settings-panel-heading">
+                <h3>Account information</h3>
+                <p>Your BYB identity and current session.</p>
+              </div>
 
-          {tab === 'danger' && (
-            <section className="settings-section settings-danger-zone">
-              <h2>Delete account</h2>
+              <div className="settings-account-details">
+                <div className="settings-account-row">
+                  <span>Username</span>
+                  <strong>{user?.username || 'Unavailable'}</strong>
+                </div>
 
-              <p>
-                Permanently delete your BYB account and all associated data.
-                This action <strong>cannot be undone</strong>.
-              </p>
+                <div className="settings-account-row">
+                  <span>Email address</span>
+                  <strong>{user?.email || 'Unavailable'}</strong>
+                </div>
+
+                <div className="settings-account-row">
+                  <span>Email verification</span>
+                  <strong
+                    className={
+                      user?.email_verified
+                        ? 'settings-status-verified'
+                        : 'settings-status-unverified'
+                    }
+                  >
+                    {user?.email_verified ? 'Verified' : 'Not verified'}
+                  </strong>
+                </div>
+
+                <div className="settings-account-row">
+                  <span>Profile name</span>
+                  <strong>
+                    {[profile?.first_name, profile?.last_name]
+                      .filter(Boolean)
+                      .join(' ') || 'Not set'}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="settings-divider" />
+
+              <div className="settings-panel-heading">
+                <h3>Sign out</h3>
+                <p>
+                  Sign out of BYB on this device. You can log in again anytime.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="settings-secondary-button"
+                onClick={() => void handleSignOut()}
+              >
+                Sign out
+              </button>
+            </section>
+          )}
+
+          {activeSection === 'danger' && (
+            <section className="settings-panel settings-danger-zone">
+              <div className="settings-panel-heading">
+                <span className="settings-danger-label">
+                  IRREVERSIBLE ACTION
+                </span>
+                <h3>Delete account</h3>
+                <p>
+                  Permanently delete your BYB account and associated data.
+                  This action cannot be undone.
+                </p>
+              </div>
 
               {!showDeleteConfirm ? (
                 <button
@@ -544,15 +996,17 @@ export default function SettingsPage() {
                   className="settings-delete-trigger"
                   onClick={() => {
                     setShowDeleteConfirm(true)
-                    setTimeout(() => deleteInputRef.current?.focus(), 50)
+                    window.requestAnimationFrame(() =>
+                      deleteInputRef.current?.focus(),
+                    )
                   }}
                 >
                   Delete my account
                 </button>
               ) : (
                 <form
-                  onSubmit={(e) => void handleDeleteAccount(e)}
                   className="settings-delete-form"
+                  onSubmit={(event) => void handleDeleteAccount(event)}
                 >
                   {deleteError && (
                     <p className="settings-error" role="alert">
@@ -560,14 +1014,16 @@ export default function SettingsPage() {
                     </p>
                   )}
 
-                  <label>
+                  <label className="settings-input-field">
                     Enter your current password to confirm
                     <input
                       ref={deleteInputRef}
                       type="password"
-                      value={deletePassword}
                       autoComplete="current-password"
-                      onChange={(e) => setDeletePassword(e.target.value)}
+                      value={deletePassword}
+                      onChange={(event) =>
+                        setDeletePassword(event.target.value)
+                      }
                       required
                     />
                   </label>
@@ -575,6 +1031,7 @@ export default function SettingsPage() {
                   <div className="settings-delete-actions">
                     <button
                       type="button"
+                      className="settings-secondary-button"
                       onClick={() => {
                         setShowDeleteConfirm(false)
                         setDeletePassword('')
@@ -590,7 +1047,7 @@ export default function SettingsPage() {
                       disabled={deletingAccount || !deletePassword.trim()}
                     >
                       {deletingAccount
-                        ? 'Deleting…'
+                        ? 'Deleting...'
                         : 'Permanently delete account'}
                     </button>
                   </div>

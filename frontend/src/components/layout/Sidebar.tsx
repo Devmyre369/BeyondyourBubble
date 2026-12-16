@@ -1,5 +1,5 @@
 
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
 type SidebarProps = {
@@ -26,19 +26,13 @@ export default function Sidebar({
   mobile,
   mobileOpen,
 }: SidebarProps) {
-  const { user, profile, logout } = useAuth()
-  const navigate = useNavigate()
+  const { user, profile } = useAuth()
 
   const displayName = profile
     ? `${profile.first_name} ${profile.last_name}`.trim()
     : user?.username || 'BYB Member'
 
   const username = profile?.username || user?.username || ''
-
-  const handleLogout = async () => {
-    await logout()
-    navigate('/login', { replace: true })
-  }
 
   return (
     <aside
@@ -90,10 +84,23 @@ export default function Sidebar({
 
           <nav className="byb-navigation" aria-label="Main navigation">
             {(user?.is_staff
-              ? [...navigationItems,
-                { label: 'Event moderation', path: '/staff/events/moderation', icon: '\u2692', available: true },
-                { label: 'Hub review', path: '/staff/hubs/review', icon: '\u25C8', available: true }]
-              : navigationItems).map((item) =>
+              ? [
+                  ...navigationItems,
+                  {
+                    label: 'Event moderation',
+                    path: '/staff/events/moderation',
+                    icon: '\u2692',
+                    available: true,
+                  },
+                  {
+                    label: 'Hub review',
+                    path: '/staff/hubs/review',
+                    icon: '\u25C8',
+                    available: true,
+                  },
+                ]
+              : navigationItems
+            ).map((item) =>
               item.available ? (
                 <NavLink
                   key={item.path}
@@ -159,19 +166,20 @@ export default function Sidebar({
           </span>
         </NavLink>
 
-        <button
-          type="button"
-          className="byb-logout-button"
-          onClick={() => {
-            onNavigate()
-            void handleLogout()
-          }}
-          title="Log out"
-          aria-label="Log out"
+        <NavLink
+          to="/settings"
+          title="Settings"
+          aria-label="Settings"
+          className={({ isActive }) =>
+            `byb-nav-item${isActive ? ' active' : ''}`
+          }
+          onClick={onNavigate}
         >
-          <span aria-hidden="true">{'\u2197'}</span>
-          <span className="byb-logout-text">Log out</span>
-        </button>
+          <span className="byb-nav-icon" aria-hidden="true">
+            {'\u2699'}
+          </span>
+          <span className="byb-nav-text">Settings</span>
+        </NavLink>
       </div>
     </aside>
   )

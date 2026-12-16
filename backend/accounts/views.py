@@ -12,6 +12,10 @@ from rest_framework.views import APIView
 
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.token_blacklist.models import (
+    BlacklistedToken,
+    OutstandingToken,
+)
 
 from accounts.models import Profile, UserSettings
 
@@ -162,6 +166,7 @@ class VerifySignupView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
 
+
 class LoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -180,6 +185,7 @@ class LoginView(APIView):
             generate_auth_response(user, "Login successful."),
             status=status.HTTP_200_OK,
         )
+
 
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
@@ -226,7 +232,6 @@ class LogoutView(APIView):
             },
             status=status.HTTP_200_OK,
         )
-
 
 
 class PasswordResetRequestView(APIView):
@@ -369,7 +374,7 @@ class MyProfileView(APIView):
         return Response(
             {
                 "success": True,
-                "message": "Your profile has been updated successfully.",
+                "message": "Your BYB profile has been updated successfully.",
                 "profile": serializer.data,
             },
             status=status.HTTP_200_OK,
@@ -642,13 +647,27 @@ class ChangePasswordView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        request.user.set_password(new_password)
-        request.user.save(update_fields=["password"])
+        # Update the password and revoke all refresh tokens atomically.
+        with transaction.atomic():
+            request.user.set_password(new_password)
+            request.user.save(update_fields=["password"])
+
+            outstanding_tokens = OutstandingToken.objects.filter(
+                user=request.user
+            )
+
+            for outstanding_token in outstanding_tokens:
+                BlacklistedToken.objects.get_or_create(
+                    token=outstanding_token
+                )
 
         return Response(
             {
                 "success": True,
-                "message": "Password changed successfully.",
+                "message": (
+                    "Password changed successfully. "
+                    "Please log in again on your other devices."
+                ),
             },
             status=status.HTTP_200_OK,
         )

@@ -6,9 +6,9 @@ import {
   type ReactNode,
 } from 'react'
 
-import type {
-  AuthUser,
-  AuthResponse,
+import authApi, {
+  type AuthUser,
+  type AuthResponse,
 } from '../services/authApi'
 
 import type { UserProfile } from '../services/profileApi'
@@ -91,22 +91,36 @@ export function AuthProvider({
     setProfileLoaded(true)
   }
 
-  const logout = () => {
-    sessionStorage.removeItem(ACCESS_TOKEN_KEY)
-    sessionStorage.removeItem(REFRESH_TOKEN_KEY)
-    sessionStorage.removeItem(USER_KEY)
+  const logout = async (): Promise<void> => {
+    const currentRefreshToken =
+      sessionStorage.getItem(REFRESH_TOKEN_KEY)
 
-    setAccessToken(null)
-    setRefreshToken(null)
-    setUser(null)
+    try {
+      if (currentRefreshToken) {
+        await authApi.logout(currentRefreshToken)
+      }
+    } catch (error) {
+      console.error(
+        'Server-side logout failed:',
+        error
+      )
+    } finally {
+      sessionStorage.removeItem(ACCESS_TOKEN_KEY)
+      sessionStorage.removeItem(REFRESH_TOKEN_KEY)
+      sessionStorage.removeItem(USER_KEY)
 
-    setProfileState(null)
-    setProfileLoaded(false)
+      setAccessToken(null)
+      setRefreshToken(null)
+      setUser(null)
+
+      setProfileState(null)
+      setProfileLoaded(false)
+    }
   }
 
   useEffect(() => {
     const handleAuthExpired = () => {
-      logout()
+      void logout()
     }
 
     const handleTokensRefreshed = (

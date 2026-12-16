@@ -1,3 +1,4 @@
+
 import {
   useCallback,
   useEffect,
@@ -48,10 +49,13 @@ interface ChangePasswordForm {
 const settingsApi = {
   get: () =>
     api.get<{ success: boolean; settings: UserSettings }>('/accounts/me/settings/').then((r) => r.data.settings),
+
   update: (data: Partial<UserSettings>) =>
     api.patch<{ success: boolean; settings: UserSettings }>('/accounts/me/settings/', data).then((r) => r.data.settings),
+
   changePassword: (data: { current_password: string; new_password: string }) =>
     api.post('/accounts/me/change-password/', data).then((r) => r.data),
+
   deleteAccount: (password: string) =>
     api
       .post('/accounts/me/delete-account/', { password, confirmation: 'DELETE' })
@@ -71,6 +75,7 @@ function extractApiError(err: unknown, fallback: string): string {
   ) {
     const data = err.response.data as Record<string, unknown>
     const messages: string[] = []
+
     for (const value of Object.values(data)) {
       if (Array.isArray(value)) {
         messages.push(...value.filter((v): v is string => typeof v === 'string'))
@@ -78,8 +83,10 @@ function extractApiError(err: unknown, fallback: string): string {
         messages.push(value)
       }
     }
+
     if (messages.length) return messages.join(' ')
   }
+
   return fallback
 }
 
@@ -121,6 +128,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     let active = true
+
     settingsApi
       .get()
       .then((data) => {
@@ -132,6 +140,7 @@ export default function SettingsPage() {
       .finally(() => {
         if (active) setLoadingSettings(false)
       })
+
     return () => {
       active = false
     }
@@ -143,9 +152,11 @@ export default function SettingsPage() {
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault()
       if (!settings || savingSettings) return
+
       setSavingSettings(true)
       setSettingsError('')
       setSettingsSuccess('')
+
       try {
         const updated = await settingsApi.update(settings)
         setSettings(updated)
@@ -174,6 +185,7 @@ export default function SettingsPage() {
   const handlePasswordSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (savingPassword) return
+
     setPasswordError('')
     setPasswordSuccess('')
 
@@ -181,24 +193,29 @@ export default function SettingsPage() {
       setPasswordError('Enter your current password.')
       return
     }
+
     if (passwordForm.new_password.length < 8) {
       setPasswordError('New password must be at least 8 characters.')
       return
     }
+
     if (passwordForm.new_password !== passwordForm.confirm_password) {
       setPasswordError('New passwords do not match.')
       return
     }
 
     setSavingPassword(true)
+
     try {
       await settingsApi.changePassword({
         current_password: passwordForm.current_password,
         new_password: passwordForm.new_password,
       })
+
       setPasswordSuccess(
         'Password changed successfully. Please log in again on other devices.',
       )
+
       setPasswordForm({
         current_password: '',
         new_password: '',
@@ -218,6 +235,7 @@ export default function SettingsPage() {
   const handleDeleteAccount = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (deletingAccount) return
+
     setDeleteError('')
 
     if (!deletePassword.trim()) {
@@ -226,10 +244,11 @@ export default function SettingsPage() {
     }
 
     setDeletingAccount(true)
+
     try {
       await settingsApi.deleteAccount(deletePassword)
-      logout()
-      navigate('/welcome')
+      await logout()
+      navigate('/welcome', { replace: true })
     } catch (err) {
       setDeleteError(
         extractApiError(
@@ -260,6 +279,7 @@ export default function SettingsPage() {
           >
             Preferences
           </button>
+
           <button
             type="button"
             className={tab === 'password' ? 'active' : ''}
@@ -267,6 +287,7 @@ export default function SettingsPage() {
           >
             Password
           </button>
+
           <button
             type="button"
             className={tab === 'danger' ? 'active' : ''}
@@ -279,24 +300,36 @@ export default function SettingsPage() {
         <div className="settings-content">
 
           {/* ── Preferences ── */}
+
           {tab === 'preferences' && (
             <>
               {loadingSettings ? (
-                <p className="settings-state" role="status">Loading your settings…</p>
+                <p className="settings-state" role="status">
+                  Loading your settings…
+                </p>
               ) : settingsError && !settings ? (
-                <p className="settings-error" role="alert">{settingsError}</p>
+                <p className="settings-error" role="alert">
+                  {settingsError}
+                </p>
               ) : settings ? (
                 <form onSubmit={(e) => void handleSettingsSubmit(e)}>
                   {settingsError && (
-                    <p className="settings-error" role="alert">{settingsError}</p>
+                    <p className="settings-error" role="alert">
+                      {settingsError}
+                    </p>
                   )}
+
                   {settingsSuccess && (
-                    <p className="settings-success" role="status">{settingsSuccess}</p>
+                    <p className="settings-success" role="status">
+                      {settingsSuccess}
+                    </p>
                   )}
 
                   {/* Theme */}
+
                   <section className="settings-section">
                     <h2>Appearance</h2>
+
                     <label>
                       Theme
                       <select
@@ -313,8 +346,10 @@ export default function SettingsPage() {
                   </section>
 
                   {/* Privacy */}
+
                   <section className="settings-section">
                     <h2>Privacy</h2>
+
                     <label>
                       Profile visibility
                       <select
@@ -328,9 +363,10 @@ export default function SettingsPage() {
                       >
                         <option value="everyone">Everyone</option>
                         <option value="registered">Registered BYB users</option>
-                         <option value="connections">Approved connections</option>
+                        <option value="connections">Approved connections</option>
                       </select>
                     </label>
+
                     <div className="settings-toggle-group">
                       <label className="settings-toggle">
                         <input
@@ -342,6 +378,7 @@ export default function SettingsPage() {
                         />
                         Discoverable in search
                       </label>
+
                       <label className="settings-toggle">
                         <input
                           type="checkbox"
@@ -356,26 +393,27 @@ export default function SettingsPage() {
                   </section>
 
                   {/* Notifications */}
+
                   <section className="settings-section">
                     <h2>Notifications</h2>
+
                     <div className="settings-toggle-group">
                       {(
                         [
                           ['in_app_notifications', 'In-app notifications'],
-                           ['email_notifications', 'Email notifications'],
-                           ['push_notifications', 'Push notifications'],
-                           ['mute_optional_notifications', 'Mute optional notifications'],
-                           ['event_updates', 'Event updates'],
-                           ['event_registration_updates', 'Event registration updates'],
-                           ['event_reminders', 'Event reminders'],
-                           ['event_cancellations', 'Event cancellations'],
-                           ['hub_announcements', 'Hub announcements'],
-                           ['hub_activity', 'Hub activity'],
-                           ['handshake_requests', 'Handshake requests'],
-                           ['vibe_interactions', 'Vibe interactions'],
-                           ['likes_and_comments', 'Likes and comments'],
-                           ['byb_announcements', 'BYB announcements'],
-                          
+                          ['email_notifications', 'Email notifications'],
+                          ['push_notifications', 'Push notifications'],
+                          ['mute_optional_notifications', 'Mute optional notifications'],
+                          ['event_updates', 'Event updates'],
+                          ['event_registration_updates', 'Event registration updates'],
+                          ['event_reminders', 'Event reminders'],
+                          ['event_cancellations', 'Event cancellations'],
+                          ['hub_announcements', 'Hub announcements'],
+                          ['hub_activity', 'Hub activity'],
+                          ['handshake_requests', 'Handshake requests'],
+                          ['vibe_interactions', 'Vibe interactions'],
+                          ['likes_and_comments', 'Likes and comments'],
+                          ['byb_announcements', 'BYB announcements'],
                           ['notification_saves', 'Saves on your posts'],
                           ['notification_shares', 'Shares of your posts'],
                           ['notification_follows', 'New followers'],
@@ -410,6 +448,7 @@ export default function SettingsPage() {
           )}
 
           {/* ── Password ── */}
+
           {tab === 'password' && (
             <form onSubmit={(e) => void handlePasswordSubmit(e)}>
               <section className="settings-section">
@@ -417,10 +456,15 @@ export default function SettingsPage() {
                 <p>Choose a strong password of at least 8 characters.</p>
 
                 {passwordError && (
-                  <p className="settings-error" role="alert">{passwordError}</p>
+                  <p className="settings-error" role="alert">
+                    {passwordError}
+                  </p>
                 )}
+
                 {passwordSuccess && (
-                  <p className="settings-success" role="status">{passwordSuccess}</p>
+                  <p className="settings-success" role="status">
+                    {passwordSuccess}
+                  </p>
                 )}
 
                 <div className="settings-field-stack">
@@ -484,9 +528,11 @@ export default function SettingsPage() {
           )}
 
           {/* ── Danger Zone ── */}
+
           {tab === 'danger' && (
             <section className="settings-section settings-danger-zone">
               <h2>Delete account</h2>
+
               <p>
                 Permanently delete your BYB account and all associated data.
                 This action <strong>cannot be undone</strong>.
@@ -504,9 +550,14 @@ export default function SettingsPage() {
                   Delete my account
                 </button>
               ) : (
-                <form onSubmit={(e) => void handleDeleteAccount(e)} className="settings-delete-form">
+                <form
+                  onSubmit={(e) => void handleDeleteAccount(e)}
+                  className="settings-delete-form"
+                >
                   {deleteError && (
-                    <p className="settings-error" role="alert">{deleteError}</p>
+                    <p className="settings-error" role="alert">
+                      {deleteError}
+                    </p>
                   )}
 
                   <label>
@@ -532,6 +583,7 @@ export default function SettingsPage() {
                     >
                       Cancel
                     </button>
+
                     <button
                       type="submit"
                       className="settings-delete-confirm"

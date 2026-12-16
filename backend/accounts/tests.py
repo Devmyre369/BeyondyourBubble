@@ -349,6 +349,222 @@ class PasswordResetServiceTests(TestCase):
 
 
 # ==================================================
+# AUTHENTICATION API TESTS
+# ==================================================
+
+class AuthenticationAPITests(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="auth_test_user",
+            email="auth_test@example.com",
+            password="Test!Secure_82River",
+            email_verified=True,
+        )
+
+        self.other_user = User.objects.create_user(
+            username="other_auth_user",
+            email="other_auth@example.com",
+            password="Test!Secure_92Orbit",
+            email_verified=True,
+        )
+
+        self.logout_url = "/api/accounts/logout/"
+        self.change_password_url = (
+            "/api/accounts/me/change-password/"
+        )
+
+        self.refresh = RefreshToken.for_user(self.user)
+
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {self.refresh.access_token}"
+        )
+
+    def test_authenticated_user_can_logout(self):
+        response = self.client.post(
+            self.logout_url,
+            {
+                "refresh": str(self.refresh),
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["success"])
+
+        self.assertTrue(
+            BlacklistedToken.objects.filter(
+                token__jti=self.refresh["jti"]
+            ).exists()
+        )
+
+    def test_logout_requires_refresh_token(self):
+        response = self.client.post(
+            self.logout_url,
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_logout_rejects_invalid_refresh_token(self):
+        response = self.client.post(
+            self.logout_url,
+            {
+                "refresh": "invalid-refresh-token",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_user_cannot_logout_another_users_token(self):
+        other_refresh = RefreshToken.for_user(self.other_user)
+
+        response = self.client.post(
+            self.logout_url,
+            {
+                "refresh": str(other_refresh),
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+        self.assertFalse(
+            BlacklistedToken.objects.filter(
+                token__jti=other_refresh["jti"]
+            ).exists()
+        )
+
+    def test_logout_requires_authentication(self):
+        self.client.credentials()
+
+        response = self.client.post(
+            self.logout_url,
+            {
+                "refresh": str(self.refresh),
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_password_change_revokes_all_user_refresh_tokens(self):
+        second_refresh = RefreshToken.for_user(self.user)
+        other_refresh = RefreshToken.for_user(self.other_user)
+
+        response = self.client.post(
+            self.change_password_url,
+            {
+                "current_password": "Test!Secure_82River",
+                "new_password": "Changed!Secure_47Mountain",
+                "confirm_password": "Changed!Secure_47Mountain",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["success"])
+
+        self.user.refresh_from_db()
+
+        self.assertTrue(
+            self.user.check_password("Changed!Secure_47Mountain")
+        )
+
+        self.assertTrue(
+            BlacklistedToken.objects.filter(
+                token__jti=self.refresh["jti"]
+            ).exists()
+        )
+
+        self.assertTrue(
+            BlacklistedToken.objects.filter(
+                token__jti=second_refresh["jti"]
+            ).exists()
+        )
+
+        self.assertFalse(
+            BlacklistedToken.objects.filter(
+                token__jti=other_refresh["jti"]
+            ).exists()
+        )
+
+    def test_password_change_rejects_incorrect_current_password(self):
+        response = self.client.post(
+            self.change_password_url,
+            {
+                "current_password": "Wrong!Password_123",
+                "new_password": "Changed!Secure_47Mountain",
+                "confirm_password": "Changed!Secure_47Mountain",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        self.assertFalse(
+            BlacklistedToken.objects.filter(
+                token__user=self.user
+            ).exists()
+        )
+
+    def test_password_change_rejects_password_mismatch(self):
+        response = self.client.post(
+            self.change_password_url,
+            {
+                "current_password": "Test!Secure_82River",
+                "new_password": "Changed!Secure_47Mountain",
+                "confirm_password": "Different!Secure_92Valley",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        self.assertFalse(
+            BlacklistedToken.objects.filter(
+                token__user=self.user
+            ).exists()
+        )
+
+    def test_password_change_rejects_weak_password(self):
+        response = self.client.post(
+            self.change_password_url,
+            {
+                "current_password": "Test!Secure_82River",
+                "new_password": "123",
+                "confirm_password": "123",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        self.assertFalse(
+            BlacklistedToken.objects.filter(
+                token__user=self.user
+            ).exists()
+        )
+
+    def test_password_change_requires_authentication(self):
+        self.client.credentials()
+
+        response = self.client.post(
+            self.change_password_url,
+            {
+                "current_password": "Test!Secure_82River",
+                "new_password": "Changed!Secure_47Mountain",
+                "confirm_password": "Changed!Secure_47Mountain",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 401)
+
+
+# ==================================================
 # PROFILE API TESTS
 # ==================================================
 
@@ -365,7 +581,7 @@ class ProfileAPITests(APITestCase):
         self.other_user = User.objects.create_user(
             username="other_profile_user",
             email="other_profile@example.com",
-            password="Test!Secure_92Orbit",
+            password="Test!Secure_82River",
             email_verified=True,
         )
 

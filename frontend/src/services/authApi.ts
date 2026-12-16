@@ -57,6 +57,14 @@ export const authApi = {
     return response.data
   },
 
+  logout: async (refresh: string) => {
+    const response = await api.post<MessageResponse>(
+      '/accounts/logout/',
+      { refresh }
+    )
+    return response.data
+  },
+
   requestPasswordReset: async (email: string) => {
     const response = await api.post<MessageResponse>(
       '/accounts/password-reset/',

@@ -35,8 +35,8 @@ export default function Sidebar({
 
   const username = profile?.username || user?.username || ''
 
-  const handleLogout = () => {
-    logout()
+  const handleLogout = async () => {
+    await logout()
     navigate('/login', { replace: true })
   }
 
@@ -164,7 +164,7 @@ export default function Sidebar({
           className="byb-logout-button"
           onClick={() => {
             onNavigate()
-            handleLogout()
+            void handleLogout()
           }}
           title="Log out"
           aria-label="Log out"

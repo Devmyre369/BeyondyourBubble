@@ -288,7 +288,7 @@ export default function SettingsPage() {
   const [savingSettings, setSavingSettings] = useState(false)
 
   const [visibility, setVisibility] =
-    useState<ProfileVisibility>('public')
+    useState<ProfileVisibility>(() => profile?.visibility ?? 'public')
   
 
   const [passwordForm, setPasswordForm] =
@@ -335,12 +335,6 @@ export default function SettingsPage() {
       active = false
     }
   }, [setTheme])
-
-  useEffect(() => {
-    if (profile) {
-      setVisibility(profile.visibility)
-    }
-  }, [profile])
 
   function updateSetting<K extends keyof UserSettings>(
     key: K,

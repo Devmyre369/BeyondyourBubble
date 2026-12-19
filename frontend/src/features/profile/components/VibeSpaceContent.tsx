@@ -60,12 +60,15 @@ export default function VibeSpaceContent({
   useEffect(() => {
     const hash = window.location.hash
     if (loading || !hash || hash === lastScrolledHash.current) return
+
     const frame = window.requestAnimationFrame(() => {
       const target = document.getElementById(hash.slice(1))
       if (!target) return
+
       target.scrollIntoView({ behavior: 'smooth', block: 'center' })
       lastScrolledHash.current = hash
     })
+
     return () => window.cancelAnimationFrame(frame)
   }, [loading, vibes.length, moments.length])
 
@@ -181,6 +184,7 @@ export default function VibeSpaceContent({
         if (section === 'posts') {
           pageResponse = await vibespaceApi.getProfilePosts(username, 1)
           const posts = pageResponse.results as ProfilePost[]
+
           vibeData = posts
             .filter((post) => post.content_type === 'vibe')
             .map((post) => ({
@@ -190,6 +194,7 @@ export default function VibeSpaceContent({
               text: post.content_text,
               updated_at: post.created_at,
             }))
+
           momentData = posts
             .filter((post) => post.content_type === 'moment')
             .map((post) => ({
@@ -209,6 +214,7 @@ export default function VibeSpaceContent({
         }
 
         if (!active) return
+
         setVibes(vibeData)
         setMoments(momentData)
         setNextPage(pageResponse.next)
@@ -236,12 +242,14 @@ export default function VibeSpaceContent({
 
   const loadMore = async () => {
     if (nextPage === null) return
+
     setLoadingMore(true)
     setError('')
 
     try {
       if (section === 'posts') {
         const page = await vibespaceApi.getProfilePosts(username, nextPage)
+
         const newVibes: Vibe[] = page.results
           .filter((post) => post.content_type === 'vibe')
           .map((post) => ({
@@ -250,6 +258,7 @@ export default function VibeSpaceContent({
             text: post.content_text,
             updated_at: post.created_at,
           }))
+
         const newMoments: Moment[] = page.results
           .filter((post) => post.content_type === 'moment')
           .map((post) => ({
@@ -258,8 +267,10 @@ export default function VibeSpaceContent({
             caption: post.content_text,
             updated_at: post.created_at,
           }))
+
         setVibes((previous) => [...previous, ...newVibes])
         setMoments((previous) => [...previous, ...newMoments])
+
         setCounts((previous) => ({
           ...previous,
           ...Object.fromEntries([
@@ -267,9 +278,11 @@ export default function VibeSpaceContent({
             ...newMoments.map((item) => [getKey('moment', item.id), item]),
           ]),
         }))
+
         setNextPage(page.next)
       } else if (section === 'vibes') {
         const page = await vibespaceApi.getProfileVibes(username, nextPage)
+
         setVibes((previous) => [...previous, ...page.results])
         setCounts((previous) => ({
           ...previous,
@@ -277,9 +290,11 @@ export default function VibeSpaceContent({
             page.results.map((item) => [getKey('vibe', item.id), item]),
           ),
         }))
+
         setNextPage(page.next)
       } else {
         const page = await vibespaceApi.getProfileMoments(username, nextPage)
+
         setMoments((previous) => [...previous, ...page.results])
         setCounts((previous) => ({
           ...previous,
@@ -287,6 +302,7 @@ export default function VibeSpaceContent({
             page.results.map((item) => [getKey('moment', item.id), item]),
           ),
         }))
+
         setNextPage(page.next)
       }
     } catch {
@@ -299,9 +315,7 @@ export default function VibeSpaceContent({
   // Load the current user's saved content and Revibes
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      return
-    }
+    if (!isAuthenticated) return
 
     let cancelled = false
 
@@ -370,10 +384,12 @@ export default function VibeSpaceContent({
 
       results.forEach((result) => {
         revibeMap[result.key] = result.revibe
+
         if (result.like) {
           likeMap[result.key] = result.like
         }
       })
+
       if (results.some((result) => result.likeFailed)) {
         setError('Unable to load Like states. Please refresh the page.')
       }
@@ -397,6 +413,7 @@ export default function VibeSpaceContent({
       const updated = likes[key]?.liked
         ? await vibespaceApi.unlikeContent(type, id)
         : await vibespaceApi.likeContent(type, id)
+
       setLikes((previous) => ({ ...previous, [key]: updated }))
       setCount(type, id, 'like_count', updated.like_count)
     } catch {
@@ -477,6 +494,7 @@ export default function VibeSpaceContent({
         ...previous,
         [key]: [...(previous[key] || []), newComment],
       }))
+
       adjustCount(type, id, 'comment_count', 1)
 
       if (parentId) {
@@ -551,6 +569,7 @@ export default function VibeSpaceContent({
       const removedCount = (comments[contentKey] || []).filter(
         (comment) => comment.id === commentId || comment.reply_to === commentId,
       ).length
+
       await vibespaceApi.deleteComment(commentId)
 
       setComments((previous) => ({
@@ -559,6 +578,7 @@ export default function VibeSpaceContent({
           (comment) => comment.id !== commentId && comment.reply_to !== commentId,
         ),
       }))
+
       adjustCount(type, contentId, 'comment_count', -removedCount)
     } catch {
       setError('Unable to delete this comment. Please try again.')
@@ -607,6 +627,7 @@ export default function VibeSpaceContent({
             ...previous,
             [key]: null,
           }))
+
           countDelta = -1
           setSuccess('Revibe removed.')
         } else {
@@ -625,6 +646,7 @@ export default function VibeSpaceContent({
             ...previous,
             [key]: updated,
           }))
+
           setSuccess('Quote Revibe updated.')
         }
       } else {
@@ -643,6 +665,7 @@ export default function VibeSpaceContent({
           ...previous,
           [key]: created,
         }))
+
         countDelta = 1
         setSuccess('Your Revibe has been published.')
       }
@@ -708,14 +731,12 @@ export default function VibeSpaceContent({
           [key]: saved.id,
         }))
       }
+
       adjustCount(type, id, 'save_count', wasSaved ? -1 : 1)
     } catch {
       setError('Unable to update saved content. Please try again.')
     } finally {
-      setSaveLoading((previous) => ({
-        ...previous,
-        [key]: false,
-      }))
+      setSaveLoading((previous) => ({ ...previous, [key]: false }))
     }
   }
 
@@ -741,6 +762,7 @@ export default function VibeSpaceContent({
       } else {
         setError('Sharing is not supported by this browser.')
       }
+
       if (shared) {
         const result = await vibespaceApi.shareContent(type, id)
         setCount(type, id, 'share_count', result.share_count)
@@ -779,9 +801,7 @@ export default function VibeSpaceContent({
             type="button"
             className={likes[key]?.liked ? 'active' : ''}
             disabled={likeLoading[key]}
-            aria-label={
-              `Like; ${postCounts?.like_count ?? 0} total likes`
-            }
+            aria-label={`Like; ${postCounts?.like_count ?? 0} total likes`}
             title={`${postCounts?.like_count ?? 0} likes`}
             aria-pressed={Boolean(likes[key]?.liked)}
             onClick={() => void handleLike(type, id)}
@@ -789,6 +809,7 @@ export default function VibeSpaceContent({
             <PostActionIcon name="like" active={likes[key]?.liked} />
             <span>{postCounts?.like_count ?? 0}</span>
           </button>
+
           <button
             type="button"
             className={openComments[key] ? 'active' : ''}
@@ -887,6 +908,7 @@ export default function VibeSpaceContent({
 
             <div className="vibespace-quote-footer">
               <span>{(quoteInputs[key] || '').length}/1000</span>
+
               <button
                 type="button"
                 onClick={() =>
@@ -898,6 +920,7 @@ export default function VibeSpaceContent({
               >
                 Cancel
               </button>
+
               <button
                 type="submit"
                 disabled={revibeLoading[key] || !quoteInputs[key]?.trim()}
@@ -912,6 +935,7 @@ export default function VibeSpaceContent({
           <div className="vibespace-existing-revibe">
             <span>Your Quote Revibe</span>
             <p>{currentRevibe.quote_text}</p>
+
             <button
               type="button"
               disabled={revibeLoading[key]}
@@ -920,6 +944,7 @@ export default function VibeSpaceContent({
                   ...previous,
                   [key]: currentRevibe.quote_text,
                 }))
+
                 setQuoteOpen((previous) => ({
                   ...previous,
                   [key]: true,
@@ -928,6 +953,7 @@ export default function VibeSpaceContent({
             >
               Edit quote
             </button>
+
             <button
               type="button"
               disabled={revibeLoading[key]}
@@ -952,109 +978,165 @@ export default function VibeSpaceContent({
               </p>
             ) : (
               <div className="vibespace-comment-list">
-                {(comments[key] || []).filter((comment) => !comment.reply_to).map((comment) => {
-                  const isCommentAuthor =
-                    isAuthenticated &&
-                    comment.author_username === currentUsername
+                {(comments[key] || [])
+                  .filter((comment) => !comment.reply_to)
+                  .map((comment) => {
+                    const isCommentAuthor =
+                      isAuthenticated &&
+                      comment.author_username === currentUsername
 
-                  return (
-                    <article className="vibespace-comment" key={comment.id}>
-                      <div className="vibespace-comment-header">
-                        <strong>@{comment.author_username}</strong>
-                        <span>{formatDate(comment.created_at)}</span>
-                      </div>
+                    return (
+                      <article className="vibespace-comment" key={comment.id}>
+                        <div className="vibespace-comment-header">
+                          <strong>@{comment.author_username}</strong>
+                          <span>{formatDate(comment.created_at)}</span>
+                        </div>
 
-                      {editingComments[comment.id] ? (
-                        <div className="vibespace-comment-edit">
-                          <textarea
-                            value={commentEdits[comment.id] || ''}
-                            maxLength={1000}
-                            onChange={(event) =>
-                              setCommentEdits((previous) => ({
+                        {editingComments[comment.id] ? (
+                          <div className="vibespace-comment-edit">
+                            <textarea
+                              value={commentEdits[comment.id] || ''}
+                              maxLength={1000}
+                              onChange={(event) =>
+                                setCommentEdits((previous) => ({
+                                  ...previous,
+                                  [comment.id]: event.target.value,
+                                }))
+                              }
+                            />
+
+                            <div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingComments((previous) => {
+                                    const next = { ...previous }
+                                    delete next[comment.id]
+                                    return next
+                                  })
+                                }}
+                              >
+                                Cancel
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={
+                                  commentActionLoading[comment.id] ||
+                                  !commentEdits[comment.id]?.trim()
+                                }
+                                onClick={() =>
+                                  void handleCommentEdit(comment.id, key)
+                                }
+                              >
+                                Save changes
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p>{comment.text}</p>
+                        )}
+
+                        {(comments[key] || [])
+                          .filter((reply) => reply.reply_to === comment.id)
+                          .map((reply) => (
+                            <div
+                              className="vibespace-comment-reply"
+                              key={reply.id}
+                            >
+                              <div className="vibespace-comment-header">
+                                <strong>@{reply.author_username}</strong>
+                                <span>{formatDate(reply.created_at)}</span>
+                              </div>
+                              <p>{reply.text}</p>
+                            </div>
+                          ))}
+
+                        {isAuthenticated && (
+                          <button
+                            className="vibespace-reply-toggle"
+                            type="button"
+                            onClick={() =>
+                              setReplyingTo((previous) => ({
                                 ...previous,
-                                [comment.id]: event.target.value,
+                                [comment.id]: !previous[comment.id],
                               }))
                             }
-                          />
+                          >
+                            Reply
+                          </button>
+                        )}
 
-                          <div>
+                        {replyingTo[comment.id] && (
+                          <form
+                            className="vibespace-comment-form vibespace-reply-form"
+                            onSubmit={(event) =>
+                              void handleCommentSubmit(event, type, id, comment.id)
+                            }
+                          >
+                            <textarea
+                              value={replyInputs[comment.id] || ''}
+                              onChange={(event) =>
+                                setReplyInputs((previous) => ({
+                                  ...previous,
+                                  [comment.id]: event.target.value,
+                                }))
+                              }
+                              placeholder={`Reply to @${comment.author_username}...`}
+                              maxLength={1000}
+                              required
+                            />
+
+                            <button
+                              type="submit"
+                              disabled={
+                                commentSubmitting[key] ||
+                                !replyInputs[comment.id]?.trim()
+                              }
+                            >
+                              {commentSubmitting[key] ? 'Posting...' : 'Reply'}
+                            </button>
+                          </form>
+                        )}
+
+                        {isCommentAuthor && !editingComments[comment.id] && (
+                          <div className="vibespace-comment-actions">
                             <button
                               type="button"
                               onClick={() => {
-                                setEditingComments((previous) => {
-                                  const next = { ...previous }
-                                  delete next[comment.id]
-                                  return next
-                                })
+                                setCommentEdits((previous) => ({
+                                  ...previous,
+                                  [comment.id]: comment.text,
+                                }))
+
+                                setEditingComments((previous) => ({
+                                  ...previous,
+                                  [comment.id]: key,
+                                }))
                               }}
                             >
-                              Cancel
+                              Edit
                             </button>
 
                             <button
                               type="button"
-                              disabled={
-                                commentActionLoading[comment.id] ||
-                                !commentEdits[comment.id]?.trim()
-                              }
+                              disabled={commentActionLoading[comment.id]}
                               onClick={() =>
-                                void handleCommentEdit(comment.id, key)
+                                void handleCommentDelete(
+                                  comment.id,
+                                  key,
+                                  type,
+                                  id,
+                                )
                               }
                             >
-                              Save changes
+                              Delete
                             </button>
                           </div>
-                        </div>
-                      ) : (
-                        <p>{comment.text}</p>
-                      )}
-
-                      {(comments[key] || []).filter((reply) => reply.reply_to === comment.id).map((reply) => (
-                        <div className="vibespace-comment-reply" key={reply.id}>
-                          <div className="vibespace-comment-header"><strong>@{reply.author_username}</strong><span>{formatDate(reply.created_at)}</span></div>
-                          <p>{reply.text}</p>
-                        </div>
-                      ))}
-                      {isAuthenticated && <button className="vibespace-reply-toggle" type="button" onClick={() => setReplyingTo((previous) => ({ ...previous, [comment.id]: !previous[comment.id] }))}>Reply</button>}
-                      {replyingTo[comment.id] && <form className="vibespace-comment-form vibespace-reply-form" onSubmit={(event) => void handleCommentSubmit(event, type, id, comment.id)}><textarea value={replyInputs[comment.id] || ''} onChange={(event) => setReplyInputs((previous) => ({ ...previous, [comment.id]: event.target.value }))} placeholder={`Reply to @${comment.author_username}...`} maxLength={1000} required /><button type="submit" disabled={commentSubmitting[key] || !replyInputs[comment.id]?.trim()}>{commentSubmitting[key] ? 'Posting...' : 'Reply'}</button></form>}
-
-                      {isCommentAuthor && !editingComments[comment.id] && (
-                        <div className="vibespace-comment-actions">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCommentEdits((previous) => ({
-                                ...previous,
-                                [comment.id]: comment.text,
-                              }))
-                              setEditingComments((previous) => ({
-                                ...previous,
-                                [comment.id]: key,
-                              }))
-                            }}
-                          >
-                            Edit
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={commentActionLoading[comment.id]}
-                            onClick={() =>
-                              void handleCommentDelete(
-                                comment.id,
-                                key,
-                                type,
-                                id,
-                              )
-                            }
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      )}
-                    </article>
-                  )
-                })}
+                        )}
+                      </article>
+                    )
+                  })}
               </div>
             )}
 
@@ -1135,12 +1217,9 @@ export default function VibeSpaceContent({
       {section === 'posts' && (
         <section className="vibespace-section vibespace-post-section">
           <div className="vibespace-section-heading">
-            <div>
-              <h2>Posts</h2>
-              <p>Vibes and Moments, together in one timeline.</p>
-            </div>
-            <span className="vibespace-count">{posts.length}</span>
+            <h2>All</h2>
           </div>
+
           <div className="vibespace-post-list">
             {loading ? (
               <p className="vibespace-empty-state">Loading posts...</p>
@@ -1149,174 +1228,181 @@ export default function VibeSpaceContent({
                 <h3>Your story starts here.</h3>
                 <p>No posts have been published here yet.</p>
               </div>
-            ) : posts.map(({ type, item }) => (
-              <article
-                className="vibespace-post"
-                key={`${type}:${item.id}`}
-              >
-                <div className="vibespace-post-meta">
-                  <span>{type === 'vibe' ? 'Vibe' : 'Moment'}</span>
-                  <span>{formatDate(item.created_at)}</span>
-                  {item.event_title && (
-                    <span className="vibespace-event-tag">
-                      {item.event_title}
-                    </span>
-                  )}
-                </div>
-                {type === 'vibe' ? (
-                  <p className="vibespace-post-text">
-                    {(item as Vibe).text}
-                  </p>
-                ) : (
-                  <div className="vibespace-profile-moment">
-                    <img
-                      src={(item as Moment).image_url}
-                      alt={(item as Moment).caption || 'VibeSpace Moment'}
-                      loading="lazy"
-                    />
-                    {(item as Moment).caption && (
-                      <p>{(item as Moment).caption}</p>
+            ) : (
+              posts.map(({ type, item }) => (
+                <article
+                  className="vibespace-post"
+                  key={`${type}:${item.id}`}
+                  id={`${type}-${item.id}`}
+                >
+                  <div className="vibespace-post-meta">
+                    <span>{type === 'vibe' ? 'Vibe' : 'Moment'}</span>
+                    <span>{formatDate(item.created_at)}</span>
+
+                    {item.event_title && (
+                      <span className="vibespace-event-tag">
+                        {item.event_title}
+                      </span>
                     )}
                   </div>
-                )}
-                {renderActions(
-                  type,
-                  item.id,
-                  isOwnProfile && item.author_username === currentUsername
-                    ? () => {
-                        if (type === 'vibe') {
-                          goToDelete('vibe', item.id, {
-                            text: (item as Vibe).text,
-                            event_title: item.event_title,
-                            created_at: item.created_at,
-                          })
-                        } else {
-                          goToDelete('moment', item.id, {
-                            image_url: (item as Moment).image_url,
-                            caption: (item as Moment).caption,
-                            event_title: item.event_title,
-                            created_at: item.created_at,
-                          })
+
+                  {type === 'vibe' ? (
+                    <p className="vibespace-post-text">
+                      {(item as Vibe).text}
+                    </p>
+                  ) : (
+                    <div className="vibespace-profile-moment">
+                      <img
+                        src={(item as Moment).image_url}
+                        alt={(item as Moment).caption || 'VibeSpace Moment'}
+                        loading="lazy"
+                      />
+
+                      {(item as Moment).caption && (
+                        <p>{(item as Moment).caption}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {renderActions(
+                    type,
+                    item.id,
+                    isOwnProfile && item.author_username === currentUsername
+                      ? () => {
+                          if (type === 'vibe') {
+                            goToDelete('vibe', item.id, {
+                              text: (item as Vibe).text,
+                              event_title: item.event_title,
+                              created_at: item.created_at,
+                            })
+                          } else {
+                            goToDelete('moment', item.id, {
+                              image_url: (item as Moment).image_url,
+                              caption: (item as Moment).caption,
+                              event_title: item.event_title,
+                              created_at: item.created_at,
+                            })
+                          }
                         }
-                      }
-                    : undefined,
-                )}
-              </article>
-            ))}
+                      : undefined,
+                  )}
+                </article>
+              ))
+            )}
           </div>
         </section>
       )}
 
       {section === 'vibes' && (
-      <section className="vibespace-section vibespace-post-section">
-        <div className="vibespace-section-heading">
-          <div>
+        <section className="vibespace-section vibespace-post-section">
+          <div className="vibespace-section-heading">
             <h2>Vibes</h2>
-            <p>Share your thoughts and experiences.</p>
           </div>
-          <span className="vibespace-count">{vibes.length}</span>
-        </div>
 
-        <div className="vibespace-post-list">
-          {loading ? (
-            <p className="vibespace-empty-state">Loading Vibes...</p>
-          ) : vibes.length === 0 ? (
-            <div className="vibespace-empty-state">
-              <h3>Your story starts here.</h3>
-              <p>
-                No Vibes have been published here yet.
-              </p>
-            </div>
-          ) : (
-            vibes.map((vibe) => (
-              <article className="vibespace-post" id={`vibe-${vibe.id}`} key={vibe.id}>
-                <div className="vibespace-post-meta">
-                  <span>{formatDate(vibe.created_at)}</span>
+          <div className="vibespace-post-list">
+            {loading ? (
+              <p className="vibespace-empty-state">Loading Vibes...</p>
+            ) : vibes.length === 0 ? (
+              <div className="vibespace-empty-state">
+                <h3>Your story starts here.</h3>
+                <p>No Vibes have been published here yet.</p>
+              </div>
+            ) : (
+              vibes.map((vibe) => (
+                <article
+                  className="vibespace-post"
+                  id={`vibe-${vibe.id}`}
+                  key={vibe.id}
+                >
+                  <div className="vibespace-post-meta">
+                    <span>{formatDate(vibe.created_at)}</span>
 
-                  {vibe.event_title && (
-                    <span className="vibespace-event-tag">
-                      {vibe.event_title}
-                    </span>
+                    {vibe.event_title && (
+                      <span className="vibespace-event-tag">
+                        {vibe.event_title}
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="vibespace-post-text">{vibe.text}</p>
+
+                  {renderActions(
+                    'vibe',
+                    vibe.id,
+                    isOwnProfile && vibe.author_username === currentUsername
+                      ? () =>
+                          goToDelete('vibe', vibe.id, {
+                            text: vibe.text,
+                            event_title: vibe.event_title,
+                            created_at: vibe.created_at,
+                          })
+                      : undefined,
                   )}
-                </div>
-
-                <p className="vibespace-post-text">{vibe.text}</p>
-
-                {renderActions(
-                  'vibe',
-                  vibe.id,
-                  isOwnProfile && vibe.author_username === currentUsername
-                    ? () => goToDelete('vibe', vibe.id, {
-                        text: vibe.text,
-                        event_title: vibe.event_title,
-                        created_at: vibe.created_at,
-                      })
-                    : undefined,
-                )}
-              </article>
-            ))
-          )}
-        </div>
-      </section>
+                </article>
+              ))
+            )}
+          </div>
+        </section>
       )}
 
       {section === 'moments' && (
-      <section className="vibespace-section vibespace-post-section">
-        <div className="vibespace-section-heading">
-          <div>
+        <section className="vibespace-section vibespace-post-section">
+          <div className="vibespace-section-heading">
             <h2>Moments</h2>
-            <p>Share photographs from experiences worth remembering.</p>
           </div>
-          <span className="vibespace-count">{moments.length}</span>
-        </div>
 
-        <div className="vibespace-moment-grid">
-          {loading ? (
-            <p className="vibespace-empty-state">Loading Moments...</p>
-          ) : moments.length === 0 ? (
-            <div className="vibespace-empty-state">
-              <h3>No Moments yet.</h3>
-              <p>Your photographs will appear here.</p>
-            </div>
-          ) : (
-            moments.map((moment) => (
-              <article className="vibespace-moment-card" id={`moment-${moment.id}`} key={moment.id}>
-                <img
-                  src={moment.image_url}
-                  alt={moment.caption || 'VibeSpace Moment'}
-                  loading="lazy"
-                />
+          <div className="vibespace-moment-grid">
+            {loading ? (
+              <p className="vibespace-empty-state">Loading Moments...</p>
+            ) : moments.length === 0 ? (
+              <div className="vibespace-empty-state">
+                <h3>No Moments yet.</h3>
+                <p>Your photographs will appear here.</p>
+              </div>
+            ) : (
+              moments.map((moment) => (
+                <article
+                  className="vibespace-moment-card"
+                  id={`moment-${moment.id}`}
+                  key={moment.id}
+                >
+                  <img
+                    src={moment.image_url}
+                    alt={moment.caption || 'VibeSpace Moment'}
+                    loading="lazy"
+                  />
 
-                <div className="vibespace-moment-info">
-                  <span>{formatDate(moment.created_at)}</span>
+                  <div className="vibespace-moment-info">
+                    <span>{formatDate(moment.created_at)}</span>
 
-                  {moment.event_title && (
-                    <span className="vibespace-event-tag">
-                      {moment.event_title}
-                    </span>
-                  )}
+                    {moment.event_title && (
+                      <span className="vibespace-event-tag">
+                        {moment.event_title}
+                      </span>
+                    )}
 
-                  {moment.caption && <p>{moment.caption}</p>}
+                    {moment.caption && <p>{moment.caption}</p>}
 
-                  {renderActions(
-                    'moment',
-                    moment.id,
-                    isOwnProfile &&
-                      moment.author_username === currentUsername
-                      ? () => goToDelete('moment', moment.id, {
-                          image_url: moment.image_url,
-                          caption: moment.caption,
-                          event_title: moment.event_title,
-                          created_at: moment.created_at,
-                        })
-                      : undefined,
-                  )}
-                </div>
-              </article>
-            ))
-          )}
-        </div>
-      </section>
+                    {renderActions(
+                      'moment',
+                      moment.id,
+                      isOwnProfile &&
+                        moment.author_username === currentUsername
+                        ? () =>
+                            goToDelete('moment', moment.id, {
+                              image_url: moment.image_url,
+                              caption: moment.caption,
+                              event_title: moment.event_title,
+                              created_at: moment.created_at,
+                            })
+                        : undefined,
+                    )}
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+        </section>
       )}
 
       {!loading && nextPage !== null && (

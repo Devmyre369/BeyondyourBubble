@@ -1,3 +1,4 @@
+
 .profile-section-tabs {
   display: flex;
   gap: 7px;
@@ -140,32 +141,6 @@
 .public-profile-follow {
   margin-left: auto;
   padding-bottom: 5px;
-}
-
-.public-profile-statistics {
-  display: flex;
-  gap: 25px;
-  padding: 17px 22px;
-  border: 1px solid var(--byb-border);
-  border-top: 0;
-  background: var(--byb-bg-secondary);
-}
-
-.public-profile-statistics a {
-  display: grid;
-  gap: 3px;
-  color: var(--byb-muted);
-  font-size: 10px;
-  text-decoration: none;
-}
-
-.public-profile-statistics a:hover span {
-  color: var(--byb-text);
-}
-
-.public-profile-statistics strong {
-  color: var(--byb-text);
-  font-size: 15px;
 }
 
 .profile-connection-list {
@@ -312,11 +287,6 @@
     max-width: 120px;
   }
 
-  .public-profile-statistics {
-    justify-content: space-between;
-    padding-inline: 16px;
-  }
-
   .public-profile-follow {
     padding-bottom: 0;
   }
@@ -333,5 +303,65 @@
 
   .feed-content-type {
     display: none;
+  }
+}
+
+/* Compact profile navigation */
+.profile-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 24px 0 20px;
+}
+
+.profile-navigation .profile-section-tabs {
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 12px;
+}
+
+.profile-section-connections {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 2px;
+}
+
+.profile-section-connections a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--byb-muted);
+  font-size: 11px;
+  text-decoration: none;
+  transition: color var(--byb-transition-fast);
+}
+
+.profile-section-connections a:hover,
+.profile-section-connections a.active {
+  color: var(--byb-crimson);
+}
+
+.profile-section-connections strong {
+  color: var(--byb-text);
+  font-size: 12px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-section-connections a:focus-visible {
+  outline: 2px solid var(--byb-crimson);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
+@media (max-width: 620px) {
+  .profile-navigation {
+    gap: 10px;
+    margin-top: 19px;
+  }
+
+  .profile-section-connections {
+    gap: 16px;
   }
 }

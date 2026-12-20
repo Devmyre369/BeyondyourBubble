@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react'
 import {
   Navigate,
@@ -47,21 +46,43 @@ import { FollowProvider } from './context/FollowProvider'
 
 import './features/profile/components/profile-experience.css'
 
+// Prevent authenticated users from accessing login/signup/welcome pages.
+function PublicOnlyRoute() {
+  const { isAuthenticated, authReady } = useAuth()
+
+  if (!authReady) {
+    return null
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/home" replace />
+  }
+
+  return <Outlet />
+}
+
+// Handle public user profiles.
 function PublicProfileLayout() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, authReady } = useAuth()
+
+  if (!authReady) {
+    return null
+  }
 
   return isAuthenticated ? <AppLayout /> : <Outlet />
 }
 
 export default function App() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, authReady } = useAuth()
 
   const [showSplash, setShowSplash] = useState(true)
 
   const splashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const previousAuthState = useRef(isAuthenticated)
 
-  // Initial app launch: show splash for 1.6 seconds.
+  const previousAuthState = useRef(false)
+  const initialAuthCheckComplete = useRef(false)
+
+  // Initial app launch: show splash for at least 1.6 seconds.
   useEffect(() => {
     splashTimer.current = setTimeout(() => {
       setShowSplash(false)
@@ -76,8 +97,20 @@ export default function App() {
     }
   }, [])
 
-  // Successful login/signup: show splash for 3 seconds.
+  // Handle successful login/signup without treating session restoration as login.
   useEffect(() => {
+    if (!authReady) {
+      return
+    }
+
+    // Record the initial restored authentication state.
+    // Do not trigger the post-login splash during application startup.
+    if (!initialAuthCheckComplete.current) {
+      previousAuthState.current = isAuthenticated
+      initialAuthCheckComplete.current = true
+      return
+    }
+
     const wasAuthenticated = previousAuthState.current
 
     previousAuthState.current = isAuthenticated
@@ -94,21 +127,25 @@ export default function App() {
         splashTimer.current = null
       }, 3000)
     }
-  }, [isAuthenticated])
+  }, [authReady, isAuthenticated])
 
   return (
     <>
       <FollowProvider>
         <Routes>
-          <Route path="/" element={<WelcomePage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignupPage />} />
+          {/* Public-only authentication routes */}
+          <Route element={<PublicOnlyRoute />}>
+            <Route path="/" element={<WelcomePage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
 
-          <Route
-            path="/verify-signup"
-            element={<VerifySignupPage />}
-          />
+            <Route
+              path="/verify-signup"
+              element={<VerifySignupPage />}
+            />
+          </Route>
 
+          {/* Password recovery routes */}
           <Route
             path="/forgot-password"
             element={<ForgotPasswordPage />}
@@ -119,6 +156,7 @@ export default function App() {
             element={<ResetPasswordPage />}
           />
 
+          {/* Public user profiles */}
           <Route element={<PublicProfileLayout />}>
             <Route
               path="/users/:username/:section?"
@@ -126,6 +164,7 @@ export default function App() {
             />
           </Route>
 
+          {/* Authenticated application routes */}
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
               <Route
@@ -166,11 +205,31 @@ export default function App() {
                 />
 
                 <Route path="/events" element={<EventsPage />} />
-                <Route path="/events/:eventId" element={<EventDetailPage />} />
-                <Route path="/staff/events/moderation" element={<EventModerationPage />} />
-                <Route path="/hubs/apply" element={<HubApplicationPage />} />
-                <Route path="/hubs/applications" element={<HubApplicationPage />} />
-                <Route path="/staff/hubs/review" element={<HubReviewPage />} />
+
+                <Route
+                  path="/events/:eventId"
+                  element={<EventDetailPage />}
+                />
+
+                <Route
+                  path="/staff/events/moderation"
+                  element={<EventModerationPage />}
+                />
+
+                <Route
+                  path="/hubs/apply"
+                  element={<HubApplicationPage />}
+                />
+
+                <Route
+                  path="/hubs/applications"
+                  element={<HubApplicationPage />}
+                />
+
+                <Route
+                  path="/staff/hubs/review"
+                  element={<HubReviewPage />}
+                />
 
                 <Route
                   path="/hubs/:hubId/events/create"
@@ -209,6 +268,7 @@ export default function App() {
             </Route>
           </Route>
 
+          {/* Unknown routes */}
           <Route
             path="*"
             element={<Navigate to="/" replace />}
@@ -216,7 +276,9 @@ export default function App() {
         </Routes>
       </FollowProvider>
 
-      {showSplash && <SplashScreen />}
+      {/* Keep splash visible until both conditions are satisfied:
+          minimum splash duration completed AND authentication restored. */}
+      {(showSplash || !authReady) && <SplashScreen />}
     </>
   )
 }

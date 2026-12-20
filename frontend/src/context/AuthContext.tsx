@@ -1,3 +1,4 @@
+
 import { createContext, useContext } from 'react'
 
 import type { AuthResponse, AuthUser } from '../services/authApi'
@@ -9,10 +10,11 @@ export interface AuthContextType {
   accessToken: string | null
   refreshToken: string | null
   isAuthenticated: boolean
+  authReady: boolean
   profileLoaded: boolean
   completeAuthentication: (data: AuthResponse) => void
   setProfile: (profile: UserProfile | null) => void
-  logout: () => void
+  logout: () => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined)

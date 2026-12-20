@@ -18,6 +18,11 @@ interface RefreshResponse {
   refresh?: string
 }
 
+export interface RestoredSessionTokens {
+  access: string
+  refresh: string
+}
+
 interface RetryableRequestConfig
   extends InternalAxiosRequestConfig {
   _retry?: boolean
@@ -36,42 +41,56 @@ let sessionInvalidated = false
 
 function clearSession() {
   const hadSession = Boolean(
-    sessionStorage.getItem(ACCESS_TOKEN_KEY) ||
-    sessionStorage.getItem(REFRESH_TOKEN_KEY) ||
-    sessionStorage.getItem(USER_KEY),
+    localStorage.getItem(ACCESS_TOKEN_KEY) ||
+    localStorage.getItem(REFRESH_TOKEN_KEY) ||
+    localStorage.getItem(USER_KEY),
   )
 
-  sessionStorage.removeItem(ACCESS_TOKEN_KEY)
-  sessionStorage.removeItem(REFRESH_TOKEN_KEY)
-  sessionStorage.removeItem(USER_KEY)
+  localStorage.removeItem(ACCESS_TOKEN_KEY)
+  localStorage.removeItem(REFRESH_TOKEN_KEY)
+  localStorage.removeItem(USER_KEY)
 
   sessionInvalidated = true
 
   if (hadSession) {
-    // Wait until provider effects have registered their listeners during the
-    // initial React mount (StrictMode mounts effects after child effects).
+    // Allow provider effects to register before dispatching.
     window.setTimeout(() => {
-      if (!sessionStorage.getItem(ACCESS_TOKEN_KEY)) {
-        window.dispatchEvent(new Event('byb:auth-expired'))
+      if (!localStorage.getItem(ACCESS_TOKEN_KEY)) {
+        window.dispatchEvent(
+          new Event('byb:auth-expired'),
+        )
       }
     }, 0)
   }
 }
 
-function tokenIsExpired(token: string | null): boolean {
+function tokenIsExpired(
+  token: string | null,
+): boolean {
   if (!token) return true
 
   try {
     const payload = token.split('.')[1]
+
     if (!payload) return true
 
-    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
+    const base64 = payload
+      .replace(/-/g, '+')
+      .replace(/_/g, '/')
 
     const claims = JSON.parse(
-      window.atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')),
+      window.atob(
+        base64.padEnd(
+          Math.ceil(base64.length / 4) * 4,
+          '=',
+        ),
+      ),
     ) as { exp?: unknown }
 
-    return typeof claims.exp !== 'number' || claims.exp <= Date.now() / 1000 + 15
+    return (
+      typeof claims.exp !== 'number' ||
+      claims.exp <= Date.now() / 1000 + 15
+    )
   } catch {
     return true
   }
@@ -79,7 +98,7 @@ function tokenIsExpired(token: string | null): boolean {
 
 async function performTokenRefresh(): Promise<string> {
   const currentRefreshToken =
-    sessionStorage.getItem(REFRESH_TOKEN_KEY)
+    localStorage.getItem(REFRESH_TOKEN_KEY)
 
   if (!currentRefreshToken) {
     throw new Error('Refresh token is missing')
@@ -106,17 +125,16 @@ async function performTokenRefresh(): Promise<string> {
   }
 
   // Save the new access token.
-  sessionStorage.setItem(
+  localStorage.setItem(
     ACCESS_TOKEN_KEY,
     newAccessToken,
   )
 
   // SimpleJWT may return a rotated refresh token.
-  // Always replace the old one when a new one is returned.
   const newRefreshToken =
     response.data.refresh || currentRefreshToken
 
-  sessionStorage.setItem(
+  localStorage.setItem(
     REFRESH_TOKEN_KEY,
     newRefreshToken,
   )
@@ -144,8 +162,43 @@ function getRefreshedAccessToken(): Promise<string> {
   return refreshPromise
 }
 
-// Refresh expired JWTs before starting protected requests. If both tokens
-// have expired, clear the stale session without sending doomed API calls.
+// Restore a previously authenticated session during app startup.
+// This shares the same refresh promise used by normal API requests.
+export async function restoreStoredSession(): Promise<RestoredSessionTokens> {
+  const refreshToken =
+    localStorage.getItem(REFRESH_TOKEN_KEY)
+
+  if (tokenIsExpired(refreshToken)) {
+    throw new Error('Refresh token is missing or expired')
+  }
+
+  let accessToken =
+    localStorage.getItem(ACCESS_TOKEN_KEY)
+
+  if (tokenIsExpired(accessToken)) {
+    accessToken = await getRefreshedAccessToken()
+  }
+
+  const latestRefreshToken =
+    localStorage.getItem(REFRESH_TOKEN_KEY)
+
+  if (
+    !accessToken ||
+    tokenIsExpired(accessToken) ||
+    tokenIsExpired(latestRefreshToken)
+  ) {
+    throw new Error('Unable to restore authentication session')
+  }
+
+  sessionInvalidated = false
+
+  return {
+    access: accessToken,
+    refresh: latestRefreshToken!,
+  }
+}
+
+// Refresh expired JWTs before starting protected requests.
 api.interceptors.request.use(async (config) => {
   const requestUrl = config.url || ''
 
@@ -157,26 +210,30 @@ api.interceptors.request.use(async (config) => {
     '/accounts/password-reset/',
   ]
 
-  const isAuthEndpoint = authEndpoints.some((endpoint) =>
-    requestUrl.includes(endpoint),
+  const isAuthEndpoint = authEndpoints.some(
+    (endpoint) => requestUrl.includes(endpoint),
   )
 
   let accessToken =
-    sessionStorage.getItem(ACCESS_TOKEN_KEY)
+    localStorage.getItem(ACCESS_TOKEN_KEY)
 
   if (!isAuthEndpoint && sessionInvalidated) {
     if (accessToken) {
-      // A successful login has stored a fresh token since the old session
-      // was invalidated.
       sessionInvalidated = false
     } else {
-      throw new axios.CanceledError('Please sign in to continue.')
+      throw new axios.CanceledError(
+        'Please sign in to continue.',
+      )
     }
   }
 
-  if (!isAuthEndpoint && accessToken && tokenIsExpired(accessToken)) {
+  if (
+    !isAuthEndpoint &&
+    accessToken &&
+    tokenIsExpired(accessToken)
+  ) {
     const refreshToken =
-      sessionStorage.getItem(REFRESH_TOKEN_KEY)
+      localStorage.getItem(REFRESH_TOKEN_KEY)
 
     if (tokenIsExpired(refreshToken)) {
       clearSession()
@@ -197,8 +254,7 @@ api.interceptors.request.use(async (config) => {
     }
   }
 
-  // Keep logout's refresh token synchronized with the latest token.
-  // This matters because the refresh operation above may rotate it.
+  // Synchronize logout's refresh token with the latest token.
   if (
     requestUrl.includes('/accounts/logout/') &&
     config.data &&
@@ -206,7 +262,7 @@ api.interceptors.request.use(async (config) => {
     !Array.isArray(config.data)
   ) {
     const latestRefreshToken =
-      sessionStorage.getItem(REFRESH_TOKEN_KEY)
+      localStorage.getItem(REFRESH_TOKEN_KEY)
 
     if (latestRefreshToken) {
       config.data = {
@@ -217,11 +273,11 @@ api.interceptors.request.use(async (config) => {
   }
 
   if (accessToken) {
-    config.headers.Authorization = `Bearer ${accessToken}`
+    config.headers.Authorization =
+      `Bearer ${accessToken}`
   }
 
-  // Allow Axios to automatically set multipart/form-data
-  // with the correct boundary when uploading files.
+  // Let Axios set the multipart boundary automatically.
   if (
     typeof FormData !== 'undefined' &&
     config.data instanceof FormData
@@ -232,7 +288,7 @@ api.interceptors.request.use(async (config) => {
   return config
 })
 
-// Automatically refresh expired access tokens.
+// Automatically refresh expired access tokens after a 401.
 api.interceptors.response.use(
   (response) => response,
 
@@ -240,14 +296,15 @@ api.interceptors.response.use(
     const originalRequest =
       error.config as RetryableRequestConfig | undefined
 
-    if (!originalRequest || error.response?.status !== 401) {
+    if (
+      !originalRequest ||
+      error.response?.status !== 401
+    ) {
       return Promise.reject(error)
     }
 
     const requestUrl = originalRequest.url || ''
 
-    // Never attempt to refresh the refresh endpoint itself,
-    // or authentication endpoints such as login and signup.
     const excludedEndpoints = [
       '/accounts/token/refresh/',
       '/accounts/login/',
@@ -257,8 +314,8 @@ api.interceptors.response.use(
     ]
 
     if (
-      excludedEndpoints.some((endpoint) =>
-        requestUrl.includes(endpoint),
+      excludedEndpoints.some(
+        (endpoint) => requestUrl.includes(endpoint),
       )
     ) {
       return Promise.reject(error)
@@ -286,9 +343,6 @@ api.interceptors.response.use(
       originalRequest.headers.Authorization =
         `Bearer ${newAccessToken}`
 
-      // Retry the original request with the new token.
-      // The request interceptor will synchronize the logout
-      // payload again if this is a logout request.
       return api(originalRequest)
     } catch (refreshError) {
       clearSession()

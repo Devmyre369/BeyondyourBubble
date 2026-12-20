@@ -1,5 +1,6 @@
 
 import {
+  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -10,6 +11,10 @@ import authApi, {
   type AuthUser,
   type AuthResponse,
 } from '../services/authApi'
+
+import {
+  restoreStoredSession,
+} from '../services/api'
 
 import type { UserProfile } from '../services/profileApi'
 import { AuthContext } from './AuthContext'
@@ -25,11 +30,22 @@ interface RefreshedTokenDetail {
 
 function getStoredUser(): AuthUser | null {
   try {
-    const storedUser = sessionStorage.getItem(USER_KEY)
+    const storedUser = localStorage.getItem(USER_KEY)
 
-    return storedUser
-      ? JSON.parse(storedUser) as AuthUser
-      : null
+    if (!storedUser) return null
+
+    const user = JSON.parse(storedUser) as AuthUser
+
+    if (
+      !user ||
+      typeof user.id !== 'string' ||
+      typeof user.username !== 'string' ||
+      typeof user.email !== 'string'
+    ) {
+      return null
+    }
+
+    return user
   } catch {
     return null
   }
@@ -42,9 +58,7 @@ interface AuthProviderProps {
 export function AuthProvider({
   children,
 }: AuthProviderProps) {
-  const [user, setUser] = useState<AuthUser | null>(
-    getStoredUser
-  )
+  const [user, setUser] = useState<AuthUser | null>(null)
 
   const [profile, setProfileState] =
     useState<UserProfile | null>(null)
@@ -52,80 +66,164 @@ export function AuthProvider({
   const [profileLoaded, setProfileLoaded] =
     useState(false)
 
+  const [authReady, setAuthReady] = useState(false)
+
   const [accessToken, setAccessToken] =
-    useState<string | null>(
-      () => sessionStorage.getItem(ACCESS_TOKEN_KEY)
-    )
+    useState<string | null>(null)
 
   const [refreshToken, setRefreshToken] =
-    useState<string | null>(
-      () => sessionStorage.getItem(REFRESH_TOKEN_KEY)
-    )
+    useState<string | null>(null)
 
-  const completeAuthentication = (data: AuthResponse) => {
-    sessionStorage.setItem(
-      ACCESS_TOKEN_KEY,
-      data.tokens.access
-    )
-
-    sessionStorage.setItem(
-      REFRESH_TOKEN_KEY,
-      data.tokens.refresh
-    )
-
-    sessionStorage.setItem(
-      USER_KEY,
-      JSON.stringify(data.user)
-    )
-
-    setAccessToken(data.tokens.access)
-    setRefreshToken(data.tokens.refresh)
-    setUser(data.user)
-
-    setProfileState(null)
-    setProfileLoaded(false)
-  }
-
-  const setProfile = (newProfile: UserProfile | null) => {
-    setProfileState(newProfile)
-    setProfileLoaded(true)
-  }
-
-  const logout = async (): Promise<void> => {
-    const currentRefreshToken =
-      sessionStorage.getItem(REFRESH_TOKEN_KEY)
-
-    try {
-      if (currentRefreshToken) {
-        await authApi.logout(currentRefreshToken)
-      }
-    } catch (error) {
-      console.error(
-        'Server-side logout failed:',
-        error
+  const completeAuthentication = useCallback(
+    (data: AuthResponse) => {
+      localStorage.setItem(
+        ACCESS_TOKEN_KEY,
+        data.tokens.access,
       )
-    } finally {
-      sessionStorage.removeItem(ACCESS_TOKEN_KEY)
-      sessionStorage.removeItem(REFRESH_TOKEN_KEY)
-      sessionStorage.removeItem(USER_KEY)
 
-      setAccessToken(null)
-      setRefreshToken(null)
-      setUser(null)
+      localStorage.setItem(
+        REFRESH_TOKEN_KEY,
+        data.tokens.refresh,
+      )
+
+      localStorage.setItem(
+        USER_KEY,
+        JSON.stringify(data.user),
+      )
+
+      setAccessToken(data.tokens.access)
+      setRefreshToken(data.tokens.refresh)
+      setUser(data.user)
 
       setProfileState(null)
       setProfileLoaded(false)
-    }
-  }
+      setAuthReady(true)
+    },
+    [],
+  )
 
+  const setProfile = useCallback(
+    (newProfile: UserProfile | null) => {
+      setProfileState(newProfile)
+      setProfileLoaded(true)
+    },
+    [],
+  )
+
+  const logout = useCallback(
+    async (): Promise<void> => {
+      const currentRefreshToken =
+        localStorage.getItem(REFRESH_TOKEN_KEY)
+
+      try {
+        if (currentRefreshToken) {
+          await authApi.logout(currentRefreshToken)
+        }
+      } catch (error) {
+        console.error(
+          'Server-side logout failed:',
+          error,
+        )
+      } finally {
+        localStorage.removeItem(ACCESS_TOKEN_KEY)
+        localStorage.removeItem(REFRESH_TOKEN_KEY)
+        localStorage.removeItem(USER_KEY)
+
+        setAccessToken(null)
+        setRefreshToken(null)
+        setUser(null)
+
+        setProfileState(null)
+        setProfileLoaded(false)
+        setAuthReady(true)
+      }
+    },
+    [],
+  )
+
+  // Restore the existing authentication session on application startup.
+  useEffect(() => {
+    let cancelled = false
+
+    const restoreSession = async () => {
+      const storedAccessToken =
+        localStorage.getItem(ACCESS_TOKEN_KEY)
+
+      const storedRefreshToken =
+        localStorage.getItem(REFRESH_TOKEN_KEY)
+
+      const storedUser = getStoredUser()
+
+      // No complete stored session exists.
+      if (
+        !storedAccessToken ||
+        !storedRefreshToken ||
+        !storedUser
+      ) {
+        localStorage.removeItem(ACCESS_TOKEN_KEY)
+        localStorage.removeItem(REFRESH_TOKEN_KEY)
+        localStorage.removeItem(USER_KEY)
+
+        if (!cancelled) {
+          setAccessToken(null)
+          setRefreshToken(null)
+          setUser(null)
+          setAuthReady(true)
+        }
+
+        return
+      }
+
+      try {
+        // Retain the existing session or refresh its access token.
+        const tokens = await restoreStoredSession()
+
+        if (cancelled) return
+
+        localStorage.setItem(
+          USER_KEY,
+          JSON.stringify(storedUser),
+        )
+
+        setAccessToken(tokens.access)
+        setRefreshToken(tokens.refresh)
+        setUser(storedUser)
+        setAuthReady(true)
+      } catch (error) {
+        console.warn(
+          'Unable to restore authentication session:',
+          error,
+        )
+
+        localStorage.removeItem(ACCESS_TOKEN_KEY)
+        localStorage.removeItem(REFRESH_TOKEN_KEY)
+        localStorage.removeItem(USER_KEY)
+
+        if (!cancelled) {
+          setAccessToken(null)
+          setRefreshToken(null)
+          setUser(null)
+          setProfileState(null)
+          setProfileLoaded(false)
+          setAuthReady(true)
+        }
+      }
+    }
+
+    void restoreSession()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Keep authentication state synchronized with API events.
   useEffect(() => {
     const handleAuthExpired = () => {
       void logout()
     }
 
-    const handleTokensRefreshed = (
-      event: Event
-    ) => {
+    const handleTokensRefreshed = (event: Event) => {
       const customEvent =
         event as CustomEvent<RefreshedTokenDetail>
 
@@ -139,26 +237,26 @@ export function AuthProvider({
 
     window.addEventListener(
       'byb:auth-expired',
-      handleAuthExpired
+      handleAuthExpired,
     )
 
     window.addEventListener(
       'byb:tokens-refreshed',
-      handleTokensRefreshed
+      handleTokensRefreshed,
     )
 
     return () => {
       window.removeEventListener(
         'byb:auth-expired',
-        handleAuthExpired
+        handleAuthExpired,
       )
 
       window.removeEventListener(
         'byb:tokens-refreshed',
-        handleTokensRefreshed
+        handleTokensRefreshed,
       )
     }
-  }, [])
+  }, [logout])
 
   const value = useMemo(
     () => ({
@@ -167,6 +265,7 @@ export function AuthProvider({
       accessToken,
       refreshToken,
       isAuthenticated: Boolean(user && accessToken),
+      authReady,
       profileLoaded,
       completeAuthentication,
       setProfile,
@@ -177,8 +276,12 @@ export function AuthProvider({
       profile,
       accessToken,
       refreshToken,
+      authReady,
       profileLoaded,
-    ]
+      completeAuthentication,
+      setProfile,
+      logout,
+    ],
   )
 
   return (

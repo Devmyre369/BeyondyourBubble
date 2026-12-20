@@ -1,0 +1,200 @@
+
+.pwa-controller {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.pwa-notice,
+.pwa-install__instructions {
+  width: 100%;
+  padding: 16px;
+  color: var(--byb-text);
+  background: var(--byb-surface-elevated);
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-lg);
+  box-shadow: var(--byb-shadow-lg);
+  pointer-events: auto;
+  animation: pwa-slide-in 220ms ease;
+}
+
+.pwa-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.pwa-notice__indicator {
+  flex: 0 0 9px;
+  width: 9px;
+  height: 9px;
+  margin-top: 6px;
+  background: var(--byb-danger);
+  border-radius: 50%;
+}
+
+.pwa-notice--success .pwa-notice__indicator {
+  background: var(--byb-success);
+}
+
+.pwa-notice__content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pwa-notice__content strong,
+.pwa-install__instructions strong {
+  color: var(--byb-text);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.pwa-notice__content span {
+  color: var(--byb-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pwa-notice--offline {
+  border-color: var(--byb-danger);
+}
+
+.pwa-notice--success {
+  border-color: var(--byb-success);
+}
+
+.pwa-notice--update {
+  border-color: var(--byb-plum);
+}
+
+.pwa-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.pwa-button,
+.pwa-install__button {
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--byb-radius-md);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background var(--byb-transition-fast),
+    border-color var(--byb-transition-fast),
+    transform var(--byb-transition-fast);
+}
+
+.pwa-button:active,
+.pwa-install__button:active {
+  transform: scale(0.97);
+}
+
+.pwa-button--primary {
+  color: #fff;
+  background: var(--byb-gradient-primary);
+}
+
+.pwa-button--primary:hover {
+  filter: brightness(1.1);
+}
+
+.pwa-button--secondary {
+  color: var(--byb-text-secondary);
+  background: var(--byb-surface-light);
+  border-color: var(--byb-border);
+}
+
+.pwa-button--secondary:hover {
+  background: var(--byb-surface-hover);
+}
+
+.pwa-notice__dismiss {
+  padding: 0 4px;
+  color: var(--byb-muted);
+  background: transparent;
+  border: 0;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pwa-notice__dismiss:hover {
+  color: var(--byb-text);
+}
+
+.pwa-install {
+  position: relative;
+  pointer-events: auto;
+}
+
+.pwa-install__button {
+  padding: 11px 18px;
+  color: #fff;
+  background: var(--byb-gradient-primary);
+  box-shadow: var(--byb-shadow-brand);
+}
+
+.pwa-install__button:hover {
+  filter: brightness(1.1);
+}
+
+.pwa-install__instructions {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  width: min(320px, calc(100vw - 32px));
+}
+
+.pwa-install__instructions ol {
+  padding-left: 20px;
+  margin: 12px 0;
+  color: var(--byb-text-secondary);
+  font-size: 13px;
+}
+
+.pwa-install__instructions li {
+  padding: 3px 0;
+}
+
+@keyframes pwa-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .pwa-controller {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: min(360px, calc(100vw - 24px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-notice,
+  .pwa-button,
+  .pwa-install__button {
+    animation: none;
+    transition: none;
+  }
+}

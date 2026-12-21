@@ -118,7 +118,6 @@ export default function EventModerationPage() {
   return (
     <main className="event-moderation-page">
       <header className="event-moderation-header">
-        <Link to="/events">← Event discovery</Link>
         <span className="event-moderation-eyebrow">BYB STAFF WORKSPACE</span>
         <h1>Event moderation</h1>
         <p>Review Hub submissions before they appear in public discovery.</p>

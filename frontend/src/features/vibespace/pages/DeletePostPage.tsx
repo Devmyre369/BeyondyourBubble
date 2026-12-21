@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import vibespaceApi from '../../../services/vibespaceApi'
 import './delete-post.css'
@@ -75,11 +75,6 @@ export default function DeletePostPage() {
           <p className="delete-post-message">
             This post could not be found. It may already have been deleted.
           </p>
-          <div className="delete-post-actions">
-            <Link className="delete-post-cancel" to="/home">
-              Back to feed
-            </Link>
-          </div>
         </div>
       </main>
     )

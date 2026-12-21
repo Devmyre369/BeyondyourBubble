@@ -105,7 +105,6 @@ export default function HubApplicationPage() {
   return (
     <main className="hub-application-page">
       <header className="hub-application-header">
-        <Link to="/hubs">← Back to Hubs</Link>
         <span>HUB APPLICATION</span>
         <h1>Apply to create a Hub</h1>
         <p>Share your organisation details. BYB staff review applications before the Hub is created.</p>

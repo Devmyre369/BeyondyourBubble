@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { hubsApi, type HubListItem } from '../../services/hubsApi'
 import vibespaceApi, { type EventChoice } from '../../services/vibespaceApi'
 import './feed.css'
@@ -180,9 +179,6 @@ export default function CreatePostPage({
           <h1>Create BYB Vibes</h1>
           <p>Share a Text Vibes and Moments with your community.</p>
         </div>
-        <Link className="create-post-back" to="/home">
-          Back to feed
-        </Link>
       </header>
 
       <section className="feed-publish" aria-label="Create BYB Vibe">

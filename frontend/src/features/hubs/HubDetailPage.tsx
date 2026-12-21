@@ -291,18 +291,6 @@ export default function HubDetailPage() {
       aria-busy={!isCurrentState || state.status === 'loading'}
     >
       <div className="hub-detail-toolbar">
-        <Link className="hub-detail-back-link" to="/hubs">
-          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path
-              d="M15.5 10H4.5m0 0 5-5m-5 5 5 5"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span>Back to Hubs</span>
-        </Link>
         {isCurrentState &&
           state.status === 'success' &&
           state.hub.can_edit && (

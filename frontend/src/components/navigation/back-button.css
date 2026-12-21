@@ -1,0 +1,33 @@
+.byb-back-button {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-md);
+  background: var(--byb-surface);
+  color: var(--byb-text-secondary);
+  cursor: pointer;
+  transition:
+    background var(--byb-transition-fast),
+    border-color var(--byb-transition-fast),
+    color var(--byb-transition-fast);
+}
+
+.byb-back-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.byb-back-button:hover {
+  border-color: var(--byb-crimson-border);
+  background: var(--byb-crimson-soft);
+  color: var(--byb-crimson);
+}
+
+.byb-back-button:focus-visible {
+  outline: 2px solid var(--byb-crimson);
+  outline-offset: 3px;
+}

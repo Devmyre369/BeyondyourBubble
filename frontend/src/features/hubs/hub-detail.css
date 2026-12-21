@@ -11,21 +11,9 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 14px;
   margin-bottom: 16px;
-}
-
-.hub-detail-back-link {
-  display: inline-flex;
-  min-height: 38px;
-  align-items: center;
-  gap: 8px;
-  color: var(--byb-text-secondary);
-  font-size: 12px;
-  font-weight: 650;
-  text-decoration: none;
-  transition: color var(--byb-transition-fast);
 }
 
 .hub-detail-edit-button {
@@ -53,22 +41,6 @@
 }
 
 .hub-detail-edit-button:focus-visible {
-  outline: 2px solid var(--byb-crimson);
-  outline-offset: 3px;
-}
-
-.hub-detail-back-link svg {
-  width: 17px;
-  height: 17px;
-  flex: 0 0 auto;
-}
-
-.hub-detail-back-link:hover {
-  color: #fff;
-}
-
-.hub-detail-back-link:focus-visible {
-  border-radius: var(--byb-radius-sm);
   outline: 2px solid var(--byb-crimson);
   outline-offset: 3px;
 }

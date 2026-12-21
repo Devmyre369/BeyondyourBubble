@@ -113,7 +113,7 @@ export default function HubReviewPage() {
 
   return (
     <main className="hub-review-page">
-      <header className="hub-review-header"><Link to="/hubs">← Back to Hubs</Link><span>BYB STAFF WORKSPACE</span><h1>Hub review</h1><p>Review Hub applications and verification requests. Only platform staff can make these decisions.</p></header>
+      <header className="hub-review-header"><span>BYB STAFF WORKSPACE</span><h1>Hub review</h1><p>Review Hub applications and verification requests. Only platform staff can make these decisions.</p></header>
       <div className="hub-review-tabs" role="tablist" aria-label="Hub review queues">
         <button type="button" role="tab" aria-selected={tab === 'applications'} onClick={() => { setTab('applications'); setLoading(true); setError(''); setNotice('') }}>Hub applications</button>
         <button type="button" role="tab" aria-selected={tab === 'verification'} onClick={() => { setTab('verification'); setLoading(true); setError(''); setNotice('') }}>Verification requests</button>

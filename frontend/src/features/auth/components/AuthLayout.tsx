@@ -1,5 +1,9 @@
 
 import type { ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
+import BackButton from '../../../components/navigation/BackButton'
+import { getRouteBackFallback } from '../../../components/navigation/routeBackFallback'
+import { useAuth } from '../../../context/AuthContext'
 
 interface AuthLayoutProps {
   children: ReactNode
@@ -14,6 +18,11 @@ export default function AuthLayout({
   title,
   subtitle,
 }: AuthLayoutProps) {
+  const location = useLocation()
+  const { isAuthenticated } = useAuth()
+  const showBackButton =
+    location.pathname.replace(/\/+$/, '') !== '/complete-profile'
+
   return (
     <main className="auth-layout">
       <section className="auth-visual">
@@ -51,6 +60,17 @@ export default function AuthLayout({
 
       <section className="auth-form-section">
         <div className="auth-form-container">
+          {showBackButton && (
+            <div className="auth-back-slot">
+              <BackButton
+                fallbackTo={getRouteBackFallback(
+                  location.pathname,
+                  location.state,
+                  isAuthenticated,
+                )}
+              />
+            </div>
+          )}
           <div className="auth-mobile-brand">
             <img
               className="brand-mark"

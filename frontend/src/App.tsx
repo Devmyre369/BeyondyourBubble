@@ -4,6 +4,7 @@ import {
   Outlet,
   Route,
   Routes,
+  useLocation,
 } from 'react-router-dom'
 
 import WelcomePage from './features/auth/pages/WelcomePage'
@@ -39,6 +40,8 @@ import NotificationsPage from './features/notifications/NotificationsPage'
 import HandshakesPage from './features/handshakes/HandshakesPage'
 
 import AppLayout from './components/layout/AppLayout'
+import BackButton from './components/navigation/BackButton'
+import { getRouteBackFallback } from './components/navigation/routeBackFallback'
 import SplashScreen from './components/SplashScreen'
 
 import { useAuth } from './context/AuthContext'
@@ -64,12 +67,28 @@ function PublicOnlyRoute() {
 // Handle public user profiles.
 function PublicProfileLayout() {
   const { isAuthenticated, authReady } = useAuth()
+  const location = useLocation()
 
   if (!authReady) {
     return null
   }
 
-  return isAuthenticated ? <AppLayout /> : <Outlet />
+  if (isAuthenticated) return <AppLayout />
+
+  return (
+    <div className="public-profile-layout">
+      <div className="public-profile-route-back">
+        <BackButton
+          fallbackTo={getRouteBackFallback(
+            location.pathname,
+            location.state,
+            false,
+          )}
+        />
+      </div>
+      <Outlet />
+    </div>
+  )
 }
 
 export default function App() {

@@ -163,6 +163,11 @@
   max-width: 430px;
 }
 
+.auth-back-slot {
+  display: flex;
+  margin-bottom: 20px;
+}
+
 .auth-mobile-brand {
   display: none;
   margin-bottom: 45px;

@@ -1,7 +1,7 @@
 
 import axios from 'axios'
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 
 import { useAuth } from '../../context/AuthContext'
 import { useFollowState } from '../../context/useFollowState'
@@ -97,10 +97,6 @@ export default function PublicUserProfilePage() {
 
     return (
       <main className="public-profile-page">
-        <Link className="public-profile-back" to="/home">
-          ← Back to BYB
-        </Link>
-
         <div
           className={`search-page-state${currentState.status === 'error' ? ' search-page-error' : ''}`}
           role={currentState.status === 'error' ? 'alert' : 'status'}
@@ -117,10 +113,6 @@ export default function PublicUserProfilePage() {
   if (profile.visibility === 'private' && !isOwnProfile) {
     return (
       <main className="public-profile-page">
-        <Link className="public-profile-back" to="/home">
-          ← Back to BYB
-        </Link>
-
         <div className="search-page-state" role="status">
           This profile is private.
         </div>
@@ -140,10 +132,6 @@ export default function PublicUserProfilePage() {
 
   return (
     <main className="public-profile-page">
-      <Link className="public-profile-back" to="/home">
-        ← Back to BYB
-      </Link>
-
       <article className="public-profile-card">
         <div className="public-profile-cover">
           {profile.cover_image && (

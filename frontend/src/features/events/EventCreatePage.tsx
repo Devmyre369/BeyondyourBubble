@@ -4,7 +4,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 
 import {
   eventsApi,
@@ -68,7 +68,6 @@ const MAX_IMAGE_SIZE = 10 * 1024 * 1024
 
 export default function EventCreatePage() {
   const { hubId } = useParams<{ hubId: string }>()
-  const navigate = useNavigate()
 
   const [hub, setHub] = useState<HubDetail | null>(null)
   const [loading, setLoading] = useState(true)
@@ -372,7 +371,6 @@ export default function EventCreatePage() {
         <div className="event-create-state" role="alert">
           <h1>Unable to host an event</h1>
           <p>{permissionError}</p>
-          <Link to={hubId ? `/hubs/${hubId}` : '/hubs'}>Back to Hub</Link>
         </div>
       </section>
     )
@@ -404,12 +402,6 @@ export default function EventCreatePage() {
           <div className="event-create-success-actions">
             <button
               type="button"
-              onClick={() => navigate(hubId ? `/hubs/${hubId}` : '/hubs')}
-            >
-              Back to Hub
-            </button>
-            <button
-              type="button"
               onClick={() => {
                 setSubmitted(false)
                 setSubmissionWarning('')
@@ -430,12 +422,6 @@ export default function EventCreatePage() {
   }
   return (
     <section className="event-create-page">
-      <div className="event-create-toolbar">
-        <Link className="event-create-back" to={hubId ? `/hubs/${hubId}` : '/hubs'}>
-          Back to Hub
-        </Link>
-      </div>
-
       <div className="event-create-layout">
         <header className="event-create-header">
           <span className="event-create-eyebrow">HOST AN EVENT</span>

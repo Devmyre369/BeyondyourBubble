@@ -47,7 +47,6 @@ export default function EventDetailPage() {
   if (isLoading || state !== 'ready' || !event) {
     return (
       <section className="event-detail-page" aria-busy={isLoading}>
-        <Link className="event-detail-back" to="/events">← Back to events</Link>
         <div className="event-detail-state" role={state === 'error' ? 'alert' : 'status'}>
           {isLoading ? 'Loading event…' : state === 'not-found' ? 'This event is unavailable or has not been approved for public viewing.' : 'We could not load this event. Please try again.'}
         </div>
@@ -78,7 +77,6 @@ export default function EventDetailPage() {
 
   return (
     <main className="event-detail-page">
-      <Link className="event-detail-back" to="/events">← Back to events</Link>
       <article className="event-detail-card">
         <div className="event-detail-cover">
           {event.cover_image_url && <img src={event.cover_image_url} alt={`${event.title} cover`} />}

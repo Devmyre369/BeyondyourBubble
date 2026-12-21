@@ -26,8 +26,16 @@ from .serializers import (
     EventSubmissionSerializer,
     EventModerationQueueSerializer,
     EventModerationReviewSerializer,
+    EventAttendanceCheckInSerializer,
+    EventAttendanceDetailSerializer,
+    EventAttendanceRosterSerializer,
     HubEventManagementSerializer,
     EventUpdateSerializer,
+)
+from .services.attendance_service import (
+    get_attendance_event,
+    record_event_attendance,
+    validate_attendance_event,
 )
 from .services.event_service import update_event, cancel_event
 from .services.moderation_service import review_event
@@ -363,6 +371,44 @@ class EventManagementDetailView(APIView):
         )
 
 
+class EventAttendanceView(generics.ListAPIView):
+    serializer_class = EventAttendanceRosterSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = EventPagination
+
+    def get_queryset(self):
+        event = get_attendance_event(
+            event_id=self.kwargs["event_id"],
+            user=self.request.user,
+        )
+        validate_attendance_event(event)
+        return (
+            EventRegistration.objects
+            .filter(event=event)
+            .filter(
+                Q(status=EventRegistration.Status.REGISTERED)
+                | Q(attendance__isnull=False)
+            )
+            .select_related(
+                "user__profile",
+                "attendance__verified_by__profile",
+            )
+            .order_by("created_at", "id")
+        )
+
+    def post(self, request, event_id):
+        serializer = EventAttendanceCheckInSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        attendance = record_event_attendance(
+            event_id=event_id,
+            registration_id=serializer.validated_data["registration_id"],
+            user=request.user,
+        )
+        return Response(
+            EventAttendanceDetailSerializer(attendance).data,
+            status=status.HTTP_201_CREATED,
+        )
 
 class EventManagementCancelView(APIView):
     """

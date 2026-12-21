@@ -389,3 +389,37 @@ class EventRegistration(models.Model):
                 name="evt_reg_user_status_idx",
             ),
         ]
+
+
+class EventAttendance(models.Model):
+
+    class VerificationMethod(models.TextChoices):
+        MANAGER_MANUAL = "manager_manual", "Manager manual"
+
+    registration = models.OneToOneField(
+        EventRegistration,
+        on_delete=models.CASCADE,
+        related_name="attendance",
+    )
+
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="verified_event_attendance",
+    )
+
+    verified_at = models.DateTimeField(auto_now_add=True)
+
+    verification_method = models.CharField(
+        max_length=20,
+        choices=VerificationMethod.choices,
+        default=VerificationMethod.MANAGER_MANUAL,
+    )
+
+    def __str__(self):
+        return (
+            f"Attendance for {self.registration.user.username} "
+            f"at {self.registration.event.title}"
+        )

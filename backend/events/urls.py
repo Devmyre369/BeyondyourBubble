@@ -6,6 +6,7 @@ from .views import (
     EventCoverImageUploadView,
     EventDiscoveryDetailView,
     EventDiscoveryListCreateView,
+    EventAttendanceView,
     EventModerationQueueView,
     EventModerationReviewView,
     EventRegistrationView,
@@ -50,6 +51,11 @@ urlpatterns = [
         "manage/<uuid:event_id>/",
         EventManagementDetailView.as_view(),
         name="event-management-detail",
+    ),
+    path(
+        "manage/<uuid:event_id>/attendance/",
+        EventAttendanceView.as_view(),
+        name="event-attendance",
     ),
     path(
         "manage/<uuid:event_id>/cancel/",

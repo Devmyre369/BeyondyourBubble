@@ -1,12 +1,14 @@
 
 import re
+from collections.abc import Mapping
 
 from rest_framework import serializers
 from django.utils import timezone
 
+from accounts.models import Profile
 from hubs.models import Hub
 
-from .models import Event, EventModerationReview
+from .models import Event, EventAttendance, EventModerationReview, EventRegistration
 
 
 class EventModerationHistorySerializer(serializers.ModelSerializer):
@@ -405,6 +407,123 @@ class HubEventManagementSerializer(serializers.ModelSerializer):
             "moderation_history",
         ]
         read_only_fields = fields
+
+
+class EventAttendanceCheckInSerializer(serializers.Serializer):
+    registration_id = serializers.IntegerField(min_value=1)
+
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            unknown_fields = set(data.keys()) - set(self.fields.keys())
+            if unknown_fields:
+                raise serializers.ValidationError({
+                    field: ["This field may not be modified."]
+                    for field in sorted(unknown_fields)
+                })
+        return super().to_internal_value(data)
+
+
+class AttendanceUserIdentitySerializer(serializers.Serializer):
+    id = serializers.CharField(read_only=True)
+    username = serializers.CharField(read_only=True)
+
+    def _public_profile(self, user):
+        if not user.is_active or not user.email_verified:
+            return None
+
+        profile = getattr(user, "profile", None)
+        if profile is None or profile.visibility != Profile.Visibility.PUBLIC:
+            return None
+        return profile
+
+    def to_representation(self, instance):
+        if self._public_profile(instance) is None:
+            return {
+                "id": None,
+                "username": None,
+            }
+        return super().to_representation(instance)
+
+
+class EventAttendanceMetadataSerializer(serializers.ModelSerializer):
+    verified_by = AttendanceUserIdentitySerializer(
+        read_only=True,
+        allow_null=True,
+    )
+
+    class Meta:
+        model = EventAttendance
+        fields = [
+            "id",
+            "verification_method",
+            "verified_at",
+            "verified_by",
+        ]
+        read_only_fields = fields
+
+
+class EventAttendanceDetailSerializer(EventAttendanceMetadataSerializer):
+    registration_id = serializers.IntegerField(read_only=True)
+    event_id = serializers.UUIDField(
+        source="registration.event_id",
+        read_only=True,
+    )
+    attendee = AttendanceUserIdentitySerializer(
+        source="registration.user",
+        read_only=True,
+    )
+
+    class Meta(EventAttendanceMetadataSerializer.Meta):
+        fields = [
+            "id",
+            "registration_id",
+            "event_id",
+            "attendee",
+            "verification_method",
+            "verified_at",
+            "verified_by",
+        ]
+        read_only_fields = fields
+
+
+class EventAttendanceRosterSerializer(serializers.ModelSerializer):
+    registration_id = serializers.IntegerField(source="pk", read_only=True)
+    registration_status = serializers.CharField(
+        source="status",
+        read_only=True,
+    )
+    attendee = AttendanceUserIdentitySerializer(
+        source="user",
+        read_only=True,
+    )
+    is_verified = serializers.SerializerMethodField()
+    attendance = serializers.SerializerMethodField()
+
+    class Meta:
+        model = EventRegistration
+        fields = [
+            "registration_id",
+            "registration_status",
+            "attendee",
+            "is_verified",
+            "attendance",
+        ]
+        read_only_fields = fields
+
+    def _get_attendance(self, registration):
+        try:
+            return registration.attendance
+        except EventAttendance.DoesNotExist:
+            return None
+
+    def get_is_verified(self, registration):
+        return self._get_attendance(registration) is not None
+
+    def get_attendance(self, registration):
+        attendance = self._get_attendance(registration)
+        if attendance is None:
+            return None
+        return EventAttendanceMetadataSerializer(attendance).data
 
 
 class EventUpdateSerializer(serializers.ModelSerializer):

@@ -2,17 +2,812 @@
 from datetime import timedelta
 from unittest.mock import patch
 from accounts.models import Notification, UserSettings
+from accounts.models import Profile
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
+from django.test import TestCase
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
 from vibespace.models import Vibe, Moment
 from accounts.models import Notification
-from events.models import Event, EventModerationReview, EventRegistration
+from events.models import (
+    Event,
+    EventAttendance,
+    EventModerationReview,
+    EventRegistration,
+)
+from events.services.attendance_service import (
+    AttendanceConflict,
+    record_event_attendance,
+)
 from hubs.models import Hub, HubMembership
 
 
 User = get_user_model()
+
+
+class EventAttendanceModelTests(TestCase):
+
+    def setUp(self):
+        self.verifier = User.objects.create_user(
+            username="attendance_verifier",
+            email="attendance_verifier@example.com",
+            password="TestPassword123!",
+        )
+        self.attendee = User.objects.create_user(
+            username="attendance_attendee",
+            email="attendance_attendee@example.com",
+            password="TestPassword123!",
+        )
+        self.hub = Hub.objects.create(
+            name="Attendance Test Hub",
+            slug="attendance-test-hub",
+            hub_type=Hub.HubType.COMMUNITY,
+            created_by=self.verifier,
+            owner=self.verifier,
+        )
+        self.event = Event.objects.create(
+            organising_hub=self.hub,
+            created_by=self.verifier,
+            title="Attendance Test Event",
+        )
+        self.registration = EventRegistration.objects.create(
+            event=self.event,
+            user=self.attendee,
+            status=EventRegistration.Status.REGISTERED,
+        )
+
+    def test_create_attendance_records_registration_verifier_and_timestamp(self):
+        before_create = timezone.now()
+
+        attendance = EventAttendance.objects.create(
+            registration=self.registration,
+            verified_by=self.verifier,
+        )
+
+        after_create = timezone.now()
+        self.assertEqual(attendance.registration, self.registration)
+        self.assertEqual(attendance.verified_by, self.verifier)
+        self.assertEqual(
+            attendance.verification_method,
+            EventAttendance.VerificationMethod.MANAGER_MANUAL,
+        )
+        self.assertGreaterEqual(attendance.verified_at, before_create)
+        self.assertLessEqual(attendance.verified_at, after_create)
+
+    def test_database_prevents_duplicate_attendance_for_registration(self):
+        EventAttendance.objects.create(
+            registration=self.registration,
+            verified_by=self.verifier,
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                EventAttendance.objects.create(
+                    registration=self.registration,
+                    verified_by=self.verifier,
+                )
+
+        self.assertEqual(
+            EventAttendance.objects.filter(
+                registration=self.registration,
+            ).count(),
+            1,
+        )
+
+    def test_attendance_remains_associated_after_cancel_and_reregistration(self):
+        attendance = EventAttendance.objects.create(
+            registration=self.registration,
+            verified_by=self.verifier,
+        )
+
+        self.registration.status = EventRegistration.Status.CANCELLED
+        self.registration.save(update_fields=["status"])
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.attendance, attendance)
+
+        self.registration.status = EventRegistration.Status.REGISTERED
+        self.registration.save(update_fields=["status"])
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.attendance, attendance)
+        self.assertEqual(EventAttendance.objects.count(), 1)
+
+    def test_creating_attendance_does_not_change_registration_data(self):
+        original_values = (
+            self.registration.status,
+            self.registration.created_at,
+            self.registration.updated_at,
+        )
+
+        EventAttendance.objects.create(
+            registration=self.registration,
+            verified_by=self.verifier,
+        )
+
+        self.registration.refresh_from_db()
+        self.assertEqual(
+            (
+                self.registration.status,
+                self.registration.created_at,
+                self.registration.updated_at,
+            ),
+            original_values,
+        )
+
+    def test_cancelled_registration_does_not_create_attendance_automatically(self):
+        cancelled_registration = EventRegistration.objects.create(
+            event=self.event,
+            user=User.objects.create_user(
+                username="cancelled_attendee",
+                email="cancelled_attendee@example.com",
+                password="TestPassword123!",
+            ),
+            status=EventRegistration.Status.CANCELLED,
+        )
+
+        self.assertFalse(
+            EventAttendance.objects.filter(
+                registration=cancelled_registration,
+            ).exists(),
+        )
+
+    def test_completed_event_does_not_create_attendance_automatically(self):
+        self.event.status = Event.Status.COMPLETED
+        self.event.save(update_fields=["status"])
+
+        self.assertFalse(
+            EventAttendance.objects.filter(
+                registration=self.registration,
+            ).exists(),
+        )
+
+
+class EventAttendanceServiceTests(TestCase):
+
+    def setUp(self):
+        self.manager = User.objects.create_user(
+            username="attendance_service_manager",
+            email="attendance_service_manager@example.com",
+            password="TestPassword123!",
+        )
+        self.attendee = User.objects.create_user(
+            username="attendance_service_attendee",
+            email="attendance_service_attendee@example.com",
+            password="TestPassword123!",
+        )
+        self.hub = Hub.objects.create(
+            name="Attendance Service Hub",
+            slug="attendance-service-hub",
+            hub_type=Hub.HubType.COMMUNITY,
+            created_by=self.manager,
+            owner=self.manager,
+        )
+        HubMembership.objects.create(
+            hub=self.hub,
+            user=self.manager,
+            role=HubMembership.Role.OWNER,
+            status=HubMembership.Status.APPROVED,
+        )
+        now = timezone.now()
+        self.event = Event.objects.create(
+            organising_hub=self.hub,
+            created_by=self.manager,
+            title="Attendance Service Event",
+            status=Event.Status.PUBLISHED,
+            moderation_status=Event.ModerationStatus.APPROVED,
+            starts_at=now - timedelta(minutes=30),
+            ends_at=now + timedelta(minutes=30),
+        )
+        self.registration = EventRegistration.objects.create(
+            event=self.event,
+            user=self.attendee,
+            status=EventRegistration.Status.REGISTERED,
+        )
+
+    def test_service_records_authenticated_manager_and_method(self):
+        attendance = record_event_attendance(
+            event_id=self.event.id,
+            registration_id=self.registration.id,
+            user=self.manager,
+        )
+
+        self.assertEqual(attendance.registration, self.registration)
+        self.assertEqual(attendance.verified_by, self.manager)
+        self.assertEqual(
+            attendance.verification_method,
+            EventAttendance.VerificationMethod.MANAGER_MANUAL,
+        )
+
+    def test_service_rejects_cancelled_registration(self):
+        self.registration.status = EventRegistration.Status.CANCELLED
+        self.registration.save(update_fields=["status"])
+
+        with self.assertRaises(ValidationError):
+            record_event_attendance(
+                event_id=self.event.id,
+                registration_id=self.registration.id,
+                user=self.manager,
+            )
+
+    def test_service_reports_duplicate_attendance_as_conflict(self):
+        record_event_attendance(
+            event_id=self.event.id,
+            registration_id=self.registration.id,
+            user=self.manager,
+        )
+
+        with self.assertRaises(AttendanceConflict):
+            record_event_attendance(
+                event_id=self.event.id,
+                registration_id=self.registration.id,
+                user=self.manager,
+            )
+
+        self.assertEqual(EventAttendance.objects.count(), 1)
+
+
+class EventAttendanceAPITests(APITestCase):
+
+    def setUp(self):
+        self.now = timezone.now()
+        self.owner = self.create_user("attendance_owner")
+        self.admin = self.create_user("attendance_admin")
+        self.editor = self.create_user("attendance_editor")
+        self.member = self.create_user("attendance_member")
+        self.pending_manager = self.create_user("attendance_pending")
+        self.rejected_manager = self.create_user("attendance_rejected")
+        self.creator = self.create_user("attendance_creator")
+        self.staff = self.create_user("attendance_staff")
+        self.staff.is_staff = True
+        self.staff.save(update_fields=["is_staff"])
+        self.other_hub_manager = self.create_user("attendance_other_manager")
+
+        self.hub = Hub.objects.create(
+            name="Attendance API Hub",
+            slug="attendance-api-hub",
+            hub_type=Hub.HubType.COMMUNITY,
+            created_by=self.owner,
+            owner=self.owner,
+        )
+        self.add_membership(self.owner, HubMembership.Role.OWNER)
+        self.add_membership(self.admin, HubMembership.Role.ADMIN)
+        self.add_membership(self.editor, HubMembership.Role.EDITOR)
+        self.add_membership(self.member, HubMembership.Role.MEMBER)
+        self.add_membership(
+            self.pending_manager,
+            HubMembership.Role.EDITOR,
+            HubMembership.Status.PENDING,
+        )
+        self.add_membership(
+            self.rejected_manager,
+            HubMembership.Role.ADMIN,
+            HubMembership.Status.REJECTED,
+        )
+
+        self.other_hub = Hub.objects.create(
+            name="Other Attendance Hub",
+            slug="other-attendance-hub",
+            hub_type=Hub.HubType.COMMUNITY,
+            created_by=self.other_hub_manager,
+            owner=self.other_hub_manager,
+        )
+        self.add_membership(
+            self.other_hub_manager,
+            HubMembership.Role.OWNER,
+            hub=self.other_hub,
+        )
+
+        self.event = self.create_event()
+
+    def create_user(self, username):
+        return User.objects.create_user(
+            username=username,
+            email=f"{username}@example.com",
+            password="TestPassword123!",
+            email_verified=True,
+        )
+
+    def create_profile(self, user, visibility):
+        return Profile.objects.create(
+            user=user,
+            profile_type=Profile.ProfileType.STUDENT,
+            visibility=visibility,
+        )
+
+    def add_membership(
+        self,
+        user,
+        role,
+        status=HubMembership.Status.APPROVED,
+        hub=None,
+    ):
+        return HubMembership.objects.create(
+            hub=hub or self.hub,
+            user=user,
+            role=role,
+            status=status,
+        )
+
+    def create_event(self, **overrides):
+        values = {
+            "organising_hub": self.hub,
+            "created_by": self.creator,
+            "title": f"Attendance API Event {Event.objects.count() + 1}",
+            "status": Event.Status.PUBLISHED,
+            "moderation_status": Event.ModerationStatus.APPROVED,
+            "starts_at": self.now - timedelta(hours=1),
+            "ends_at": self.now + timedelta(hours=1),
+        }
+        values.update(overrides)
+        return Event.objects.create(**values)
+
+    def create_registration(self, event=None, status=EventRegistration.Status.REGISTERED):
+        attendee = self.create_user(
+            f"attendance_attendee_{EventRegistration.objects.count() + 1}"
+        )
+        return EventRegistration.objects.create(
+            event=event or self.event,
+            user=attendee,
+            status=status,
+        )
+
+    def attendance_url(self, event=None):
+        return f"/api/events/manage/{(event or self.event).id}/attendance/"
+
+    def authenticate(self, user):
+        self.client.force_authenticate(user=user)
+
+    def post_check_in(self, registration, at=None, event=None, payload=None):
+        request_payload = payload or {"registration_id": registration.id}
+        with patch(
+            "events.services.attendance_service.timezone.now",
+            return_value=at or self.now,
+        ):
+            return self.client.post(
+                self.attendance_url(event),
+                request_payload,
+                format="json",
+            )
+
+    def test_approved_owner_admin_and_editor_can_verify_attendance(self):
+        for manager in (self.owner, self.admin, self.editor):
+            with self.subTest(role=manager.username):
+                registration = self.create_registration()
+                self.authenticate(manager)
+
+                response = self.post_check_in(registration)
+
+                self.assertEqual(response.status_code, 201)
+                self.assertEqual(
+                    response.data["registration_id"],
+                    registration.id,
+                )
+
+    def test_non_managers_and_unapproved_managers_are_denied(self):
+        registration = self.create_registration()
+        denied_users = (
+            self.member,
+            self.pending_manager,
+            self.rejected_manager,
+            self.create_user("attendance_nonmember"),
+            self.other_hub_manager,
+            self.creator,
+            self.staff,
+        )
+
+        for user in denied_users:
+            with self.subTest(user=user.username):
+                self.authenticate(user)
+                response = self.post_check_in(registration)
+                self.assertEqual(response.status_code, 403)
+
+        self.assertFalse(EventAttendance.objects.exists())
+
+    def test_unauthenticated_user_cannot_access_either_method(self):
+        registration = self.create_registration()
+
+        post_response = self.client.post(
+            self.attendance_url(),
+            {"registration_id": registration.id},
+            format="json",
+        )
+        get_response = self.client.get(self.attendance_url())
+
+        self.assertEqual(post_response.status_code, 401)
+        self.assertEqual(get_response.status_code, 401)
+
+    def test_inactive_hub_blocks_attendance_access(self):
+        self.hub.is_active = False
+        self.hub.save(update_fields=["is_active"])
+        registration = self.create_registration()
+        self.authenticate(self.owner)
+
+        post_response = self.post_check_in(registration)
+        get_response = self.client.get(self.attendance_url())
+
+        self.assertEqual(post_response.status_code, 404)
+        self.assertEqual(get_response.status_code, 404)
+
+    def test_unpublished_unapproved_cancelled_and_completed_events_are_rejected(self):
+        registration = self.create_registration()
+        ineligible_states = (
+            {"status": Event.Status.DRAFT},
+            {"status": Event.Status.CANCELLED},
+            {"status": Event.Status.COMPLETED},
+            {"moderation_status": Event.ModerationStatus.PENDING},
+            {"moderation_status": Event.ModerationStatus.REJECTED},
+        )
+        self.authenticate(self.owner)
+
+        for state in ineligible_states:
+            with self.subTest(state=state):
+                self.event.status = Event.Status.PUBLISHED
+                self.event.moderation_status = Event.ModerationStatus.APPROVED
+                for field, value in state.items():
+                    setattr(self.event, field, value)
+                self.event.save()
+
+                post_response = self.post_check_in(registration)
+                get_response = self.client.get(self.attendance_url())
+
+                self.assertEqual(post_response.status_code, 400)
+                self.assertEqual(get_response.status_code, 400)
+
+        self.assertFalse(EventAttendance.objects.exists())
+
+    def test_check_in_time_window_is_inclusive_at_both_ends(self):
+        self.event.starts_at = self.now
+        self.event.ends_at = self.now + timedelta(hours=1)
+        self.event.save(update_fields=["starts_at", "ends_at"])
+        self.authenticate(self.owner)
+
+        cases = (
+            (self.now - timedelta(seconds=1), 400),
+            (self.now, 201),
+            (self.now + timedelta(minutes=30), 201),
+            (self.event.ends_at, 201),
+            (self.event.ends_at + timedelta(seconds=1), 400),
+        )
+        for timestamp, expected_status in cases:
+            with self.subTest(timestamp=timestamp):
+                registration = self.create_registration()
+                response = self.post_check_in(registration, at=timestamp)
+                self.assertEqual(response.status_code, expected_status)
+
+        self.assertEqual(EventAttendance.objects.count(), 3)
+
+    def test_missing_event_schedule_is_ineligible_for_check_in(self):
+        self.event.ends_at = None
+        self.event.save(update_fields=["ends_at"])
+        registration = self.create_registration()
+        self.authenticate(self.owner)
+
+        response = self.post_check_in(registration)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(EventAttendance.objects.exists())
+
+    def test_cancelled_registration_cannot_be_checked_in(self):
+        registration = self.create_registration(
+            status=EventRegistration.Status.CANCELLED,
+        )
+        self.authenticate(self.owner)
+
+        response = self.post_check_in(registration)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(EventAttendance.objects.exists())
+
+    def test_unknown_or_other_event_registration_returns_not_found(self):
+        other_event = self.create_event()
+        registration = self.create_registration(event=other_event)
+        self.authenticate(self.owner)
+
+        foreign_response = self.post_check_in(registration)
+        unknown_response = self.post_check_in(
+            registration,
+            at=self.event.ends_at + timedelta(seconds=1),
+            payload={"registration_id": 99999999},
+        )
+
+        self.assertEqual(foreign_response.status_code, 404)
+        self.assertEqual(unknown_response.status_code, 404)
+        self.assertFalse(EventAttendance.objects.exists())
+
+    def test_check_in_records_manager_and_rejects_client_verifier_fields(self):
+        registration = self.create_registration()
+        self.authenticate(self.owner)
+        check_in_time = timezone.now()
+
+        spoofed_response = self.post_check_in(
+            registration,
+            payload={
+                "registration_id": registration.id,
+                "verified_by": str(self.creator.id),
+                "verified_at": self.now.isoformat(),
+            },
+        )
+        self.assertEqual(spoofed_response.status_code, 400)
+        self.assertFalse(EventAttendance.objects.exists())
+
+        response = self.post_check_in(registration, at=check_in_time)
+
+        self.assertEqual(response.status_code, 201)
+        attendance = EventAttendance.objects.get(registration=registration)
+        self.assertEqual(attendance.verified_by, self.owner)
+        self.assertEqual(
+            attendance.verification_method,
+            EventAttendance.VerificationMethod.MANAGER_MANUAL,
+        )
+        self.assertEqual(attendance.verified_at, check_in_time)
+
+    def test_duplicate_check_in_returns_conflict_and_keeps_one_record(self):
+        registration = self.create_registration()
+        self.authenticate(self.owner)
+
+        first = self.post_check_in(registration)
+        second = self.post_check_in(
+            registration,
+            at=self.event.ends_at + timedelta(seconds=1),
+        )
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 409)
+        self.assertEqual(EventAttendance.objects.count(), 1)
+
+    def test_existing_attendance_conflicts_after_event_completion_or_cancellation(self):
+        self.authenticate(self.owner)
+
+        for event_status in (
+            Event.Status.COMPLETED,
+            Event.Status.CANCELLED,
+        ):
+            with self.subTest(event_status=event_status):
+                self.event.status = Event.Status.PUBLISHED
+                self.event.moderation_status = Event.ModerationStatus.APPROVED
+                self.event.save(update_fields=["status", "moderation_status"])
+                registration = self.create_registration()
+
+                first = self.post_check_in(registration)
+                self.event.status = event_status
+                self.event.save(update_fields=["status"])
+                duplicate = self.post_check_in(registration)
+
+                self.assertEqual(first.status_code, 201)
+                self.assertEqual(duplicate.status_code, 409)
+
+        self.assertEqual(EventAttendance.objects.count(), 2)
+
+    def test_cancellation_and_reregistration_preserve_attendance_and_registration(self):
+        self.event.starts_at = self.now + timedelta(hours=1)
+        self.event.ends_at = self.now + timedelta(hours=2)
+        self.event.save(update_fields=["starts_at", "ends_at"])
+        registration = self.create_registration()
+        self.authenticate(self.owner)
+
+        check_in = self.post_check_in(
+            registration,
+            at=self.event.starts_at,
+        )
+        self.assertEqual(check_in.status_code, 201)
+
+        self.authenticate(registration.user)
+        registration_url = (
+            f"/api/events/{self.event.id}/registration/"
+        )
+        cancelled = self.client.delete(registration_url)
+        self.assertEqual(cancelled.status_code, 200)
+        registration.refresh_from_db()
+        self.assertEqual(
+            registration.status,
+            EventRegistration.Status.CANCELLED,
+        )
+        self.assertTrue(
+            EventAttendance.objects.filter(registration=registration).exists()
+        )
+
+        self.authenticate(self.owner)
+        duplicate_while_cancelled = self.post_check_in(
+            registration,
+            at=self.event.starts_at,
+        )
+        self.assertEqual(duplicate_while_cancelled.status_code, 409)
+
+        self.authenticate(registration.user)
+        with patch(
+            "events.views.timezone.now",
+            return_value=self.event.starts_at - timedelta(seconds=1),
+        ):
+            reregistered = self.client.post(
+                registration_url,
+                {},
+                format="json",
+            )
+
+        self.assertEqual(reregistered.status_code, 200)
+        registration.refresh_from_db()
+        self.assertEqual(registration.status, EventRegistration.Status.REGISTERED)
+        self.assertEqual(
+            EventRegistration.objects.filter(
+                event=self.event,
+                user=registration.user,
+            ).count(),
+            1,
+        )
+        self.assertEqual(EventAttendance.objects.count(), 1)
+
+        self.authenticate(self.owner)
+        duplicate = self.post_check_in(registration, at=self.event.starts_at)
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertEqual(EventAttendance.objects.count(), 1)
+
+    def test_roster_is_authorized_paginated_scoped_and_privacy_limited(self):
+        unverified = self.create_registration()
+        verified = self.create_registration()
+        cancelled_verified = self.create_registration()
+        cancelled_unverified = self.create_registration()
+        other_event = self.create_event()
+        self.create_registration(event=other_event)
+        self.authenticate(self.owner)
+
+        self.assertEqual(self.post_check_in(verified).status_code, 201)
+        self.assertEqual(self.post_check_in(cancelled_verified).status_code, 201)
+        cancelled_verified.status = EventRegistration.Status.CANCELLED
+        cancelled_verified.save(update_fields=["status"])
+        cancelled_unverified.status = EventRegistration.Status.CANCELLED
+        cancelled_unverified.save(update_fields=["status"])
+
+        first_page = self.client.get(
+            f"{self.attendance_url()}?page_size=2"
+        )
+        second_page = self.client.get(
+            f"{self.attendance_url()}?page_size=2&page=2"
+        )
+
+        self.assertEqual(first_page.status_code, 200)
+        self.assertEqual(second_page.status_code, 200)
+        self.assertEqual(first_page.data["count"], 3)
+        self.assertEqual(len(first_page.data["results"]), 2)
+        self.assertIsNotNone(first_page.data["next"])
+        self.assertEqual(len(second_page.data["results"]), 1)
+        self.assertIsNone(second_page.data["next"])
+
+        rows = first_page.data["results"] + second_page.data["results"]
+        rows_by_registration = {
+            row["registration_id"]: row
+            for row in rows
+        }
+        self.assertEqual(
+            set(rows_by_registration),
+            {unverified.id, verified.id, cancelled_verified.id},
+        )
+
+        unverified_row = rows_by_registration[unverified.id]
+        self.assertEqual(unverified_row["registration_status"], "registered")
+        self.assertFalse(unverified_row["is_verified"])
+        self.assertIsNone(unverified_row["attendance"])
+
+        verified_row = rows_by_registration[verified.id]
+        self.assertTrue(verified_row["is_verified"])
+        self.assertEqual(
+            verified_row["attendance"]["verification_method"],
+            EventAttendance.VerificationMethod.MANAGER_MANUAL,
+        )
+        self.assertEqual(
+            set(verified_row["attendee"]),
+            {"id", "username"},
+        )
+        self.assertIsNone(verified_row["attendee"]["id"])
+        self.assertIsNone(verified_row["attendee"]["username"])
+        self.assertEqual(
+            set(verified_row["attendance"]["verified_by"]),
+            {"id", "username"},
+        )
+        self.assertIsNone(verified_row["attendance"]["verified_by"]["id"])
+        self.assertIsNone(verified_row["attendance"]["verified_by"]["username"])
+
+        cancelled_row = rows_by_registration[cancelled_verified.id]
+        self.assertEqual(
+            cancelled_row["registration_status"],
+            EventRegistration.Status.CANCELLED,
+        )
+        self.assertTrue(cancelled_row["is_verified"])
+
+        self.authenticate(self.member)
+        denied = self.client.get(self.attendance_url())
+        self.assertEqual(denied.status_code, 403)
+
+    def test_public_attendee_identity_is_returned(self):
+        registration = self.create_registration()
+        self.create_profile(registration.user, Profile.Visibility.PUBLIC)
+        self.authenticate(self.owner)
+
+        response = self.post_check_in(registration)
+        roster = self.client.get(self.attendance_url())
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            response.data["attendee"],
+            {
+                "id": str(registration.user_id),
+                "username": registration.user.username,
+            },
+        )
+        self.assertEqual(
+            roster.data["results"][0]["attendee"],
+            response.data["attendee"],
+        )
+
+    def test_private_and_profileless_attendee_identities_are_masked(self):
+        private_registration = self.create_registration()
+        self.create_profile(
+            private_registration.user,
+            Profile.Visibility.PRIVATE,
+        )
+        profileless_registration = self.create_registration()
+        self.authenticate(self.owner)
+
+        private_response = self.post_check_in(private_registration)
+        profileless_response = self.post_check_in(profileless_registration)
+        roster = self.client.get(self.attendance_url())
+
+        masked_identity = {
+            "id": None,
+            "username": None,
+        }
+        self.assertEqual(private_response.data["attendee"], masked_identity)
+        self.assertEqual(profileless_response.data["attendee"], masked_identity)
+        identities = {
+            row["registration_id"]: row["attendee"]
+            for row in roster.data["results"]
+        }
+        self.assertEqual(
+            identities[private_registration.id],
+            masked_identity,
+        )
+        self.assertEqual(
+            identities[profileless_registration.id],
+            masked_identity,
+        )
+
+    def test_verifier_identity_obeys_public_profile_visibility(self):
+        public_registration = self.create_registration()
+        self.create_profile(self.owner, Profile.Visibility.PUBLIC)
+        self.create_profile(
+            public_registration.user,
+            Profile.Visibility.PUBLIC,
+        )
+        self.authenticate(self.owner)
+
+        public_response = self.post_check_in(public_registration)
+        self.assertEqual(
+            public_response.data["verified_by"],
+            {
+                "id": str(self.owner.id),
+                "username": self.owner.username,
+            },
+        )
+
+        owner_profile = self.owner.profile
+        owner_profile.visibility = Profile.Visibility.PRIVATE
+        owner_profile.save(update_fields=["visibility"])
+        private_registration = self.create_registration()
+        self.create_profile(
+            private_registration.user,
+            Profile.Visibility.PUBLIC,
+        )
+
+        private_response = self.post_check_in(private_registration)
+
+        self.assertEqual(
+            private_response.data["verified_by"],
+            {
+                "id": None,
+                "username": None,
+            },
+        )
 
 
 class EventDiscoveryAPITests(APITestCase):

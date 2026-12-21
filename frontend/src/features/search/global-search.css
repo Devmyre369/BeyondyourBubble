@@ -235,6 +235,11 @@
     padding-left: 11px;
   }
 
+  .global-search-dropdown {
+    max-height: min(68vh, 470px, calc(100vh - 220px));
+    max-height: min(68dvh, 470px, calc(100dvh - 220px));
+  }
+
   .global-search-form input {
     font-size: 11px;
   }

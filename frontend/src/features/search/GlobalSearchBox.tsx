@@ -16,6 +16,8 @@ import './global-search.css'
 interface GlobalSearchBoxProps {
   initialQuery?: string
   onSearch: (query: string) => void
+  mobileExpanded?: boolean
+  onMobileClose?: () => void
 }
 
 interface SearchSuggestion {
@@ -87,6 +89,8 @@ function suggestionsFromResults(
 export default function GlobalSearchBox({
   initialQuery = '',
   onSearch,
+  mobileExpanded,
+  onMobileClose,
 }: GlobalSearchBoxProps) {
   const { user } = useAuth()
   const storageKey = user?.id
@@ -224,6 +228,11 @@ export default function GlobalSearchBox({
 
   const showHistory = isOpen && matchingHistory.length > 0
   const showLiveSuggestions = isOpen && normalizedQuery.length >= 2
+
+  useEffect(() => {
+    if (mobileExpanded) inputRef.current?.focus()
+  }, [mobileExpanded])
+
   return (
     <div className="global-search" ref={containerRef}>
       <form className="global-search-form" role="search" onSubmit={handleSubmit}>
@@ -271,7 +280,10 @@ export default function GlobalSearchBox({
             setIsSuggesting(false)
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Escape') setIsOpen(false)
+            if (event.key === 'Escape') {
+              setIsOpen(false)
+              onMobileClose?.()
+            }
             if (event.key === 'ArrowDown') {
               const firstOption =
                 containerRef.current?.querySelector<HTMLButtonElement>(
@@ -303,7 +315,7 @@ export default function GlobalSearchBox({
         </button>
       </form>
 
-      {isOpen && (
+      {isOpen && mobileExpanded !== false && (
         <div
           className="global-search-dropdown"
           id={`${listId}-list`}

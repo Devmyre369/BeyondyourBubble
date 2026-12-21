@@ -87,24 +87,48 @@ export default function AppLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
     window.matchMedia('(max-width: 850px)').matches,
   )
+  const [isCompactMobile, setIsCompactMobile] = useState(() =>
+    window.matchMedia('(max-width: 600px)').matches,
+  )
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [unreadNotifications, setUnreadNotifications] = useState(0)
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null)
+  const mobileSearchToggleButtonRef = useRef<HTMLButtonElement>(null)
 
   const toggleSidebar = () => {
     setSidebarCollapsed((previous) => !previous)
   }
 
+  const closeMobileSearch = () => {
+    setMobileSearchOpen(false)
+    window.requestAnimationFrame(() =>
+      mobileSearchToggleButtonRef.current?.focus(),
+    )
+  }
+
   useEffect(() => {
     const mobileQuery = window.matchMedia('(max-width: 850px)')
+    const compactMobileQuery = window.matchMedia('(max-width: 600px)')
     const handleViewportChange = (event: MediaQueryListEvent) => {
       setIsMobile(event.matches)
       setSidebarCollapsed(event.matches)
       setMobileSidebarOpen(false)
     }
+    const handleCompactViewportChange = (event: MediaQueryListEvent) => {
+      setIsCompactMobile(event.matches)
+      if (!event.matches) setMobileSearchOpen(false)
+    }
 
     mobileQuery.addEventListener('change', handleViewportChange)
-    return () => mobileQuery.removeEventListener('change', handleViewportChange)
+    compactMobileQuery.addEventListener('change', handleCompactViewportChange)
+    return () => {
+      mobileQuery.removeEventListener('change', handleViewportChange)
+      compactMobileQuery.removeEventListener(
+        'change',
+        handleCompactViewportChange,
+      )
+    }
   }, [])
 
   useEffect(() => {
@@ -204,6 +228,7 @@ export default function AppLayout() {
       category: 'all',
       page: '1',
     })
+    setMobileSearchOpen(false)
     navigate(`/search?${params.toString()}`)
   }
 
@@ -269,7 +294,9 @@ export default function AppLayout() {
       />
 
       <main className="byb-main-content">
-        <header className="byb-create-toolbar">
+        <header
+          className={`byb-create-toolbar${isCompactMobile && mobileSearchOpen ? ' mobile-search-open' : ''}`}
+        >
           {isMobile ? (
             <button
               ref={mobileMenuButtonRef}
@@ -303,29 +330,59 @@ export default function AppLayout() {
             </span>
           </NavLink>
 
-          <NavLink
-            to="/notifications"
-            className={({ isActive }) =>
-              `byb-header-notifications${isActive ? ' active' : ''}`
-            }
-            aria-label={`Notifications${displayedUnreadNotifications ? `, ${displayedUnreadNotifications} unread` : ''}`}
-            title="Notifications"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z" />
-            </svg>
-            {displayedUnreadNotifications > 0 && (
-              <span className="byb-notification-badge">
-                {displayedUnreadNotifications > 99 ? '99+' : displayedUnreadNotifications}
-              </span>
-            )}
-          </NavLink>
+          <div className="byb-header-actions">
+            <button
+              ref={mobileSearchToggleButtonRef}
+              type="button"
+              className="byb-header-search-toggle"
+              aria-label={mobileSearchOpen ? 'Close search' : 'Open search'}
+              aria-controls="byb-global-search-slot"
+              aria-expanded={isCompactMobile && mobileSearchOpen}
+              onClick={() => {
+                if (mobileSearchOpen) closeMobileSearch()
+                else setMobileSearchOpen(true)
+              }}
+            >
+              {mobileSearchOpen ? (
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="m6 6 12 12M18 6 6 18" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <circle cx="10.8" cy="10.8" r="6.8" />
+                  <path d="m16 16 4.5 4.5" />
+                </svg>
+              )}
+            </button>
+            <NavLink
+              to="/notifications"
+              className={({ isActive }) =>
+                `byb-header-notifications${isActive ? ' active' : ''}`
+              }
+              aria-label={`Notifications${displayedUnreadNotifications ? `, ${displayedUnreadNotifications} unread` : ''}`}
+              title="Notifications"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z" />
+              </svg>
+              {displayedUnreadNotifications > 0 && (
+                <span className="byb-notification-badge">
+                  {displayedUnreadNotifications > 99 ? '99+' : displayedUnreadNotifications}
+                </span>
+              )}
+            </NavLink>
+          </div>
 
-          <div className="byb-global-search-slot">
+          <div
+            id="byb-global-search-slot"
+            className={`byb-global-search-slot${isCompactMobile && mobileSearchOpen ? ' is-mobile-search-open' : ''}`}
+          >
             <GlobalSearchBox
               key={location.pathname === '/search' ? `search:${searchQuery}` : 'global-search'}
               initialQuery={searchQuery}
               onSearch={handleGlobalSearch}
+              mobileExpanded={isCompactMobile ? mobileSearchOpen : undefined}
+              onMobileClose={isCompactMobile ? closeMobileSearch : undefined}
             />
           </div>
         </header>

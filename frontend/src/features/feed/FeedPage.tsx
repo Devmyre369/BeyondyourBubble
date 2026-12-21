@@ -492,7 +492,7 @@ export default function FeedPage() {
               type="button"
               onClick={() => navigate('/create')}
             >
-              Create BYB Vibe
+              Create BYB Vibes
             </button>
           </div>
         </div>

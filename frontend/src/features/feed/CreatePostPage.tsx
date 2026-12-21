@@ -177,8 +177,8 @@ export default function CreatePostPage({
     <div className="feed-page create-post-page">
       <header className="feed-header">
         <div>
-          <h1>Create BYB Vibe</h1>
-          <p>Share a Text Vibe or a Moment with your community.</p>
+          <h1>Create BYB Vibes</h1>
+          <p>Share a Text Vibes and Moments with your community.</p>
         </div>
         <Link className="create-post-back" to="/home">
           Back to feed

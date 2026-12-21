@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 
 import { useAuth } from '../../../context/AuthContext'
 import {
@@ -10,7 +10,10 @@ import {
 import VibeSpaceContent from '../components/VibeSpaceContent'
 import ProfileConnectionsList from '../components/ProfileConnectionsList'
 import ProfileSections from '../components/ProfileSections'
-import { resolveProfileSection } from '../components/profileSectionUtils'
+import {
+  resolveProfileEventCategory,
+  resolveProfileSection,
+} from '../components/profileSectionUtils'
 
 function initials(firstName: string, lastName: string) {
   return `${firstName.charAt(0)}${lastName.charAt(0)}`
@@ -37,10 +40,17 @@ function InfoItem({
   )
 }
 
-export default function ProfilePage() {
+export default function ProfilePage({
+  isEventsRoute = false,
+}: {
+  isEventsRoute?: boolean
+}) {
   const { user, profile } = useAuth()
-  const { section: sectionParam } = useParams()
-  const section = resolveProfileSection(sectionParam)
+  const { section: sectionParam, category: categoryParam } = useParams()
+  const section = isEventsRoute
+    ? 'events'
+    : resolveProfileSection(sectionParam)
+  const eventCategory = resolveProfileEventCategory(categoryParam)
 
   const [statistics, setStatistics] = useState<ProfileStatistics | null>(null)
   const [statisticsError, setStatisticsError] = useState('')
@@ -69,6 +79,15 @@ export default function ProfilePage() {
 
   if (!profile) {
     return null
+  }
+
+  if (section === 'events' && categoryParam !== eventCategory) {
+    return (
+      <Navigate
+        to={`/profile/events/${eventCategory}`}
+        replace
+      />
+    )
   }
 
   const fullName = `${profile.first_name} ${profile.last_name}`.trim()
@@ -335,13 +354,15 @@ export default function ProfilePage() {
         )}
 
         <div className="vibespace-content-body">
-          {section !== 'followers' && section !== 'following' && (
-            <VibeSpaceContent
-              key={user?.username || 'anonymous'}
-              username={profile.username || user?.username || ''}
-              section={section}
-            />
-          )}
+          {section !== 'followers' &&
+            section !== 'following' &&
+            section !== 'events' && (
+              <VibeSpaceContent
+                key={user?.username || 'anonymous'}
+                username={profile.username || user?.username || ''}
+                section={section}
+              />
+            )}
 
           {(section === 'followers' || section === 'following') && (
             <ProfileConnectionsList

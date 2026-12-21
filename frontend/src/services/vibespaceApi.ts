@@ -1,5 +1,6 @@
 
 import api from './api'
+import type { EventCategory, EventFormat } from './eventsApi'
 
 // ==============================
 // TYPES
@@ -76,6 +77,38 @@ export interface VibeSpacePage<T> {
   next: number | null
   previous: number | null
   results: T[]
+}
+
+export type ProfileEventListCategory =
+  | 'registered'
+  | 'attended'
+  | 'organized'
+
+export interface ProfileEventHub {
+  id: string
+  name: string
+  slug: string
+  hub_type:
+    | 'college'
+    | 'college_club'
+    | 'college_department'
+    | 'organisation'
+    | 'company'
+    | 'community'
+  city: string
+}
+
+export interface ProfileEvent {
+  id: string
+  title: string
+  category: EventCategory
+  starts_at: string | null
+  ends_at: string | null
+  format: EventFormat
+  venue_name: string
+  city: string
+  status: 'published' | 'completed'
+  organising_hub: ProfileEventHub
 }
 
 export interface Comment {
@@ -225,6 +258,18 @@ export const vibespaceApi = {
     const response = await api.get<VibeSpacePage<ProfilePost>>(
       `/vibespace/profiles/${encodeURIComponent(username)}/posts/`,
       { params: { page } },
+    )
+    return response.data
+  },
+
+  getProfileEvents: async (
+    username: string,
+    category: ProfileEventListCategory,
+    page = 1,
+  ): Promise<VibeSpacePage<ProfileEvent>> => {
+    const response = await api.get<VibeSpacePage<ProfileEvent>>(
+      `/vibespace/profiles/${encodeURIComponent(username)}/events/`,
+      { params: { category, page } },
     )
     return response.data
   },

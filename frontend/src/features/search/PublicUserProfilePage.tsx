@@ -1,7 +1,7 @@
 
 import axios from 'axios'
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Navigate, useParams } from 'react-router-dom'
 
 import { useAuth } from '../../context/AuthContext'
 import { useFollowState } from '../../context/useFollowState'
@@ -14,7 +14,10 @@ import FollowButton from '../profile/components/FollowButton'
 import HandshakeButton from '../handshakes/HandshakeButton'
 import ProfileConnectionsList from '../profile/components/ProfileConnectionsList'
 import ProfileSections from '../profile/components/ProfileSections'
-import { resolveProfileSection } from '../profile/components/profileSectionUtils'
+import {
+  resolveProfileEventCategory,
+  resolveProfileSection,
+} from '../profile/components/profileSectionUtils'
 import '../profile/pages/vibespace.css'
 import './search-page.css'
 
@@ -22,10 +25,21 @@ type ProfileLoadState =
   | { username: string; status: 'loaded'; overview: ProfileOverview }
   | { username: string; status: 'not-found' | 'private' | 'error' }
 
-export default function PublicUserProfilePage() {
-  const { username = '', section: sectionParam } = useParams()
+export default function PublicUserProfilePage({
+  isEventsRoute = false,
+}: {
+  isEventsRoute?: boolean
+}) {
+  const {
+    username = '',
+    section: sectionParam,
+    category: categoryParam,
+  } = useParams()
   const { user } = useAuth()
-  const section = resolveProfileSection(sectionParam)
+  const section = isEventsRoute
+    ? 'events'
+    : resolveProfileSection(sectionParam)
+  const eventCategory = resolveProfileEventCategory(categoryParam)
   const [state, setState] = useState<ProfileLoadState | null>(null)
 
   useEffect(() => {
@@ -117,6 +131,15 @@ export default function PublicUserProfilePage() {
           This profile is private.
         </div>
       </main>
+    )
+  }
+
+  if (section === 'events' && categoryParam !== eventCategory) {
+    return (
+      <Navigate
+        to={`/users/${encodeURIComponent(profile.username)}/events/${eventCategory}`}
+        replace
+      />
     )
   }
 
@@ -217,7 +240,7 @@ export default function PublicUserProfilePage() {
           username={profile.username}
           relationship={section}
         />
-      ) : (
+      ) : section === 'events' ? null : (
         <div className="public-profile-content">
           <VibeSpaceContent
             key={`${profile.username}:${section}`}

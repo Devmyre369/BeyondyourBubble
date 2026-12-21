@@ -1,5 +1,7 @@
 
 from django.db.models import Count, Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.pagination import PageNumberPagination
@@ -8,6 +10,11 @@ from rest_framework.response import Response
 
 from accounts.models import Profile
 from accounts.services.follow_service import annotate_content_follow_state
+from events.serializers import (
+    ProfileEventCategoryQuerySerializer,
+    ProfileEventSerializer,
+)
+from events.services.profile_events_service import get_profile_events_queryset
 
 from .models import Vibe, Moment
 from .serializers import VibeSerializer, MomentSerializer
@@ -39,6 +46,39 @@ class ProfileContentPagination(PageNumberPagination):
             ),
             "results": data,
         })
+
+
+class ProfileEventsView(generics.ListAPIView):
+    permission_classes = [AllowAny]
+    serializer_class = ProfileEventSerializer
+    pagination_class = ProfileContentPagination
+
+    def get_queryset(self):
+        profile = get_object_or_404(
+            Profile.objects.select_related("user"),
+            user__username__iexact=self.kwargs["username"],
+            user__is_active=True,
+            user__email_verified=True,
+        )
+        is_owner = (
+            self.request.user.is_authenticated
+            and self.request.user.pk == profile.user_id
+        )
+        if (
+            profile.visibility != Profile.Visibility.PUBLIC
+            and not is_owner
+        ):
+            raise Http404
+
+        query_serializer = ProfileEventCategoryQuerySerializer(
+            data=self.request.query_params,
+        )
+        query_serializer.is_valid(raise_exception=True)
+
+        return get_profile_events_queryset(
+            user=profile.user,
+            category=query_serializer.validated_data["category"],
+        )
 
 
 # ==================================================

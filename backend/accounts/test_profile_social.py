@@ -117,6 +117,11 @@ class FollowApiTests(APITestCase):
                 "posts_count": 2,
                 "followers_count": 1,
                 "following_count": 0,
+                "events_registered": 0,
+                "events_attended": 0,
+                "events_organized": 0,
+                "clubs_joined": 0,
+                "clubs_created": 0,
             },
         )
         self.assertTrue(response.data["is_following"])

@@ -61,10 +61,28 @@ def annotate_content_follow_state(queryset, viewer, author_field="author_id"):
 
 def get_profile_statistics(user):
     from vibespace.models import Moment, Vibe
+    from events.services.profile_events_service import (
+        get_profile_club_statistics,
+        get_profile_events_queryset,
+    )
 
     content_counts = {
         "vibes_count": Vibe.objects.filter(author=user).count(),
         "moments_count": Moment.objects.filter(author=user).count(),
+    }
+    event_counts = {
+        "events_registered": get_profile_events_queryset(
+            user=user,
+            category="registered",
+        ).count(),
+        "events_attended": get_profile_events_queryset(
+            user=user,
+            category="attended",
+        ).count(),
+        "events_organized": get_profile_events_queryset(
+            user=user,
+            category="organized",
+        ).count(),
     }
     follow_counts = Follow.objects.filter(
         Q(follower=user) | Q(following=user)
@@ -84,4 +102,6 @@ def get_profile_statistics(user):
         "posts_count": content_counts["vibes_count"] + content_counts["moments_count"],
         "followers_count": follow_counts["followers_count"],
         "following_count": follow_counts["following_count"],
+        **event_counts,
+        **get_profile_club_statistics(user),
     }

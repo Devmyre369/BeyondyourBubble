@@ -6,6 +6,7 @@ from .views import (
     VibeDetailView,
     MomentListCreateView,
     MomentDetailView,
+    ProfileEventsView,
 )
 
 from .feed_views import FeedView, ProfilePostsView, SavedFeedView
@@ -28,6 +29,11 @@ urlpatterns = [
         "profiles/<str:username>/posts/",
         ProfilePostsView.as_view(),
         name="profile-posts",
+    ),
+    path(
+        "profiles/<str:username>/events/",
+        ProfileEventsView.as_view(),
+        name="profile-events",
     ),
 
     # Vibes

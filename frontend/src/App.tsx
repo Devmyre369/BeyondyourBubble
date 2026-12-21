@@ -178,6 +178,10 @@ export default function App() {
           {/* Public user profiles */}
           <Route element={<PublicProfileLayout />}>
             <Route
+              path="/users/:username/events/:category?"
+              element={<PublicUserProfilePage isEventsRoute />}
+            />
+            <Route
               path="/users/:username/:section?"
               element={<PublicUserProfilePage />}
             />
@@ -277,6 +281,11 @@ export default function App() {
                 <Route
                   path="/hubs/:hubId"
                   element={<HubDetailPage />}
+                />
+
+                <Route
+                  path="/profile/events/:category?"
+                  element={<ProfilePage isEventsRoute />}
                 />
 
                 <Route

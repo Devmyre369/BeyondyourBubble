@@ -11,6 +11,7 @@ const contentSections: {
   { key: 'posts', label: 'All' },
   { key: 'vibes', label: 'Vibes' },
   { key: 'moments', label: 'Moments' },
+  { key: 'events', label: 'Events' },
 ]
 
 export default function ProfileSections({
@@ -31,17 +32,23 @@ export default function ProfileSections({
               ? statistics.posts_count
               : key === 'vibes'
                 ? statistics.vibes_count
-                : statistics.moments_count
+                : key === 'moments'
+                  ? statistics.moments_count
+                  : null
 
           return (
             <Link
               key={key}
-              to={`${basePath}/${key}`}
+              to={
+                key === 'events'
+                  ? `${basePath}/events/registered`
+                  : `${basePath}/${key}`
+              }
               className={activeSection === key ? 'active' : ''}
               aria-current={activeSection === key ? 'page' : undefined}
             >
               {label}
-              <span>{count}</span>
+              {count !== null && <span>{count}</span>}
             </Link>
           )
         })}

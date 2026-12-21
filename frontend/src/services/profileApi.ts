@@ -50,6 +50,11 @@ export interface ProfileStatistics {
   moments_count: number
   followers_count: number
   following_count: number
+  events_registered: number
+  events_attended: number
+  events_organized: number
+  clubs_joined: number
+  clubs_created: number
 }
 
 export interface ProfileOverview {

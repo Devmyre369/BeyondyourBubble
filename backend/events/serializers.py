@@ -49,6 +49,39 @@ class EventChoiceSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class ProfileEventCategoryQuerySerializer(serializers.Serializer):
+    category = serializers.ChoiceField(
+        choices=("registered", "attended", "organized"),
+    )
+
+
+class ProfileEventHubSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Hub
+        fields = ["id", "name", "slug", "hub_type", "city"]
+        read_only_fields = fields
+
+
+class ProfileEventSerializer(serializers.ModelSerializer):
+    organising_hub = ProfileEventHubSerializer(read_only=True)
+
+    class Meta:
+        model = Event
+        fields = [
+            "id",
+            "title",
+            "category",
+            "starts_at",
+            "ends_at",
+            "format",
+            "venue_name",
+            "city",
+            "status",
+            "organising_hub",
+        ]
+        read_only_fields = fields
+
+
 class EventSubmissionSerializer(serializers.ModelSerializer):
     """
     Validates event submissions made on behalf of a BYB Hub.

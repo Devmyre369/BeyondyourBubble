@@ -179,6 +179,7 @@ class GlobalSearchView(APIView):
                     "image_url": "",
                     "event_title": self._visible_event_title(vibe.event),
                     "created_at": vibe.created_at,
+                    "hit_count": vibe.hit_count,
                 })
             for moment in moments[:end]:
                 profile = getattr(moment.author, "profile", None)
@@ -199,6 +200,7 @@ class GlobalSearchView(APIView):
                     "image_url": moment.image_url,
                     "event_title": self._visible_event_title(moment.event),
                     "created_at": moment.created_at,
+                    "hit_count": moment.hit_count,
                 })
             post_entries.sort(
                 key=lambda item: (item["created_at"], item["id"]),

@@ -16,6 +16,7 @@ from .interaction_views import (
     ContentRevibeView,
     ContentLikeView,
     ContentShareView,
+    ContentHitView,
     SavedContentListCreateView,
     SavedContentDetailView,
 )
@@ -64,6 +65,11 @@ urlpatterns = [
         "<str:content_type>/<uuid:content_id>/share/",
         ContentShareView.as_view(),
         name="content-share",
+    ),
+    path(
+        "<str:content_type>/<uuid:content_id>/hit/",
+        ContentHitView.as_view(),
+        name="content-hit",
     ),
 
     # Saved content

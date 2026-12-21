@@ -64,5 +64,6 @@ class FeedEntrySerializer(serializers.Serializer):
     revibe_count = serializers.IntegerField(read_only=True)
     save_count = serializers.IntegerField(read_only=True)
     share_count = serializers.IntegerField(read_only=True)
+    hit_count = serializers.IntegerField(read_only=True)
 
     created_at = serializers.DateTimeField(read_only=True)

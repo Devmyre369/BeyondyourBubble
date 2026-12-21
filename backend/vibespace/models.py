@@ -37,6 +37,8 @@ class Vibe(models.Model):
 
     text = models.TextField(max_length=2000)
 
+    hit_count = models.PositiveIntegerField(default=0)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -94,6 +96,8 @@ class Moment(models.Model):
     )
 
     caption = models.CharField(max_length=500, blank=True)
+
+    hit_count = models.PositiveIntegerField(default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

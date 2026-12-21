@@ -56,6 +56,7 @@ def build_feed_entries(vibes, moments, events=()):
             "revibe_count": vibe.revibe_count,
             "save_count": vibe.save_count,
             "share_count": vibe.share_count,
+            "hit_count": vibe.hit_count,
         })
 
     for moment in moments:
@@ -90,6 +91,7 @@ def build_feed_entries(vibes, moments, events=()):
             "revibe_count": moment.revibe_count,
             "save_count": moment.save_count,
             "share_count": moment.share_count,
+            "hit_count": moment.hit_count,
         })
 
     for event in events:
@@ -132,6 +134,7 @@ def build_feed_entries(vibes, moments, events=()):
             "revibe_count": 0,
             "save_count": 0,
             "share_count": 0,
+            "hit_count": 0,
         })
 
     combined.sort(

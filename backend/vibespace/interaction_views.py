@@ -1,5 +1,5 @@
 
-from django.db.models import Q
+from django.db.models import F, Q
 from django.shortcuts import get_object_or_404
 
 from rest_framework import generics, status
@@ -444,6 +444,32 @@ class ContentShareView(APIView):
             {"share_count": shares.count()},
             status=status.HTTP_201_CREATED,
         )
+
+
+class ContentHitView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = "vibespace_hit"
+
+    def post(self, request, *args, **kwargs):
+        content_type = self.kwargs["content_type"]
+        content_id = self.kwargs["content_id"]
+
+        if content_type == "vibe":
+            content = get_visible_vibe(request.user, content_id)
+            queryset = Vibe.objects.filter(pk=content.pk)
+        elif content_type == "moment":
+            content = get_visible_moment(request.user, content_id)
+            queryset = Moment.objects.filter(pk=content.pk)
+        else:
+            raise NotFound("Invalid content type.")
+
+        if not request.user.is_authenticated or content.author_id != request.user.pk:
+            updated = queryset.update(hit_count=F("hit_count") + 1)
+            if not updated:
+                raise NotFound("Content not found.")
+            content.refresh_from_db(fields=["hit_count"])
+
+        return Response({"hit_count": content.hit_count})
 
 
 class SavedContentListCreateView(generics.ListCreateAPIView):

@@ -270,6 +270,7 @@ REST_FRAMEWORK = {
         "password_reset_confirm": os.environ.get(
             "THROTTLE_PASSWORD_RESET_CONFIRM", "5/minute"
         ),
+        "vibespace_hit": os.environ.get("THROTTLE_VIBESPACE_HIT", "60/minute"),
     },
 }
 

@@ -157,6 +157,7 @@ class VibeSerializer(
     revibe_count = serializers.SerializerMethodField()
     save_count = serializers.SerializerMethodField()
     share_count = serializers.SerializerMethodField()
+    hit_count = serializers.IntegerField(read_only=True)
 
     author_username = serializers.CharField(
         source="author.username",
@@ -202,6 +203,7 @@ class VibeSerializer(
             "revibe_count",
             "save_count",
             "share_count",
+            "hit_count",
             "created_at",
             "updated_at",
         ]
@@ -219,6 +221,7 @@ class VibeSerializer(
             "revibe_count",
             "save_count",
             "share_count",
+            "hit_count",
             "created_at",
             "updated_at",
         ]
@@ -250,6 +253,7 @@ class MomentSerializer(
     revibe_count = serializers.SerializerMethodField()
     save_count = serializers.SerializerMethodField()
     share_count = serializers.SerializerMethodField()
+    hit_count = serializers.IntegerField(read_only=True)
 
     author_username = serializers.CharField(
         source="author.username",
@@ -299,6 +303,7 @@ class MomentSerializer(
             "revibe_count",
             "save_count",
             "share_count",
+            "hit_count",
             "created_at",
             "updated_at",
         ]
@@ -317,6 +322,7 @@ class MomentSerializer(
             "revibe_count",
             "save_count",
             "share_count",
+            "hit_count",
             "created_at",
             "updated_at",
         ]

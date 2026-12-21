@@ -150,7 +150,7 @@ class VibeSpaceAPITests(TestCase):
             event,
         )
 
-    def test_user_cannot_associate_vibe_with_another_users_event(self):
+    def test_user_can_associate_vibe_with_another_users_event(self):
         event = self.create_event(self.other_user)
 
         self.client.force_authenticate(user=self.owner)
@@ -164,12 +164,9 @@ class VibeSpaceAPITests(TestCase):
             format="json",
         )
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
-
-        self.assertEqual(Vibe.objects.count(), 0)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Vibe.objects.count(), 1)
+        self.assertEqual(Vibe.objects.first().event, event)
 
     def test_author_can_update_vibe(self):
         vibe = Vibe.objects.create(

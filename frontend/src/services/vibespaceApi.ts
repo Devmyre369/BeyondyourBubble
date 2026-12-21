@@ -31,6 +31,7 @@ export interface Vibe extends PostCounts {
   author_byb_signature: string | null
   is_following: boolean
   event: string | null
+  hub?: string | null
   event_title: string | null
   text: string
   created_at: string
@@ -46,6 +47,7 @@ export interface Moment extends PostCounts {
   author_byb_signature: string | null
   is_following: boolean
   event: string | null
+  hub?: string | null
   event_title: string | null
   image_url: string
   caption: string
@@ -170,6 +172,7 @@ export const vibespaceApi = {
   createVibe: async (data: {
     text: string
     event?: string | null
+    hub?: string | null
   }): Promise<Vibe> => {
     const response = await api.post<Vibe>('/vibespace/vibes/', data)
     return response.data
@@ -180,6 +183,7 @@ export const vibespaceApi = {
     data: {
       text?: string
       event?: string | null
+      hub?: string | null
     },
   ): Promise<Vibe> => {
     const response = await api.patch<Vibe>(
@@ -229,6 +233,7 @@ export const vibespaceApi = {
     image: File
     caption?: string
     event?: string | null
+    hub?: string | null
   }): Promise<Moment> => {
     const formData = new FormData()
 
@@ -237,6 +242,10 @@ export const vibespaceApi = {
 
     if (data.event) {
       formData.append('event', data.event)
+    }
+
+    if (data.hub) {
+      formData.append('hub', data.hub)
     }
 
     const response = await api.post<MomentCreateResponse>(
@@ -252,6 +261,7 @@ export const vibespaceApi = {
     data: {
       caption?: string
       event?: string | null
+      hub?: string | null
     },
   ): Promise<Moment> => {
     const response = await api.patch<Moment>(

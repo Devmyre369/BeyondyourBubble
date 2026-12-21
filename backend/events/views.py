@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from hubs.models import Hub
 from hubs.models import HubMembership
 
+from .association import association_eligible_events
 from .models import Event, EventRegistration
 from .pagination import EventPagination
 from .permissions import can_submit_hub_event
@@ -237,22 +238,17 @@ class EventRegistrationView(APIView):
 
 class EventChoiceListView(generics.ListAPIView):
     """
-    Return approved events created by the authenticated user.
-    Used by VibeSpace for event association.
+    Return public, approved Events available for VibeSpace association.
     """
 
     serializer_class = EventChoiceSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Event.objects.filter(
-            created_by=self.request.user,
-            status__in=[
-                Event.Status.PUBLISHED,
-                Event.Status.COMPLETED,
-            ],
-            moderation_status=Event.ModerationStatus.APPROVED,
-        ).order_by("-starts_at", "-created_at")
+        return association_eligible_events().order_by(
+            "-starts_at",
+            "-created_at",
+        )
 
 
 class HubEventManagementListView(generics.ListAPIView):

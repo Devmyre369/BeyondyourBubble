@@ -190,13 +190,18 @@ export default function App() {
                 />
 
                 <Route
+                  path="/create"
+                  element={<CreatePostPage />}
+                />
+
+                <Route
                   path="/create/vibe"
-                  element={<CreatePostPage type="vibe" />}
+                  element={<CreatePostPage initialType="vibe" />}
                 />
 
                 <Route
                   path="/create/moment"
-                  element={<CreatePostPage type="moment" />}
+                  element={<CreatePostPage initialType="moment" />}
                 />
 
                 <Route

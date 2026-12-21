@@ -490,15 +490,9 @@ export default function FeedPage() {
           <div className="feed-publish-actions">
             <button
               type="button"
-              onClick={() => navigate('/create/vibe')}
+              onClick={() => navigate('/create')}
             >
-              Upload a vibe
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/create/moment')}
-            >
-              Upload a moment
+              Create BYB Vibe
             </button>
           </div>
         </div>

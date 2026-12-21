@@ -86,7 +86,6 @@ export default function AppLayout() {
     window.matchMedia('(max-width: 850px)').matches,
   )
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
-  const [uploadMenuOpen, setUploadMenuOpen] = useState(false)
   const [unreadNotifications, setUnreadNotifications] = useState(0)
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -157,17 +156,6 @@ export default function AppLayout() {
   }, [mobileSidebarOpen])
 
   useEffect(() => {
-    if (!uploadMenuOpen) return
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setUploadMenuOpen(false)
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [uploadMenuOpen])
-
-  useEffect(() => {
     if (!isAuthenticated) {
       return
     }
@@ -202,11 +190,6 @@ export default function AppLayout() {
   const displayedUnreadNotifications = isAuthenticated
     ? unreadNotifications
     : 0
-
-  const openComposer = (type: 'vibe' | 'moment') => {
-    setUploadMenuOpen(false)
-    navigate(`/create/${type}`)
-  }
 
   const searchQuery =
     location.pathname === '/search'
@@ -294,7 +277,6 @@ export default function AppLayout() {
               aria-controls="byb-main-sidebar"
               aria-expanded={mobileSidebarOpen}
               onClick={() => {
-                setUploadMenuOpen(false)
                 setMobileSidebarOpen((previous) => !previous)
               }}
             >
@@ -360,32 +342,17 @@ export default function AppLayout() {
       <nav className="byb-mobile-navigation" aria-label="Mobile navigation">
         {mobileNavigation.slice(0, 2).map(renderNavigationItem)}
         <div className="byb-mobile-create-nav-item">
-          <div className="byb-create-menu">
-            <div
-              id="byb-create-options"
-              className="byb-create-options"
-              aria-label="Upload options"
-              hidden={!uploadMenuOpen}
-            >
-              <button type="button" onClick={() => openComposer('vibe')}>
-                Upload a vibe
-              </button>
-              <button type="button" onClick={() => openComposer('moment')}>
-                Upload a moment
-              </button>
-            </div>
-            <button
-              type="button"
-              className={`byb-mobile-nav-item byb-mobile-create-button${uploadMenuOpen ? ' active' : ''}`}
-              aria-label="Create a vibe or moment"
-              aria-controls="byb-create-options"
-              aria-expanded={uploadMenuOpen}
-              onClick={() => setUploadMenuOpen((previous) => !previous)}
-            >
-              <span className="byb-mobile-create-icon" aria-hidden="true">+</span>
-              <span>Create</span>
-            </button>
-          </div>
+          <NavLink
+            to="/create"
+            end
+            className={({ isActive }) =>
+              `byb-mobile-nav-item byb-mobile-create-button${isActive ? ' active' : ''}`
+            }
+            aria-label="Create BYB Vibe"
+          >
+            <span className="byb-mobile-create-icon" aria-hidden="true">+</span>
+            <span>Create</span>
+          </NavLink>
         </div>
         {mobileNavigation
           .slice(2)

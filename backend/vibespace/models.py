@@ -27,6 +27,14 @@ class Vibe(models.Model):
         related_name="vibes"
     )
 
+    hub = models.ForeignKey(
+        "hubs.Hub",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="hub_vibes"
+    )
+
     text = models.TextField(max_length=2000)
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -34,6 +42,12 @@ class Vibe(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(event__isnull=True) | Q(hub__isnull=True),
+                name="vibe_event_hub_exclusive",
+            ),
+        ]
         indexes = [
             models.Index(fields=["author", "-created_at"]),
             models.Index(fields=["event", "-created_at"]),
@@ -64,6 +78,14 @@ class Moment(models.Model):
         related_name="moments"
     )
 
+    hub = models.ForeignKey(
+        "hubs.Hub",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="hub_moments"
+    )
+
     image_url = models.URLField(max_length=500)
 
     cloudinary_public_id = models.CharField(
@@ -78,6 +100,12 @@ class Moment(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(event__isnull=True) | Q(hub__isnull=True),
+                name="moment_event_hub_exclusive",
+            ),
+        ]
         indexes = [
             models.Index(fields=["author", "-created_at"]),
             models.Index(fields=["event", "-created_at"]),

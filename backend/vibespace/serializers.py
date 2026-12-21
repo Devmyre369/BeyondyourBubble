@@ -1,7 +1,11 @@
 
 from rest_framework import serializers
 
-from events.models import Event
+from events.association import (
+    association_event_title,
+    association_eligible_events,
+)
+from hubs.models import Hub
 from .models import (
     Vibe,
     Moment,
@@ -37,12 +41,8 @@ class InteractionCountSerializerMixin:
 class EventAssociationValidationMixin:
 
     @staticmethod
-    def visible_event_queryset():
-        return Event.objects.filter(
-            status=Event.Status.PUBLISHED,
-            moderation_status=Event.ModerationStatus.APPROVED,
-            organising_hub__is_active=True,
-        )
+    def eligible_event_queryset():
+        return association_eligible_events()
 
     def validate_event(self, event):
         if event is None:
@@ -55,13 +55,70 @@ class EventAssociationValidationMixin:
                 "Authentication is required to associate content with an event."
             )
 
-        if event.created_by_id != request.user.id:
+        return event
+
+    def validate_hub(self, hub):
+        if hub is None:
+            return None
+
+        request = self.context.get("request")
+
+        if request is None or not request.user.is_authenticated:
             raise serializers.ValidationError(
-                "Only the event organiser can currently associate content "
-                "with this event. Attendee access will be supported later."
+                "Authentication is required to associate content with a Hub."
             )
 
-        return event
+        if hub.hub_type != Hub.HubType.COLLEGE_CLUB:
+            raise serializers.ValidationError(
+                "Only College Club Hubs can be directly associated."
+            )
+
+        if not hub.is_active:
+            raise serializers.ValidationError(
+                "Inactive Hubs cannot be directly associated."
+            )
+
+        if hub.visibility != Hub.Visibility.PUBLIC:
+            raise serializers.ValidationError(
+                "Only publicly accessible Hubs can be directly associated."
+            )
+
+        return hub
+
+    def get_event_title(self, obj):
+        return association_event_title(obj.event)
+
+    def validate(self, attrs):
+        event_was_supplied = "event" in attrs
+        hub_was_supplied = "hub" in attrs
+        event = attrs.get("event")
+        hub = attrs.get("hub")
+
+        if event is not None and hub is not None:
+            raise serializers.ValidationError({
+                "hub": "Select either an Event or a Hub, not both."
+            })
+
+        if event_was_supplied and hub_was_supplied:
+            if event is not None:
+                attrs["hub"] = None
+            elif hub is not None:
+                attrs["event"] = None
+            return attrs
+
+        if event_was_supplied and event is None:
+            if self.instance is not None:
+                attrs.pop("event")
+        elif event_was_supplied:
+            attrs["hub"] = None
+
+        if hub_was_supplied and hub is None:
+            if self.instance is not None:
+                attrs.pop("hub")
+        elif hub_was_supplied:
+            attrs["event"] = None
+
+        return attrs
 
 
 class AuthorProfileSerializerMixin:
@@ -109,9 +166,15 @@ class VibeSerializer(
     event_title = serializers.SerializerMethodField()
 
     event = serializers.PrimaryKeyRelatedField(
-        queryset=EventAssociationValidationMixin.visible_event_queryset(),
+        queryset=EventAssociationValidationMixin.eligible_event_queryset(),
         required=False,
         allow_null=True
+    )
+
+    hub = serializers.PrimaryKeyRelatedField(
+        queryset=Hub.objects.all(),
+        required=False,
+        allow_null=True,
     )
 
     text = serializers.CharField(
@@ -119,12 +182,6 @@ class VibeSerializer(
         trim_whitespace=True,
         allow_blank=False
     )
-
-    def get_event_title(self, obj):
-        event = obj.event
-        if event and event.moderation_status == Event.ModerationStatus.APPROVED and event.organising_hub.is_active and event.status == Event.Status.PUBLISHED:
-            return event.title
-        return None
 
     class Meta:
         model = Vibe
@@ -137,6 +194,7 @@ class VibeSerializer(
             "author_byb_signature",
             "is_following",
             "event",
+            "hub",
             "event_title",
             "text",
             "like_count",
@@ -201,9 +259,15 @@ class MomentSerializer(
     event_title = serializers.SerializerMethodField()
 
     event = serializers.PrimaryKeyRelatedField(
-        queryset=EventAssociationValidationMixin.visible_event_queryset(),
+        queryset=EventAssociationValidationMixin.eligible_event_queryset(),
         required=False,
         allow_null=True
+    )
+
+    hub = serializers.PrimaryKeyRelatedField(
+        queryset=Hub.objects.all(),
+        required=False,
+        allow_null=True,
     )
 
     caption = serializers.CharField(
@@ -214,12 +278,6 @@ class MomentSerializer(
     )
 
     image_url = serializers.URLField(read_only=True)
-
-    def get_event_title(self, obj):
-        event = obj.event
-        if event and event.moderation_status == Event.ModerationStatus.APPROVED and event.organising_hub.is_active and event.status == Event.Status.PUBLISHED:
-            return event.title
-        return None
 
     class Meta:
         model = Moment
@@ -232,6 +290,7 @@ class MomentSerializer(
             "author_byb_signature",
             "is_following",
             "event",
+            "hub",
             "event_title",
             "image_url",
             "caption",

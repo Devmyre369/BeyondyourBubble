@@ -512,39 +512,6 @@
   line-height: 1;
 }
 
-.byb-create-options {
-  position: absolute;
-  z-index: 1;
-  top: calc(100% + 10px);
-  left: 0;
-  display: grid;
-  gap: 4px;
-  width: min(220px, calc(100vw - 32px));
-  padding: 7px;
-  background: var(--byb-bg-secondary);
-  border: 1px solid var(--byb-border);
-  border-radius: var(--byb-radius-md);
-  box-shadow: var(--byb-shadow-lg);
-}
-
-.byb-create-options[hidden] {
-  display: none;
-}
-
-.byb-create-options button {
-  padding: 11px 12px;
-  color: var(--byb-text);
-  background: transparent;
-  border: 0;
-  border-radius: var(--byb-radius-sm);
-  text-align: left;
-  cursor: pointer;
-}
-
-.byb-create-options button:hover {
-  background: var(--byb-surface);
-}
-
 /* ========================================
    RIGHT SIDEBAR
 ======================================== */
@@ -736,23 +703,6 @@
     grid-template-rows: 40px auto;
     row-gap: 7px;
     padding: 7px 12px;
-  }
-
-  .byb-create-options {
-    right: 0;
-    left: auto;
-  }
-
-  .byb-mobile-navigation .byb-create-menu {
-    position: relative;
-  }
-
-  .byb-mobile-navigation .byb-create-options {
-    top: auto;
-    right: 50%;
-    bottom: calc(100% + 10px);
-    left: auto;
-    transform: translateX(50%);
   }
 
   .byb-mobile-create-nav-item {

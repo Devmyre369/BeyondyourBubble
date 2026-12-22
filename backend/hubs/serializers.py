@@ -348,6 +348,21 @@ class HubUpdateSerializer(serializers.ModelSerializer):
             self.instance.hub_type if self.instance else None,
         )
         current_hub_type = self.instance.hub_type if self.instance else None
+        if (
+            self.instance
+            and "hub_type" in attrs
+            and target_hub_type != current_hub_type
+            and (
+                target_hub_type == Hub.HubType.COLLEGE_CLUB
+                or current_hub_type == Hub.HubType.COLLEGE_CLUB
+            )
+        ):
+            raise serializers.ValidationError({
+                "hub_type": (
+                    "A Hub's type cannot be changed to or from a College Club."
+                )
+            })
+
         is_or_was_club = (
             target_hub_type == Hub.HubType.COLLEGE_CLUB
             or current_hub_type == Hub.HubType.COLLEGE_CLUB

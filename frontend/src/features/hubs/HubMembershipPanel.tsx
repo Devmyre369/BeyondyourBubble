@@ -39,10 +39,10 @@ function getErrorMessage(error: unknown): string {
   const status = error.response?.status
   if (status === 401) return 'Your session expired. Please sign in again.'
   if (status === 403) {
-    return 'Your Hub permissions changed. Membership information is being refreshed.'
+    return 'Your Club permissions changed. Membership information is being refreshed.'
   }
   if (status === 404) {
-    return 'This Hub or membership is no longer available. Refresh the page and try again.'
+    return 'This Club or membership is no longer available. Refresh the page and try again.'
   }
 
   const data: unknown = error.response?.data
@@ -73,7 +73,7 @@ function displayName(member: HubMember, pending = false): string {
   const name = `${member.first_name} ${member.last_name}`.trim()
   if (name) return name
   if (member.username) return `@${member.username}`
-  if (member.role === 'owner') return 'Hub owner'
+  if (member.role === 'owner') return 'Club owner'
   return pending ? 'Private profile applicant' : 'Private member'
 }
 
@@ -256,7 +256,7 @@ export default function HubMembershipPanel({ hubId }: { hubId: string }) {
       refreshLists(false)
       setActionSuccess(
         state.membership?.status === 'approved'
-          ? 'You joined this Hub.'
+          ? 'You joined this Club.'
           : 'Your request to join was sent.',
       )
     })
@@ -267,7 +267,7 @@ export default function HubMembershipPanel({ hubId }: { hubId: string }) {
       await hubsApi.leaveHub(hubId)
       refreshMembership()
       refreshLists()
-      setActionSuccess('You left this Hub.')
+      setActionSuccess('You left this Club.')
     })
   }
 
@@ -280,7 +280,7 @@ export default function HubMembershipPanel({ hubId }: { hubId: string }) {
       try {
         await hubsApi.inviteMember(hubId, username)
         setInviteUsername('')
-        setActionSuccess(`@${username} was added to this Hub.`)
+        setActionSuccess(`@${username} was added to this Club.`)
         refreshLists()
       } catch (error) {
         setInviteError(getErrorMessage(error))
@@ -325,7 +325,7 @@ export default function HubMembershipPanel({ hubId }: { hubId: string }) {
   const handleRemoveMember = (member: HubMember) => {
     void executeAction(`remove:${member.id}`, async () => {
       await hubsApi.removeMember(hubId, member.id)
-      setActionSuccess(`${displayName(member)} was removed from this Hub.`)
+      setActionSuccess(`${displayName(member)} was removed from this Club.`)
       refreshLists(false)
     })
   }
@@ -370,7 +370,7 @@ export default function HubMembershipPanel({ hubId }: { hubId: string }) {
       <header className="hub-membership-header">
         <div>
           <span className="hub-membership-eyebrow">THE COMMUNITY</span>
-          <h2 id="hub-membership-title">Hub membership</h2>
+          <h2 id="hub-membership-title">Club membership</h2>
           <p>Meet the people building this space together.</p>
         </div>
         {currentMembers && (
@@ -402,16 +402,16 @@ export default function HubMembershipPanel({ hubId }: { hubId: string }) {
                     ? `${roleLabel(membershipState.membership.role)}`
                     : membershipState.membership?.status === 'pending'
                       ? 'Request pending'
-                      : 'Join this Hub'}
+                      : 'Join this Club'}
                 </strong>
                 <span>
                   {membershipState.membership?.status === 'approved'
                     ? 'You are part of this community.'
                     : membershipState.membership?.status === 'pending'
-                      ? 'The Hub team will review your request.'
+                      ? 'The Club team will review your request.'
                       : membershipState.membership_policy === 'open'
                         ? 'Membership is open to everyone.'
-                        : 'Your request will be reviewed by the Hub team.'}
+                        : 'Your request will be reviewed by the Club team.'}
                 </span>
               </div>
             </div>
@@ -433,7 +433,7 @@ export default function HubMembershipPanel({ hubId }: { hubId: string }) {
                     {actionKey === 'join'
                       ? 'Submitting...'
                       : membershipState.membership_policy === 'open'
-                        ? 'Join Hub'
+                        ? 'Join Club'
                         : 'Request to Join'}
                   </button>
                 )}
@@ -444,7 +444,7 @@ export default function HubMembershipPanel({ hubId }: { hubId: string }) {
                   onClick={handleLeave}
                   disabled={Boolean(actionKey)}
                 >
-                  {actionKey === 'leave' ? 'Leaving...' : 'Leave Hub'}
+                  {actionKey === 'leave' ? 'Leaving...' : 'Leave Club'}
                 </button>
               )}
             </div>

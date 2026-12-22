@@ -27,6 +27,7 @@ test('uses the home fallback for primary listings and creation pages', () => {
     '/notifications',
     '/handshakes',
     '/search',
+    '/clubs',
     '/hubs',
     '/profile',
     '/create',
@@ -37,26 +38,35 @@ test('uses the home fallback for primary listings and creation pages', () => {
   }
 })
 
-test('uses route-specific fallbacks for events and Hubs', () => {
+test('uses route-specific fallbacks for events and Clubs', () => {
   assert.equal(getRouteBackFallback('/events', null, true), '/home')
   assert.equal(getRouteBackFallback('/events/event-42', null, true), '/events')
   assert.equal(
     getRouteBackFallback('/staff/events/moderation', null, true),
     '/events',
   )
-  assert.equal(getRouteBackFallback('/hubs/apply', null, true), '/hubs')
+  assert.equal(
+    getRouteBackFallback('/clubs/applications', null, true),
+    '/clubs',
+  )
+  assert.equal(getRouteBackFallback('/clubs/club-9', null, true), '/clubs')
+  assert.equal(
+    getRouteBackFallback('/clubs/club%209/events/create', null, true),
+    '/clubs/club%209',
+  )
+  assert.equal(getRouteBackFallback('/hubs/apply', null, true), '/clubs')
   assert.equal(
     getRouteBackFallback('/hubs/applications', null, true),
-    '/hubs',
+    '/clubs',
   )
   assert.equal(
     getRouteBackFallback('/staff/hubs/review', null, true),
-    '/hubs',
+    '/clubs',
   )
-  assert.equal(getRouteBackFallback('/hubs/hub-9', null, true), '/hubs')
+  assert.equal(getRouteBackFallback('/hubs/hub-9', null, true), '/clubs')
   assert.equal(
     getRouteBackFallback('/hubs/hub%209/events/create', null, true),
-    '/hubs/hub%209',
+    '/clubs/hub%209',
   )
 })
 

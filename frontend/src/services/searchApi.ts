@@ -75,6 +75,7 @@ export const searchApi = {
     query: string,
     options: {
       category?: SearchCategory
+      hub_type?: HubType
       page?: number
       pageSize?: number
     } = {},
@@ -83,6 +84,7 @@ export const searchApi = {
       params: {
         q: query,
         category: options.category ?? 'all',
+        ...(options.hub_type ? { hub_type: options.hub_type } : {}),
         page: options.page ?? 1,
         page_size: options.pageSize ?? 10,
       },

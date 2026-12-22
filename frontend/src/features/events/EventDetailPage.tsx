@@ -88,7 +88,7 @@ export default function EventDetailPage() {
           </div>
           <h1>{event.title}</h1>
           <p className="event-detail-organiser">
-            Organised by <Link to={`/hubs/${encodeURIComponent(event.organising_hub)}`}>{event.organising_hub_name}</Link>
+            Organised by <Link to={`/clubs/${encodeURIComponent(event.organising_hub)}`}>{event.organising_hub_name}</Link>
             {event.created_by_username && <> · hosted by <Link to={`/users/${encodeURIComponent(event.created_by_username)}`}>@{event.created_by_username}</Link></>}
           </p>
           {event.status === 'published' && event.starts_at && new Date(event.starts_at) > new Date() && (

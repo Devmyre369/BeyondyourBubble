@@ -67,7 +67,7 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024
 
 export default function EventCreatePage() {
-  const { hubId } = useParams<{ hubId: string }>()
+  const { clubId: hubId } = useParams<{ clubId: string }>()
 
   const [hub, setHub] = useState<HubDetail | null>(null)
   const [loading, setLoading] = useState(true)
@@ -93,7 +93,7 @@ export default function EventCreatePage() {
 
     async function load() {
       if (!hubId) {
-        setPermissionError('Hub not found.')
+        setPermissionError('Club not found.')
         setLoading(false)
         return
       }
@@ -116,14 +116,14 @@ export default function EventCreatePage() {
 
         if (!canHost) {
           setPermissionError(
-            'You do not have permission to host events for this Hub.',
+            'You do not have permission to host events for this Club.',
           )
         }
 
         setHub(hubDetail)
       } catch {
         if (active) {
-          setPermissionError('Unable to load this Hub.')
+          setPermissionError('Unable to load this Club.')
         }
       } finally {
         if (active) setLoading(false)
@@ -358,8 +358,8 @@ export default function EventCreatePage() {
       <section className="event-create-page">
         <div className="event-create-state" role="status">
           <span className="event-create-loader" aria-hidden="true" />
-          <h1>Loading Hub</h1>
-          <p>Loading Hub details...</p>
+          <h1>Loading Club</h1>
+          <p>Loading Club details...</p>
         </div>
       </section>
     )
@@ -427,7 +427,7 @@ export default function EventCreatePage() {
           <span className="event-create-eyebrow">HOST AN EVENT</span>
           <h1>{hub?.name}</h1>
           <p>
-            Create an event for this Hub. It will be reviewed by BYB before it
+            Create an event for this Club. It will be reviewed by BYB before it
             appears publicly.
           </p>
           {hub?.logo && (

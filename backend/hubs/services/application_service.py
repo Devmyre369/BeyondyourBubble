@@ -140,9 +140,17 @@ def approve_application(application, reviewer, review_notes=""):
             existing_hub.hub_type != Hub.HubType.COLLEGE_CLUB
             or not existing_hub.is_active
             or existing_hub.visibility != Hub.Visibility.PUBLIC
+            or existing_hub.owner_id != application.applicant_id
+            or not HubMembership.objects.filter(
+                hub=existing_hub,
+                user=application.applicant,
+                role=HubMembership.Role.OWNER,
+                status=HubMembership.Status.APPROVED,
+            ).exists()
         ):
             raise ValidationError(
-                "An existing Hub with this slug cannot be approved as a Club."
+                "An existing Hub must be an active, public College Club "
+                "owned by the applicant with an approved OWNER membership."
             )
 
         application.status = HubApplication.Status.APPROVED

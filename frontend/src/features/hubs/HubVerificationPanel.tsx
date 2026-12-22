@@ -44,7 +44,7 @@ export default function HubVerificationPanel({ hub }: { hub: HubDetail }) {
       <div className="hub-verification-copy">
         <span>BYB IDENTITY REVIEW</span>
         <h2 id="hub-verification-title">Verification</h2>
-        <p>Verification requests are reviewed by BYB staff. Hub Owners and Admins cannot approve their own Hub.</p>
+        <p>Verification requests are reviewed by BYB staff. Club Owners and Admins cannot approve their own Club.</p>
       </div>
       <strong className={`hub-verification-status status-${verificationStatus}`} role="status">{STATUS_LABELS[verificationStatus]}</strong>
       {reviewNotes && <p className="hub-verification-review-notes">BYB review: {reviewNotes}</p>}

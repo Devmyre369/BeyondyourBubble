@@ -78,7 +78,7 @@ function errorLabel(error: unknown) {
     axios.isAxiosError(error) &&
     error.response?.status === 403
   ) {
-    return 'Your Hub management access has changed. Refresh the page to update your permissions.'
+    return 'Your Club management access has changed. Refresh the page to update your permissions.'
   }
 
   if (axios.isAxiosError(error) && error.response?.data) {
@@ -403,12 +403,12 @@ export default function HubEventManagement({
     >
       <header className="hub-event-management-header">
         <div>
-          <span>HUB MANAGEMENT</span>
+          <span>CLUB MANAGEMENT</span>
           <h2 id="hub-events-title">Events</h2>
           <p>All event changes go through central BYB moderation.</p>
         </div>
 
-        <Link to={`/hubs/${encodeURIComponent(hubId)}/events/create`}>
+        <Link to={`/clubs/${encodeURIComponent(hubId)}/events/create`}>
           + Host an event
         </Link>
       </header>
@@ -421,13 +421,13 @@ export default function HubEventManagement({
 
       {loading && events.length === 0 && (
         <p className="hub-event-state" role="status">
-          Loading Hub events…
+          Loading Club events…
         </p>
       )}
 
       {!loading && events.length === 0 && !error && (
         <p className="hub-event-state">
-          No events have been submitted for this Hub yet.
+          No events have been submitted for this Club yet.
         </p>
       )}
 

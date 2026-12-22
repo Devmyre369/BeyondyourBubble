@@ -10,14 +10,7 @@ import {
 } from '../../services/hubsApi'
 import './hub-discover.css'
 
-const HUB_CATEGORIES: { value: HubType; label: string }[] = [
-  { value: 'company', label: 'Company' },
-  { value: 'organisation', label: 'Organisation' },
-  { value: 'college', label: 'College' },
-  { value: 'college_club', label: 'College Club' },
-  { value: 'college_department', label: 'College Department' },
-  { value: 'community', label: 'Community' },
-]
+const CLUB_HUB_TYPE: HubType = 'college_club'
 
 const CATEGORY_LABELS: Record<HubType, string> = {
   company: 'Company',
@@ -30,20 +23,15 @@ const CATEGORY_LABELS: Record<HubType, string> = {
 
 interface DiscoveryQuery {
   search: string
-  hub_type: HubType | ''
   city: string
   page: number
-}
-
-function isHubType(value: string): value is HubType {
-  return HUB_CATEGORIES.some((category) => category.value === value)
 }
 
 function HubCard({ hub }: { hub: HubListItem }) {
   const titleId = `hub-title-${hub.id}`
 
   return (
-    <Link className="hub-card-link" to={`/hubs/${hub.id}`}>
+    <Link className="hub-card-link" to={`/clubs/${hub.id}`}>
       <article className="hub-card" aria-labelledby={titleId}>
         <div className="hub-card-cover">
           {hub.cover_image ? (
@@ -58,7 +46,7 @@ function HubCard({ hub }: { hub: HubListItem }) {
             />
           ) : (
             <span className="hub-card-cover-fallback" aria-hidden="true">
-              {hub.name.trim().charAt(0).toUpperCase() || 'H'}
+              {hub.name.trim().charAt(0).toUpperCase() || 'C'}
             </span>
           )}
           <div className="hub-card-cover-shade" />
@@ -83,7 +71,7 @@ function HubCard({ hub }: { hub: HubListItem }) {
                   }}
                 />
               )}
-              <span>{hub.name.trim().charAt(0).toUpperCase() || 'H'}</span>
+              <span>{hub.name.trim().charAt(0).toUpperCase() || 'C'}</span>
             </div>
 
             <div className="hub-card-title-group">
@@ -93,8 +81,8 @@ function HubCard({ hub }: { hub: HubListItem }) {
                   <span
                     className="hub-card-verified"
                     role="img"
-                    aria-label="Verified Hub"
-                    title="Verified Hub"
+                    aria-label="Verified Club"
+                    title="Verified Club"
                   >
                     <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
                       <path
@@ -175,7 +163,6 @@ export default function HubDiscoverPage() {
   const [cityInput, setCityInput] = useState('')
   const [query, setQuery] = useState<DiscoveryQuery>({
     search: '',
-    hub_type: '',
     city: '',
     page: 1,
   })
@@ -203,7 +190,7 @@ export default function HubDiscoverPage() {
     let isCurrentRequest = true
     const requestKey = JSON.stringify([
       query.search,
-      query.hub_type,
+      CLUB_HUB_TYPE,
       query.city,
       query.page,
       retryCount,
@@ -217,7 +204,7 @@ export default function HubDiscoverPage() {
       if (!request) {
         request = hubsApi.getHubs({
           search: query.search || undefined,
-          hub_type: query.hub_type || undefined,
+          hub_type: CLUB_HUB_TYPE,
           city: query.city || undefined,
           page: query.page,
         })
@@ -232,8 +219,8 @@ export default function HubDiscoverPage() {
         }
       } catch (requestError) {
         if (isCurrentRequest) {
-          console.error('Hub discovery failed:', requestError)
-          setError('Unable to load Hubs right now. Please try again.')
+          console.error('Club discovery failed:', requestError)
+          setError('Unable to load Clubs right now. Please try again.')
         }
       } finally {
         if (pendingRequests.current.get(requestKey) === request) {
@@ -253,28 +240,15 @@ export default function HubDiscoverPage() {
     }
   }, [query, retryCount])
 
-  const handleCategoryChange = (value: string) => {
-    if (value !== '' && !isHubType(value)) return
-
-    const hubType = value === '' ? '' : value
-    setQuery((previous) =>
-      previous.hub_type === hubType
-        ? previous
-        : { ...previous, hub_type: hubType, page: 1 },
-    )
-  }
-
   const clearFilters = () => {
     setSearchInput('')
     setCityInput('')
-    setQuery({ search: '', hub_type: '', city: '', page: 1 })
+    setQuery({ search: '', city: '', page: 1 })
   }
 
   const retry = () => setRetryCount((previous) => previous + 1)
 
-  const hasActiveFilters = Boolean(
-    query.search || query.hub_type || query.city,
-  )
+  const hasActiveFilters = Boolean(query.search || query.city)
 
   return (
     <section
@@ -288,8 +262,8 @@ export default function HubDiscoverPage() {
           </span>
           <h1 id="hub-discover-page-title">Find your people.</h1>
           <p>
-            Discover the colleges, clubs, organisations, and communities
-            shaping what comes next.
+            Discover the college clubs shaping campus communities and what
+            comes next.
           </p>
           <button
             className="hub-create-trigger"
@@ -304,26 +278,25 @@ export default function HubDiscoverPage() {
                 strokeLinecap="round"
               />
             </svg>
-            Create Hub
+            Create Club
           </button>
           <div className="hub-application-shortcuts">
-            <Link to="/hubs/apply">Apply for a Hub</Link>
-            <Link to="/hubs/applications">Track applications</Link>
+            <Link to="/clubs/applications">Application history</Link>
           </div>
         </div>
         <div className="hub-discover-header-art" aria-hidden="true">
           <span className="hub-discover-orbit hub-discover-orbit-outer" />
           <span className="hub-discover-orbit hub-discover-orbit-inner" />
-          <span className="hub-discover-art-mark">H</span>
+          <span className="hub-discover-art-mark">C</span>
         </div>
       </header>
 
       <section
         className="hub-discover-tools"
-        aria-label="Search and filter Hubs"
+        aria-label="Search and filter Clubs"
       >
         <div className="hub-search-field">
-          <label htmlFor="hub-discover-search">Search Hubs</label>
+          <label htmlFor="hub-discover-search">Search Clubs</label>
           <div className="hub-search-control">
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <circle
@@ -361,24 +334,6 @@ export default function HubDiscoverPage() {
           </div>
         </div>
 
-        <div className="hub-category-field">
-          <label htmlFor="hub-discover-category">Category</label>
-          <select
-            id="hub-discover-category"
-            value={query.hub_type}
-            onChange={(event) =>
-              handleCategoryChange(event.currentTarget.value)
-            }
-          >
-            <option value="">All categories</option>
-            {HUB_CATEGORIES.map((category) => (
-              <option key={category.value} value={category.value}>
-                {category.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
         <div className="hub-city-field">
           <label htmlFor="hub-discover-city">City</label>
           <input
@@ -412,11 +367,11 @@ export default function HubDiscoverPage() {
         <div className="hub-results-heading">
           <div>
             <span className="hub-discover-eyebrow">YOUR NEXT SPACE</span>
-            <h2 id="hub-results-title">Hubs to explore</h2>
+            <h2 id="hub-results-title">Clubs to explore</h2>
           </div>
           {!loading && discovery && (
             <span className="hub-results-count">
-              {discovery.count} {discovery.count === 1 ? 'Hub' : 'Hubs'}
+              {discovery.count} {discovery.count === 1 ? 'Club' : 'Clubs'}
             </span>
           )}
         </div>
@@ -425,7 +380,7 @@ export default function HubDiscoverPage() {
           {loading && (
             <div className="hub-discover-state" role="status">
               <span className="hub-loading-indicator" aria-hidden="true" />
-              <p>Discovering Hubs...</p>
+              <p>Discovering Clubs...</p>
             </div>
           )}
 
@@ -434,7 +389,7 @@ export default function HubDiscoverPage() {
               <span className="hub-state-mark" aria-hidden="true">
                 !
               </span>
-              <h3>Hubs are temporarily unavailable</h3>
+              <h3>Clubs are temporarily unavailable</h3>
               <p>{error}</p>
               <button type="button" onClick={retry}>
                 Try again
@@ -445,13 +400,13 @@ export default function HubDiscoverPage() {
           {!loading && !error && discovery?.results.length === 0 && (
             <div className="hub-discover-state hub-empty-state" role="status">
               <span className="hub-state-mark" aria-hidden="true">
-                H
+                C
               </span>
-              <h3>No Hubs found</h3>
+              <h3>No Clubs found</h3>
               <p>
                 {hasActiveFilters
-                  ? 'Try another search or clear your filters to explore all Hubs.'
-                  : 'There are no Hubs to show right now. Check back soon.'}
+                  ? 'Try another search or clear your filters to explore all Clubs.'
+                  : 'There are no Clubs to show right now. Check back soon.'}
               </p>
               {hasActiveFilters && (
                 <button type="button" onClick={clearFilters}>
@@ -472,7 +427,7 @@ export default function HubDiscoverPage() {
               {(discovery.previous !== null || discovery.next !== null) && (
                 <nav
                   className="hub-pagination"
-                  aria-label="Hub results pagination"
+                  aria-label="Club results pagination"
                 >
                   <button
                     type="button"
@@ -521,7 +476,7 @@ export default function HubDiscoverPage() {
           onClose={() => setIsCreateModalOpen(false)}
           onCreated={(hub) => {
             setIsCreateModalOpen(false)
-            navigate(`/hubs/${hub.id}`)
+            navigate(`/clubs/${hub.id}`)
           }}
         />
       )}

@@ -358,3 +358,115 @@
     animation: none;
   }
 }
+
+.hub-create-media-label {
+  color: var(--byb-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hub-create-media-control {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.hub-create-file-input {
+  display: none;
+}
+
+.hub-create-media-preview {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  color: var(--byb-muted);
+  background: var(--byb-bg-secondary);
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-md);
+  font-size: 10px;
+  text-align: center;
+}
+
+.hub-create-media-preview-logo {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+}
+
+.hub-create-media-preview-cover {
+  width: 100%;
+  aspect-ratio: 16 / 6;
+}
+
+.hub-create-media-preview img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.hub-create-media-empty {
+  padding: 6px;
+}
+
+.hub-create-media-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.hub-create-upload-button,
+.hub-create-remove-image {
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: var(--byb-radius-md);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    color var(--byb-transition-fast),
+    background var(--byb-transition-fast),
+    border-color var(--byb-transition-fast);
+}
+
+.hub-create-upload-button {
+  color: #fff;
+  background: var(--byb-crimson);
+  border: 1px solid var(--byb-crimson);
+}
+
+.hub-create-upload-button:hover:not(:disabled) {
+  background: var(--byb-crimson-hover);
+}
+
+.hub-create-remove-image {
+  color: var(--byb-text-secondary);
+  background: transparent;
+  border: 1px solid var(--byb-border);
+}
+
+.hub-create-remove-image:hover:not(:disabled) {
+  color: var(--byb-crimson-hover);
+  border-color: var(--byb-crimson-border);
+}
+
+.hub-create-upload-button:disabled,
+.hub-create-remove-image:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.hub-create-upload-button:focus-visible,
+.hub-create-remove-image:focus-visible {
+  outline: 2px solid var(--byb-crimson);
+  outline-offset: 2px;
+}
+
+.hub-create-media-hint {
+  color: var(--byb-muted);
+  font-size: 10px;
+}

@@ -281,6 +281,149 @@ class GlobalSearchTests(APITestCase):
         self.assertTrue(response.data["has_more"]["hubs"])
         self.assertEqual(response.data["results"]["users"], [])
 
+    def test_search_filters_hubs_by_type_and_counts_only_matches(self):
+        owner = self.create_user_with_profile("club_filter_owner")
+        club = Hub.objects.create(
+            name="Robotics College Club",
+            slug="robotics-college-club",
+            hub_type=Hub.HubType.COLLEGE_CLUB,
+            created_by=owner,
+            owner=owner,
+        )
+        Hub.objects.create(
+            name="Robotics Community",
+            slug="robotics-community",
+            hub_type=Hub.HubType.COMMUNITY,
+            created_by=owner,
+            owner=owner,
+        )
+        Hub.objects.create(
+            name="Robotics Company",
+            slug="robotics-company",
+            hub_type=Hub.HubType.COMPANY,
+            created_by=owner,
+            owner=owner,
+        )
+        Hub.objects.create(
+            name="Inactive Robotics Club",
+            slug="inactive-robotics-club",
+            hub_type=Hub.HubType.COLLEGE_CLUB,
+            created_by=owner,
+            owner=owner,
+            is_active=False,
+        )
+
+        response = self.client.get(
+            "/api/search/?q=robotics&category=hubs&hub_type=college_club"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["counts"]["hubs"], 1)
+        self.assertEqual(
+            [result["id"] for result in response.data["results"]["hubs"]],
+            [str(club.id)],
+        )
+        self.assertEqual(
+            response.data["results"]["hubs"][0]["hub_type"],
+            Hub.HubType.COLLEGE_CLUB,
+        )
+
+    def test_search_hub_type_filter_is_applied_before_pagination(self):
+        owner = self.create_user_with_profile("club_pagination_owner")
+        club_names = set()
+        for index in range(3):
+            name = f"Robotics Club {index}"
+            club_names.add(name)
+            Hub.objects.create(
+                name=name,
+                slug=f"robotics-club-{index}",
+                hub_type=Hub.HubType.COLLEGE_CLUB,
+                created_by=owner,
+                owner=owner,
+            )
+
+        for index in range(2):
+            Hub.objects.create(
+                name=f"Robotics Community {index}",
+                slug=f"robotics-community-{index}",
+                hub_type=Hub.HubType.COMMUNITY,
+                created_by=owner,
+                owner=owner,
+            )
+
+        first_page = self.client.get(
+            "/api/search/",
+            {
+                "q": "robotics",
+                "category": "hubs",
+                "hub_type": Hub.HubType.COLLEGE_CLUB,
+                "page": 1,
+                "page_size": 2,
+            },
+        )
+        second_page = self.client.get(
+            "/api/search/",
+            {
+                "q": "robotics",
+                "category": "hubs",
+                "hub_type": Hub.HubType.COLLEGE_CLUB,
+                "page": 2,
+                "page_size": 2,
+            },
+        )
+
+        self.assertEqual(first_page.status_code, 200)
+        self.assertEqual(first_page.data["counts"]["hubs"], 3)
+        self.assertEqual(len(first_page.data["results"]["hubs"]), 2)
+        self.assertTrue(first_page.data["has_more"]["hubs"])
+        self.assertEqual(second_page.status_code, 200)
+        self.assertEqual(second_page.data["counts"]["hubs"], 3)
+        self.assertEqual(len(second_page.data["results"]["hubs"]), 1)
+        self.assertFalse(second_page.data["has_more"]["hubs"])
+        paginated_names = {
+            result["name"]
+            for response in (first_page, second_page)
+            for result in response.data["results"]["hubs"]
+        }
+        self.assertEqual(paginated_names, club_names)
+
+    def test_search_without_hub_type_preserves_all_active_hub_types(self):
+        owner = self.create_user_with_profile("unfiltered_hub_owner")
+        expected_names = {
+            "Robotics College Club",
+            "Robotics Community",
+        }
+        for index, (name, hub_type) in enumerate((
+            ("Robotics College Club", Hub.HubType.COLLEGE_CLUB),
+            ("Robotics Community", Hub.HubType.COMMUNITY),
+        )):
+            Hub.objects.create(
+                name=name,
+                slug=f"unfiltered-robotics-hub-{index}",
+                hub_type=hub_type,
+                created_by=owner,
+                owner=owner,
+            )
+        Hub.objects.create(
+            name="Inactive Robotics Community",
+            slug="inactive-unfiltered-robotics-community",
+            hub_type=Hub.HubType.COMMUNITY,
+            created_by=owner,
+            owner=owner,
+            is_active=False,
+        )
+
+        response = self.client.get(
+            "/api/search/?q=robotics&category=hubs"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["counts"]["hubs"], 2)
+        self.assertEqual(
+            {result["name"] for result in response.data["results"]["hubs"]},
+            expected_names,
+        )
+
     def test_search_requires_authentication_and_valid_parameters(self):
         self.client.credentials()
 
@@ -303,6 +446,12 @@ class GlobalSearchTests(APITestCase):
         )
         self.assertEqual(invalid_category.status_code, 400)
         self.assertIn("category", invalid_category.data)
+
+        invalid_hub_type = self.client.get(
+            "/api/search/?q=robotics&hub_type=not-a-hub-type"
+        )
+        self.assertEqual(invalid_hub_type.status_code, 400)
+        self.assertIn("hub_type", invalid_hub_type.data)
 
         invalid_page_size = self.client.get(
             "/api/search/?q=robotics&page_size=21"

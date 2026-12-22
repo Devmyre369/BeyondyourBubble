@@ -97,7 +97,7 @@ function getRequestError(error: unknown): {
   if (!axios.isAxiosError(error)) {
     return {
       fieldErrors: {},
-      generalError: 'Something went wrong while updating this Hub. Please try again.',
+      generalError: 'Something went wrong while updating this Club. Please try again.',
       permissionChanged: false,
     }
   }
@@ -113,7 +113,7 @@ function getRequestError(error: unknown): {
   if (error.response.status === 403) {
     return {
       fieldErrors: {},
-      generalError: 'You no longer have permission to edit this Hub.',
+      generalError: 'You no longer have permission to edit this Club.',
       permissionChanged: true,
     }
   }
@@ -121,7 +121,7 @@ function getRequestError(error: unknown): {
   if (error.response.status === 404) {
     return {
       fieldErrors: {},
-      generalError: 'This Hub is no longer available.',
+      generalError: 'This Club is no longer available.',
       permissionChanged: false,
     }
   }
@@ -129,7 +129,7 @@ function getRequestError(error: unknown): {
   if (error.response.status >= 500) {
     return {
       fieldErrors: {},
-      generalError: 'BYB could not update this Hub right now. Please try again.',
+      generalError: 'BYB could not update this Club right now. Please try again.',
       permissionChanged: false,
     }
   }
@@ -159,7 +159,7 @@ function getRequestError(error: unknown): {
   return {
     fieldErrors,
     generalError:
-      generalError || 'Unable to update this Hub. Please check your details and try again.',
+      generalError || 'Unable to update this Club. Please check your details and try again.',
     permissionChanged: false,
   }
 }
@@ -283,15 +283,15 @@ export default function HubEditModal({
     event.preventDefault()
     if (isSubmitting || uploadingField) return
     if (!canEdit) {
-      setGeneralError('You no longer have permission to edit this Hub.')
+      setGeneralError('You no longer have permission to edit this Club.')
       return
     }
 
     const hubType = values.hub_type
     if (!values.name.trim() || !isHubType(hubType)) {
       const nextErrors: FieldErrors = {}
-      if (!values.name.trim()) nextErrors.name = 'Enter a Hub name.'
-      if (!isHubType(hubType)) nextErrors.hub_type = 'Choose a Hub category.'
+      if (!values.name.trim()) nextErrors.name = 'Enter a Club name.'
+      if (!isHubType(hubType)) nextErrors.hub_type = 'Choose a Club category.'
       setFieldErrors(nextErrors)
       setGeneralError('Please complete the required fields.')
       if (nextErrors.name) nameInputRef.current?.focus()
@@ -357,8 +357,8 @@ export default function HubEditModal({
       <div className="hub-edit-modal">
         <header className="hub-edit-header">
           <div>
-            <span className="hub-edit-eyebrow">HUB MANAGEMENT</span>
-            <h2 id="hub-edit-title">Edit Hub</h2>
+            <span className="hub-edit-eyebrow">CLUB MANAGEMENT</span>
+            <h2 id="hub-edit-title">Edit Club</h2>
             <p id="hub-edit-description">
               Update the public details for {hub.name}.
             </p>
@@ -366,7 +366,7 @@ export default function HubEditModal({
           <button
             className="hub-edit-close"
             type="button"
-            aria-label="Close edit Hub form"
+            aria-label="Close edit Club form"
             onClick={onClose}
             disabled={isSubmitting}
           >
@@ -391,7 +391,7 @@ export default function HubEditModal({
             <div className="hub-edit-grid">
               <div className="hub-edit-field">
                 <label htmlFor="hub-edit-name">
-                  Hub name <span aria-hidden="true">*</span>
+                  Club name <span aria-hidden="true">*</span>
                 </label>
                 <input
                   ref={nameInputRef}
@@ -412,7 +412,7 @@ export default function HubEditModal({
 
               <div className="hub-edit-field">
                 <label htmlFor="hub-edit-category">
-                  Hub category <span aria-hidden="true">*</span>
+                  Club category <span aria-hidden="true">*</span>
                 </label>
                 <select
                   ref={categorySelectRef}
@@ -550,11 +550,11 @@ export default function HubEditModal({
               </div>
 
               <div className="hub-edit-field">
-                <span className="hub-edit-media-label">Hub logo</span>
+                <span className="hub-edit-media-label">Club logo</span>
                 <div className="hub-edit-media-control">
                   <div className="hub-edit-media-preview hub-edit-media-preview-logo">
                     {values.logo ? (
-                      <img src={values.logo} alt="Current Hub logo" />
+                      <img src={values.logo} alt="Current Club logo" />
                     ) : (
                       <span className="hub-edit-media-empty">No logo</span>
                     )}
@@ -602,7 +602,7 @@ export default function HubEditModal({
                 <div className="hub-edit-media-control">
                   <div className="hub-edit-media-preview hub-edit-media-preview-cover">
                     {values.cover_image ? (
-                      <img src={values.cover_image} alt="Current Hub cover" />
+                      <img src={values.cover_image} alt="Current Club cover" />
                     ) : (
                       <span className="hub-edit-media-empty">No cover banner</span>
                     )}
@@ -684,7 +684,7 @@ export default function HubEditModal({
                     />
                     <span>
                       <strong>Open membership</strong>
-                      <small>Anyone can join this Hub.</small>
+                      <small>Anyone can join this Club.</small>
                     </span>
                   </label>
                   <FieldError

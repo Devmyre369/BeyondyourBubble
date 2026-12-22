@@ -16,7 +16,7 @@ const resultCategories: { id: ResultCategory; label: string }[] = [
   { id: 'posts', label: 'Posts & Vibes' },
   { id: 'users', label: 'People' },
   { id: 'events', label: 'Events' },
-  { id: 'hubs', label: 'Hubs' },
+  { id: 'hubs', label: 'Clubs' },
 ]
 
 const categories: { id: SearchCategory; label: string }[] = [
@@ -61,7 +61,12 @@ export default function SearchPage() {
 
     let active = true
     void searchApi
-      .search(query, { category, page, pageSize: 10 })
+      .search(query, {
+        category,
+        hub_type: 'college_club',
+        page,
+        pageSize: 10,
+      })
       .then((response) => {
         if (active) setState({ key: requestKey, status: 'success', response })
       })
@@ -131,7 +136,7 @@ export default function SearchPage() {
       <header className="search-page-header">
         <span className="search-page-eyebrow">DISCOVER BEYOND YOUR BUBBLE</span>
         <h1>Search BYB</h1>
-        <p>Find posts, people, Vibes, events, and Hubs across the community. Use the search bar above to search again.</p>
+        <p>Find posts, people, Vibes, events, and Clubs across the community. Use the search bar above to search again.</p>
       </header>
 
       {query.length >= 2 && (
@@ -336,7 +341,7 @@ export default function SearchPage() {
                           currentResults.hubs.map((hub) => (
                             <Link
                               className="search-result-card search-hub-card"
-                              to={`/hubs/${encodeURIComponent(hub.id)}`}
+                              to={`/clubs/${encodeURIComponent(hub.id)}`}
                               key={hub.id}
                             >
                               {hub.logo ? (
@@ -355,7 +360,7 @@ export default function SearchPage() {
                                     </span>
                                   )}
                                 </strong>
-                                <span>{hub.short_description || hub.hub_type}</span>
+                                <span>{hub.short_description || hub.hub_type.replaceAll('_', ' ')}</span>
                                 {hub.city && <small>{hub.city}</small>}
                               </span>
                               <span className="search-result-arrow" aria-hidden="true">
@@ -380,7 +385,7 @@ export default function SearchPage() {
                 0 && (
                 <div className="search-page-state" role="status">
                   <h3>No results found</h3>
-                  <p>Try a different name, keyword, event, or Hub.</p>
+                  <p>Try a different name, keyword, event, or Club.</p>
                 </div>
               )}
 
@@ -411,7 +416,7 @@ export default function SearchPage() {
       {query.length < 2 && (
         <div className="search-page-state">
           <h2>Search the BYB community</h2>
-          <p>Enter at least two characters to find people, posts, events, and Hubs.</p>
+          <p>Enter at least two characters to find people, posts, events, and Clubs.</p>
         </div>
       )}
     </div>

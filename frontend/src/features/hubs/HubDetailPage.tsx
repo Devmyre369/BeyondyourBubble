@@ -75,7 +75,7 @@ function HubDetailContent({ hub }: { hub: HubDetail }) {
                 }}
               />
             )}
-            <span>{hub.name.trim().charAt(0).toUpperCase() || 'H'}</span>
+            <span>{hub.name.trim().charAt(0).toUpperCase() || 'C'}</span>
           </div>
 
           <div className="hub-detail-heading">
@@ -88,8 +88,8 @@ function HubDetailContent({ hub }: { hub: HubDetail }) {
                 <span
                   className="hub-detail-verified"
                   role="img"
-                  aria-label="Verified Hub"
-                  title="Verified Hub"
+                  aria-label="Verified Club"
+                  title="Verified Club"
                 >
                   <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
                     <path
@@ -124,8 +124,8 @@ function HubDetailContent({ hub }: { hub: HubDetail }) {
             </p>
           </section>
 
-          <aside className="hub-detail-information" aria-label="Hub information">
-            <h2>Hub information</h2>
+          <aside className="hub-detail-information" aria-label="Club information">
+            <h2>Club information</h2>
             <dl>
               {hub.city.trim() && (
                 <div>
@@ -170,7 +170,7 @@ function HubDetailContent({ hub }: { hub: HubDetail }) {
 }
 
 export default function HubDetailPage() {
-  const { hubId } = useParams<{ hubId: string }>()
+  const { clubId: hubId } = useParams<{ clubId: string }>()
   const pendingRequests = useRef(new Map<string, Promise<HubDetail>>())
   const [retryCount, setRetryCount] = useState(0)
   const [isEditOpen, setIsEditOpen] = useState(false)
@@ -209,7 +209,7 @@ export default function HubDetailPage() {
         if (axios.isAxiosError(requestError) && requestError.response?.status === 404) {
           setState({ status: 'notFound', hubId })
         } else {
-          console.error('Hub detail loading failed:', requestError)
+          console.error('Club detail loading failed:', requestError)
           setState({ status: 'error', hubId })
         }
       } finally {
@@ -274,7 +274,7 @@ export default function HubDetailPage() {
       if (axios.isAxiosError(requestError) && requestError.response?.status === 404) {
         setState({ status: 'notFound', hubId })
       } else {
-        console.error('Hub detail refresh failed:', requestError)
+        console.error('Club detail refresh failed:', requestError)
       }
     }
   }
@@ -299,7 +299,7 @@ export default function HubDetailPage() {
               type="button"
               onClick={() => setIsEditOpen(true)}
             >
-              Edit Hub
+              Edit Club
             </button>
           )}
         {isCurrentState &&
@@ -307,7 +307,7 @@ export default function HubDetailPage() {
           canHostEvent && (
             <Link
               className="hub-detail-edit-button"
-              to={`/hubs/${state.hub.id}/events/create`}
+              to={`/clubs/${state.hub.id}/events/create`}
             >
               + Host an Event
             </Link>
@@ -317,8 +317,8 @@ export default function HubDetailPage() {
       {(!isCurrentState || state.status === 'loading') && (
         <div className="hub-detail-state" role="status">
           <span className="hub-detail-loader" aria-hidden="true" />
-          <h1 id="hub-detail-title">Loading Hub</h1>
-          <p>Loading Hub details...</p>
+          <h1 id="hub-detail-title">Loading Club</h1>
+          <p>Loading Club details...</p>
         </div>
       )}
 
@@ -327,8 +327,8 @@ export default function HubDetailPage() {
           <span className="hub-detail-state-mark" aria-hidden="true">
             !
           </span>
-          <h1 id="hub-detail-title">Hub unavailable</h1>
-          <p>We couldn't load this Hub. Please try again.</p>
+          <h1 id="hub-detail-title">Club unavailable</h1>
+          <p>We couldn't load this Club. Please try again.</p>
           <button
             type="button"
             onClick={() => setRetryCount((previous) => previous + 1)}
@@ -341,10 +341,10 @@ export default function HubDetailPage() {
       {isCurrentState && state.status === 'notFound' && (
         <div className="hub-detail-state" role="status">
           <span className="hub-detail-state-mark" aria-hidden="true">
-            H
+            C
           </span>
-          <h1 id="hub-detail-title">Hub not found</h1>
-          <p>This Hub may no longer be available or the link may be incorrect.</p>
+          <h1 id="hub-detail-title">Club not found</h1>
+          <p>This Club may no longer be available or the link may be incorrect.</p>
         </div>
       )}
 

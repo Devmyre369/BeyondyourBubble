@@ -21,22 +21,22 @@ const notificationMessages: Record<NotificationItem['verb'], string> = {
   event_approved: 'approved your event',
   event_rejected: 'requested changes to your event',
   event_submitted: 'submitted an event for review',
-  event_updated: 'updated a Hub event',
-  event_cancelled: 'cancelled a Hub event',
+  event_updated: 'updated a Club event',
+  event_cancelled: 'cancelled a Club event',
   hub_application_submitted: 'submitted a Hub application for review',
   hub_application_approved: 'approved your Hub application',
   hub_application_rejected: 'rejected your Hub application',
-  hub_membership_request: 'requested to join your Hub',
-  hub_member_joined: 'joined your Hub',
-  hub_member_left: 'left your Hub',
-  hub_membership_approved: 'approved your Hub membership',
-  hub_membership_rejected: 'declined your Hub membership request',
-  hub_invited: 'added you to a Hub',
-  hub_member_removed: 'removed you from a Hub',
-  hub_role_changed: 'changed your Hub role',
-  hub_verification_requested: 'requested Hub verification',
-  hub_verification_approved: 'verified your Hub',
-  hub_verification_rejected: 'declined your Hub verification request',
+  hub_membership_request: 'requested to join your Club',
+  hub_member_joined: 'joined your Club',
+  hub_member_left: 'left your Club',
+  hub_membership_approved: 'approved your Club membership',
+  hub_membership_rejected: 'declined your Club membership request',
+  hub_invited: 'added you to a Club',
+  hub_member_removed: 'removed you from a Club',
+  hub_role_changed: 'changed your Club role',
+  hub_verification_requested: 'requested Club verification',
+  hub_verification_approved: 'verified your Club',
+  hub_verification_rejected: 'declined your Club verification request',
 }
 
 function getNotificationPath(notification: NotificationItem, isStaff: boolean) {
@@ -55,13 +55,13 @@ function getNotificationPath(notification: NotificationItem, isStaff: boolean) {
     return '/home'
   }
   if (notification.verb === 'event_submitted') {
-    return isStaff ? '/staff/events/moderation' : notification.hub_id ? `/hubs/${notification.hub_id}` : '/events'
+    return isStaff ? '/staff/events/moderation' : notification.hub_id ? `/clubs/${notification.hub_id}` : '/events'
   }
   if (notification.verb === 'hub_application_submitted') {
-    return isStaff ? '/staff/hubs/review' : '/hubs/applications'
+    return isStaff ? '/staff/hubs/review' : '/clubs/applications'
   }
   if (notification.verb === 'hub_verification_requested') {
-    return isStaff ? '/staff/hubs/review' : notification.hub_id ? `/hubs/${notification.hub_id}` : '/hubs'
+    return isStaff ? '/staff/hubs/review' : notification.hub_id ? `/clubs/${notification.hub_id}` : '/clubs'
   }
   if (notification.verb === 'event_approved' && notification.event_id) {
     return `/events/${encodeURIComponent(notification.event_id)}`
@@ -70,13 +70,13 @@ function getNotificationPath(notification: NotificationItem, isStaff: boolean) {
     return `/events/${encodeURIComponent(notification.event_id)}`
   }
   if (notification.verb === 'hub_application_approved' && notification.hub_id) {
-    return `/hubs/${encodeURIComponent(notification.hub_id)}`
+    return `/clubs/${encodeURIComponent(notification.hub_id)}`
   }
   if (notification.hub_id) {
-    return `/hubs/${encodeURIComponent(notification.hub_id)}`
+    return `/clubs/${encodeURIComponent(notification.hub_id)}`
   }
   if (notification.verb === 'hub_application_approved' || notification.verb === 'hub_application_rejected') {
-    return '/hubs/applications'
+    return '/clubs/applications'
   }
   if (notification.verb.startsWith('event_')) return '/events'
   return `/users/${encodeURIComponent(notification.actor_username)}`
@@ -223,7 +223,7 @@ export default function NotificationsPage() {
         <div className="byb-notifications-empty">
           <span aria-hidden="true">♡</span>
           <h2>You’re all caught up</h2>
-          <p>New updates from Events, Hubs, Handshake, VibeSpace, and Feed will show up here.</p>
+          <p>New updates from Events, Clubs, Handshake, VibeSpace, and Feed will show up here.</p>
         </div>
       ) : (
         <div className="byb-notifications-list">

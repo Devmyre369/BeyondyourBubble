@@ -64,7 +64,7 @@ function suggestionsFromResults(
     suggestions.push({
       label: hub.name,
       query: hub.name,
-      category: 'Hub',
+      category: 'Club',
     })
   })
   response.results.events.forEach((event) => {
@@ -121,7 +121,10 @@ export default function GlobalSearchBox({
       setIsSuggesting(true)
       setSuggestionError('')
       void searchApi
-        .search(normalizedQuery, { pageSize: 3 })
+        .search(normalizedQuery, {
+          hub_type: 'college_club',
+          pageSize: 3,
+        })
         .then((response) => {
           if (!cancelled) {
             setSuggestionData({ query: normalizedQuery, response })
@@ -237,7 +240,7 @@ export default function GlobalSearchBox({
     <div className="global-search" ref={containerRef}>
       <form className="global-search-form" role="search" onSubmit={handleSubmit}>
         <label className="global-search-visually-hidden" htmlFor={listId}>
-          Search posts, people, Vibes, events, and Hubs
+          Search posts, people, Vibes, events, and Clubs
         </label>
         <svg
           className="global-search-icon"
@@ -266,7 +269,7 @@ export default function GlobalSearchBox({
           value={query}
           minLength={2}
           maxLength={120}
-          placeholder="Search posts, people, Vibes, events, Hubs..."
+          placeholder="Search posts, people, Vibes, events, Clubs..."
           autoComplete="off"
           role="combobox"
           aria-autocomplete="list"

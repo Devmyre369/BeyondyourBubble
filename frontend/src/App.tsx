@@ -91,6 +91,25 @@ function PublicProfileLayout() {
   )
 }
 
+// Preserve query params, hash, and state when redirecting legacy Hub routes.
+function LegacyHubRedirect({ to }: { to?: string }) {
+  const location = useLocation()
+  const pathname =
+    to ?? location.pathname.replace(/^\/hubs(?=\/|$)/, '/clubs')
+
+  return (
+    <Navigate
+      to={{
+        pathname,
+        search: location.search,
+        hash: location.hash,
+      }}
+      state={location.state}
+      replace
+    />
+  )
+}
+
 export default function App() {
   const { isAuthenticated, authReady } = useAuth()
 
@@ -207,6 +226,46 @@ export default function App() {
               {/* Feed is accessible without completing a profile. */}
               <Route path="/home" element={<FeedPage />} />
 
+              <Route
+                path="/clubs/applications"
+                element={<HubApplicationPage />}
+              />
+
+              <Route
+                path="/clubs/:clubId/events/create"
+                element={<EventCreatePage />}
+              />
+
+              <Route path="/clubs" element={<HubDiscoverPage />} />
+
+              <Route
+                path="/clubs/:clubId"
+                element={<HubDetailPage />}
+              />
+
+              {/* Legacy Hub routes redirected to canonical Club routes */}
+              <Route
+                path="/hubs/apply"
+                element={<LegacyHubRedirect to="/clubs/applications" />}
+              />
+
+              <Route
+                path="/hubs/applications"
+                element={<LegacyHubRedirect to="/clubs/applications" />}
+              />
+
+              <Route
+                path="/hubs/:hubId/events/create"
+                element={<LegacyHubRedirect />}
+              />
+
+              <Route path="/hubs" element={<LegacyHubRedirect to="/clubs" />} />
+
+              <Route
+                path="/hubs/:hubId"
+                element={<LegacyHubRedirect />}
+              />
+
               {/* These routes still require an existing profile. */}
               <Route element={<ProfileRoute />}>
                 <Route path="/saved" element={<SavedPage />} />
@@ -249,23 +308,8 @@ export default function App() {
                 />
 
                 <Route
-                  path="/hubs/apply"
-                  element={<HubApplicationPage />}
-                />
-
-                <Route
-                  path="/hubs/applications"
-                  element={<HubApplicationPage />}
-                />
-
-                <Route
                   path="/staff/hubs/review"
                   element={<HubReviewPage />}
-                />
-
-                <Route
-                  path="/hubs/:hubId/events/create"
-                  element={<EventCreatePage />}
                 />
 
                 <Route
@@ -279,13 +323,6 @@ export default function App() {
                 />
 
                 <Route path="/search" element={<SearchPage />} />
-
-                <Route path="/hubs" element={<HubDiscoverPage />} />
-
-                <Route
-                  path="/hubs/:hubId"
-                  element={<HubDetailPage />}
-                />
 
                 <Route
                   path="/profile/events/:category?"

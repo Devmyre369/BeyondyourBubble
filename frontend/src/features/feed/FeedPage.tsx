@@ -466,7 +466,7 @@ export default function FeedPage() {
         <div className="feed-search-intro">
           <span className="feed-search-eyebrow">DISCOVER BYB</span>
           <h1>Find what moves you.</h1>
-          <p>Find people, posts, Vibes, events, and Hubs using the search above.</p>
+          <p>Find people, posts, Vibes, events, and Clubs using the search above.</p>
         </div>
         <button
           className="feed-refresh"
@@ -601,7 +601,7 @@ export default function FeedPage() {
                   ) : <div className="feed-event-cover-fallback">BYB EVENT</div>}
                   <div className="feed-event-card-body">
                     {entry.event_hub_id && (
-                      <Link className="feed-event-hub" to={`/hubs/${entry.event_hub_id}`}>
+                      <Link className="feed-event-hub" to={`/clubs/${entry.event_hub_id}`}>
                         {entry.event_hub_name}
                       </Link>
                     )}

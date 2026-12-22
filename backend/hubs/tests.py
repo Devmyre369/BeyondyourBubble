@@ -449,6 +449,155 @@ class HubApplicationServiceTests(TestCase):
         self.assertEqual(application.status, HubApplication.Status.PENDING)
         self.assertEqual(existing_hub.hub_type, Hub.HubType.COMPANY)
 
+    def test_approval_reuses_existing_compatible_club(self):
+        from hubs.services.application_service import approve_application
+
+        application = self.create_application()
+        existing_hub = Hub.objects.create(
+            name="Existing Club",
+            slug=application.requested_slug,
+            hub_type=Hub.HubType.COLLEGE_CLUB,
+            visibility=Hub.Visibility.PUBLIC,
+            membership_policy=Hub.MembershipPolicy.OPEN,
+            created_by=self.applicant,
+            owner=self.applicant,
+        )
+        membership = HubMembership.objects.create(
+            hub=existing_hub,
+            user=self.applicant,
+            role=HubMembership.Role.OWNER,
+            status=HubMembership.Status.APPROVED,
+            joined_at=timezone.now(),
+        )
+
+        result = approve_application(application, self.staff)
+
+        self.assertFalse(result["created"])
+        self.assertEqual(result["hub"].pk, existing_hub.pk)
+        self.assertEqual(Hub.objects.filter(slug=application.requested_slug).count(), 1)
+        self.assertEqual(
+            list(
+                HubMembership.objects.filter(hub=existing_hub).values_list(
+                    "pk", "user_id", "role", "status"
+                )
+            ),
+            [
+                (
+                    membership.pk,
+                    self.applicant.pk,
+                    HubMembership.Role.OWNER,
+                    HubMembership.Status.APPROVED,
+                )
+            ],
+        )
+        application.refresh_from_db()
+        self.assertEqual(application.status, HubApplication.Status.APPROVED)
+
+    def test_approval_rejects_existing_club_without_owner_membership(self):
+        from hubs.services.application_service import approve_application
+
+        application = self.create_application()
+        existing_hub = Hub.objects.create(
+            name="Existing Club",
+            slug=application.requested_slug,
+            hub_type=Hub.HubType.COLLEGE_CLUB,
+            visibility=Hub.Visibility.PUBLIC,
+            membership_policy=Hub.MembershipPolicy.OPEN,
+            created_by=self.applicant,
+            owner=self.applicant,
+        )
+        original_hub_values = (
+            existing_hub.name,
+            existing_hub.owner_id,
+            existing_hub.hub_type,
+            existing_hub.visibility,
+            existing_hub.membership_policy,
+            existing_hub.is_active,
+        )
+
+        with self.assertRaises(ValidationError):
+            approve_application(application, self.staff)
+
+        application.refresh_from_db()
+        existing_hub.refresh_from_db()
+        self.assertEqual(application.status, HubApplication.Status.PENDING)
+        self.assertEqual(
+            (
+                existing_hub.name,
+                existing_hub.owner_id,
+                existing_hub.hub_type,
+                existing_hub.visibility,
+                existing_hub.membership_policy,
+                existing_hub.is_active,
+            ),
+            original_hub_values,
+        )
+        self.assertEqual(HubMembership.objects.filter(hub=existing_hub).count(), 0)
+
+    def test_approval_rejects_existing_club_owned_by_another_user(self):
+        from hubs.services.application_service import approve_application
+
+        application = self.create_application()
+        other_owner = User.objects.create_user(
+            username="existing_club_owner",
+            email="existing_club_owner@example.com",
+            password="TestPassword123!",
+        )
+        existing_hub = Hub.objects.create(
+            name="Existing Club",
+            slug=application.requested_slug,
+            hub_type=Hub.HubType.COLLEGE_CLUB,
+            visibility=Hub.Visibility.PUBLIC,
+            membership_policy=Hub.MembershipPolicy.OPEN,
+            created_by=self.applicant,
+            owner=other_owner,
+        )
+        membership = HubMembership.objects.create(
+            hub=existing_hub,
+            user=other_owner,
+            role=HubMembership.Role.OWNER,
+            status=HubMembership.Status.APPROVED,
+            joined_at=timezone.now(),
+        )
+        original_hub_values = (
+            existing_hub.name,
+            existing_hub.owner_id,
+            existing_hub.hub_type,
+            existing_hub.membership_policy,
+        )
+
+        with self.assertRaises(ValidationError):
+            approve_application(application, self.staff)
+
+        application.refresh_from_db()
+        existing_hub.refresh_from_db()
+        membership.refresh_from_db()
+        self.assertEqual(application.status, HubApplication.Status.PENDING)
+        self.assertEqual(
+            (
+                existing_hub.name,
+                existing_hub.owner_id,
+                existing_hub.hub_type,
+                existing_hub.membership_policy,
+            ),
+            original_hub_values,
+        )
+        self.assertEqual(
+            list(
+                HubMembership.objects.filter(hub=existing_hub).values_list(
+                    "pk", "user_id", "role", "status"
+                )
+            ),
+            [
+                (
+                    membership.pk,
+                    other_owner.pk,
+                    HubMembership.Role.OWNER,
+                    HubMembership.Status.APPROVED,
+                )
+            ],
+        )
+
     def test_approval_creates_owner_membership(self):
         from hubs.services.application_service import approve_application
 
@@ -1589,6 +1738,57 @@ class HubDiscoveryAPITests(APITestCase):
         self.assertEqual(response.data["slug"], hub_slug)
         self.assertTrue(response.data["can_edit"])
         self.assertTrue(response.data["can_edit_membership_policy"])
+
+    def test_patch_rejects_non_club_to_club_transition_without_changes(self):
+        hub = self.create_hub(
+            name="Company Hub",
+            hub_type=Hub.HubType.COMPANY,
+            membership_policy=Hub.MembershipPolicy.APPROVAL_REQUIRED,
+        )
+        original_name = hub.name
+
+        response = self.client.patch(
+            f"/api/hubs/{hub.id}/",
+            {
+                "name": "Should Not Change",
+                "hub_type": Hub.HubType.COLLEGE_CLUB,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("hub_type", response.data)
+        hub.refresh_from_db()
+        self.assertEqual(hub.name, original_name)
+        self.assertEqual(hub.hub_type, Hub.HubType.COMPANY)
+        self.assertEqual(
+            hub.membership_policy,
+            Hub.MembershipPolicy.APPROVAL_REQUIRED,
+        )
+
+    def test_patch_rejects_club_to_non_club_transition_without_changes(self):
+        hub = self.create_hub(
+            name="College Club",
+            hub_type=Hub.HubType.COLLEGE_CLUB,
+            membership_policy=Hub.MembershipPolicy.OPEN,
+        )
+        original_name = hub.name
+
+        response = self.client.patch(
+            f"/api/hubs/{hub.id}/",
+            {
+                "name": "Should Not Change",
+                "hub_type": Hub.HubType.COMPANY,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("hub_type", response.data)
+        hub.refresh_from_db()
+        self.assertEqual(hub.name, original_name)
+        self.assertEqual(hub.hub_type, Hub.HubType.COLLEGE_CLUB)
+        self.assertEqual(hub.membership_policy, Hub.MembershipPolicy.OPEN)
 
     def test_approved_admin_can_update_profile_fields(self):
         hub = self.create_hub()

@@ -26,6 +26,10 @@ class SearchQuerySerializer(serializers.Serializer):
         required=False,
         default="all",
     )
+    hub_type = serializers.ChoiceField(
+        choices=Hub.HubType.choices,
+        required=False,
+    )
     page = serializers.IntegerField(
         required=False,
         min_value=1,
@@ -127,9 +131,11 @@ class GlobalSearchView(APIView):
             )
             .order_by("-starts_at", "-created_at", "-id")
         )
+        hubs = Hub.objects.filter(is_active=True)
+        if params.get("hub_type"):
+            hubs = hubs.filter(hub_type=params["hub_type"])
         hubs = (
-            Hub.objects.filter(is_active=True)
-            .filter(
+            hubs.filter(
                 Q(name__icontains=query)
                 | Q(short_description__icontains=query)
                 | Q(description__icontains=query)

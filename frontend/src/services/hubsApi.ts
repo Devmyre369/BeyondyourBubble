@@ -148,9 +148,7 @@ export interface HubMemberListResponse {
 
 export interface HubCreateRequest {
   name: string
-  hub_type: HubType
-  visibility?: 'public'
-  membership_policy?: HubMembershipPolicy
+  hub_type: 'college_club'
   short_description?: string
   description?: string
   logo?: string

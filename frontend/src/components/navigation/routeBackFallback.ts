@@ -54,20 +54,22 @@ export function getRouteBackFallback(
     return getSafeReturnTo(locationState) ?? '/home'
   }
 
-  const hubEventCreateMatch = /^\/hubs\/([^/]+)\/events\/create$/.exec(path)
-  if (hubEventCreateMatch) return `/hubs/${hubEventCreateMatch[1]}`
+  const clubEventCreateMatch =
+    /^\/(?:clubs|hubs)\/([^/]+)\/events\/create$/.exec(path)
+  if (clubEventCreateMatch) return `/clubs/${clubEventCreateMatch[1]}`
 
   if (path === '/staff/events/moderation' || /^\/events\/[^/]+$/.test(path)) {
     return '/events'
   }
 
   if (
+    path === '/clubs/applications' ||
     path === '/hubs/apply' ||
     path === '/hubs/applications' ||
     path === '/staff/hubs/review' ||
-    /^\/hubs\/[^/]+$/.test(path)
+    /^\/(?:clubs|hubs)\/[^/]+$/.test(path)
   ) {
-    return '/hubs'
+    return '/clubs'
   }
 
   return '/home'

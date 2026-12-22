@@ -1,5 +1,6 @@
 import axios from 'axios'
 import {
+  type ChangeEvent,
   type FormEvent,
   type SyntheticEvent,
   useEffect,
@@ -11,35 +12,28 @@ import {
   hubsApi,
   type HubCreateRequest,
   type HubDetail,
-  type HubMembershipPolicy,
-  type HubType,
 } from '../../services/hubsApi'
 import './hub-create-modal.css'
 
-const HUB_CATEGORIES: { value: HubType; label: string }[] = [
-  { value: 'company', label: 'Company' },
-  { value: 'organisation', label: 'Organisation' },
-  { value: 'college', label: 'College' },
-  { value: 'college_club', label: 'College Club' },
-  { value: 'college_department', label: 'College Department' },
-  { value: 'community', label: 'Community' },
-]
-
-type HubCreateField = keyof HubCreateRequest
+type HubCreateField = Exclude<keyof HubCreateRequest, 'hub_type'>
 type FieldErrors = Partial<Record<HubCreateField, string>>
+type HubImageField = 'logo' | 'cover_image'
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+const IMAGE_MAX_SIZE: Record<HubImageField, number> = {
+  logo: 5 * 1024 * 1024,
+  cover_image: 10 * 1024 * 1024,
+}
 
 interface HubCreateFormValues {
   name: string
-  hub_type: HubType | ''
-  membership_policy: HubMembershipPolicy
   short_description: string
   description: string
   city: string
   college_or_parent_organisation: string
   website: string
   contact_email: string
-  logo: string
-  cover_image: string
 }
 
 interface HubCreateModalProps {
@@ -49,22 +43,16 @@ interface HubCreateModalProps {
 
 const INITIAL_VALUES: HubCreateFormValues = {
   name: '',
-  hub_type: '',
-  membership_policy: 'approval_required',
   short_description: '',
   description: '',
   city: '',
   college_or_parent_organisation: '',
   website: '',
   contact_email: '',
-  logo: '',
-  cover_image: '',
 }
 
 const FORM_FIELDS: HubCreateField[] = [
   'name',
-  'hub_type',
-  'membership_policy',
   'short_description',
   'description',
   'city',
@@ -91,10 +79,6 @@ function isHubCreateField(value: string): value is HubCreateField {
   return FORM_FIELDS.some((field) => field === value)
 }
 
-function isHubType(value: string): value is HubType {
-  return HUB_CATEGORIES.some((category) => category.value === value)
-}
-
 function getRequestError(error: unknown): {
   fieldErrors: FieldErrors
   generalError: string
@@ -102,7 +86,7 @@ function getRequestError(error: unknown): {
   if (!axios.isAxiosError(error)) {
     return {
       fieldErrors: {},
-      generalError: 'Something went wrong while creating this Hub. Please try again.',
+      generalError: 'Something went wrong while creating this Club. Please try again.',
     }
   }
 
@@ -116,7 +100,7 @@ function getRequestError(error: unknown): {
   if (error.response.status >= 500) {
     return {
       fieldErrors: {},
-      generalError: 'BYB could not create this Hub right now. Please try again.',
+      generalError: 'BYB could not create this Club right now. Please try again.',
     }
   }
 
@@ -146,7 +130,7 @@ function getRequestError(error: unknown): {
   return {
     fieldErrors,
     generalError:
-      generalError || 'Unable to create this Hub. Please check your details and try again.',
+      generalError || 'Unable to create this Club. Please check your details and try again.',
   }
 }
 
@@ -166,11 +150,21 @@ export default function HubCreateModal({
 }: HubCreateModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const nameInputRef = useRef<HTMLInputElement>(null)
-  const categorySelectRef = useRef<HTMLSelectElement>(null)
+  const logoInputRef = useRef<HTMLInputElement>(null)
+  const coverInputRef = useRef<HTMLInputElement>(null)
+  const logoPreviewRef = useRef('')
+  const coverPreviewRef = useRef('')
   const [values, setValues] = useState(INITIAL_VALUES)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [coverFile, setCoverFile] = useState<File | null>(null)
+  const [logoPreview, setLogoPreview] = useState('')
+  const [coverPreview, setCoverPreview] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [generalError, setGeneralError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [createdHub, setCreatedHub] = useState<HubDetail | null>(null)
+  const [failedUploads, setFailedUploads] = useState<HubImageField[]>([])
+  const [uploadWarning, setUploadWarning] = useState('')
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -188,6 +182,13 @@ export default function HubCreateModal({
     }
   }, [])
 
+  useEffect(() => {
+    return () => {
+      if (logoPreviewRef.current) URL.revokeObjectURL(logoPreviewRef.current)
+      if (coverPreviewRef.current) URL.revokeObjectURL(coverPreviewRef.current)
+    }
+  }, [])
+
   const updateField = <K extends keyof HubCreateFormValues>(
     field: K,
     value: HubCreateFormValues[K],
@@ -202,25 +203,143 @@ export default function HubCreateModal({
     setGeneralError('')
   }
 
+  const clearImage = (field: HubImageField) => {
+    if (field === 'logo') {
+      if (logoPreviewRef.current) {
+        URL.revokeObjectURL(logoPreviewRef.current)
+        logoPreviewRef.current = ''
+      }
+      setLogoPreview('')
+      setLogoFile(null)
+    } else {
+      if (coverPreviewRef.current) {
+        URL.revokeObjectURL(coverPreviewRef.current)
+        coverPreviewRef.current = ''
+      }
+      setCoverPreview('')
+      setCoverFile(null)
+    }
+
+    setFieldErrors((previous) => {
+      if (!previous[field]) return previous
+      const next = { ...previous }
+      delete next[field]
+      return next
+    })
+    setFailedUploads((previous) => previous.filter((item) => item !== field))
+  }
+
+  const handleImageSelected = (
+    field: HubImageField,
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (!file || isSubmitting) return
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setFieldErrors((previous) => ({
+        ...previous,
+        [field]: 'Only JPG, PNG, or WEBP images are allowed.',
+      }))
+      return
+    }
+
+    if (file.size > IMAGE_MAX_SIZE[field]) {
+      const maxMb = IMAGE_MAX_SIZE[field] / (1024 * 1024)
+      setFieldErrors((previous) => ({
+        ...previous,
+        [field]: `Image size must not exceed ${maxMb} MB.`,
+      }))
+      return
+    }
+
+    const previewUrl = URL.createObjectURL(file)
+    if (field === 'logo') {
+      if (logoPreviewRef.current) URL.revokeObjectURL(logoPreviewRef.current)
+      logoPreviewRef.current = previewUrl
+      setLogoPreview(previewUrl)
+      setLogoFile(file)
+    } else {
+      if (coverPreviewRef.current) URL.revokeObjectURL(coverPreviewRef.current)
+      coverPreviewRef.current = previewUrl
+      setCoverPreview(previewUrl)
+      setCoverFile(file)
+    }
+
+    setFieldErrors((previous) => {
+      if (!previous[field]) return previous
+      const next = { ...previous }
+      delete next[field]
+      return next
+    })
+    setGeneralError('')
+  }
+
+  const uploadSelectedImages = async (
+    hub: HubDetail,
+    fields: HubImageField[],
+  ): Promise<{ hub: HubDetail; failed: HubImageField[] }> => {
+    let latestHub = hub
+    const failed: HubImageField[] = []
+    const files: Record<HubImageField, File | null> = {
+      logo: logoFile,
+      cover_image: coverFile,
+    }
+
+    for (const field of fields) {
+      const file = files[field]
+      if (!file) continue
+
+      try {
+        latestHub = await hubsApi.uploadHubImage(latestHub.id, field, file)
+      } catch {
+        failed.push(field)
+      }
+    }
+
+    return { hub: latestHub, failed }
+  }
+
+  const formatFailedUploadWarning = (failed: HubImageField[]) => {
+    const labels = failed.map((field) =>
+      field === 'logo' ? 'logo' : 'cover banner',
+    )
+    return `Your Club was created, but the ${labels.join(' and ')} could not be uploaded. You can retry the upload or continue to your Club.`
+  }
+
+  const handleClose = () => {
+    if (createdHub) {
+      onCreated(createdHub)
+      return
+    }
+    onClose()
+  }
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (isSubmitting) return
 
-    const hubType = values.hub_type
-    if (!values.name.trim() || !isHubType(hubType)) {
-      const nextErrors: FieldErrors = {}
-      if (!values.name.trim()) nextErrors.name = 'Enter a Hub name.'
-      if (!isHubType(hubType)) {
-        nextErrors.hub_type = 'Choose a Hub category.'
-      }
+    if (createdHub) {
+      setIsSubmitting(true)
+      setUploadWarning('')
+      const result = await uploadSelectedImages(createdHub, failedUploads)
+      setCreatedHub(result.hub)
+      setFailedUploads(result.failed)
+      setIsSubmitting(false)
 
-      setFieldErrors(nextErrors)
-      setGeneralError('Please complete the required fields.')
-      if (nextErrors.name) {
-        nameInputRef.current?.focus()
+      if (result.failed.length === 0) {
+        onCreated(result.hub)
       } else {
-        categorySelectRef.current?.focus()
+        setUploadWarning(formatFailedUploadWarning(result.failed))
       }
+      return
+    }
+
+    if (!values.name.trim()) {
+      setFieldErrors({ name: 'Enter a Club name.' })
+      setGeneralError('Please complete the required fields.')
+      nameInputRef.current?.focus()
       return
     }
 
@@ -228,8 +347,7 @@ export default function HubCreateModal({
 
     const payload: HubCreateRequest = {
       name: values.name.trim(),
-      hub_type: hubType,
-      membership_policy: values.membership_policy,
+      hub_type: 'college_club',
       short_description: values.short_description.trim(),
       description: values.description.trim(),
       city: values.city.trim(),
@@ -237,17 +355,34 @@ export default function HubCreateModal({
         values.college_or_parent_organisation.trim(),
       website: values.website.trim(),
       contact_email: values.contact_email.trim(),
-      logo: values.logo.trim(),
-      cover_image: values.cover_image.trim(),
     }
 
     setFieldErrors({})
     setGeneralError('')
+    setUploadWarning('')
     setIsSubmitting(true)
 
     try {
       const hub = await hubsApi.createHub(payload)
-      onCreated(hub)
+      const pendingUploads: HubImageField[] = []
+      if (logoFile) pendingUploads.push('logo')
+      if (coverFile) pendingUploads.push('cover_image')
+
+      if (pendingUploads.length === 0) {
+        onCreated(hub)
+        return
+      }
+
+      const result = await uploadSelectedImages(hub, pendingUploads)
+      if (result.failed.length === 0) {
+        onCreated(result.hub)
+        return
+      }
+
+      setCreatedHub(result.hub)
+      setFailedUploads(result.failed)
+      setUploadWarning(formatFailedUploadWarning(result.failed))
+      setIsSubmitting(false)
     } catch (requestError) {
       const result = getRequestError(requestError)
       setFieldErrors(result.fieldErrors)
@@ -262,7 +397,7 @@ export default function HubCreateModal({
       return
     }
 
-    onClose()
+    handleClose()
   }
 
   return (
@@ -277,7 +412,7 @@ export default function HubCreateModal({
           event.target === event.currentTarget &&
           !isSubmitting
         ) {
-          onClose()
+          handleClose()
         }
       }}
     >
@@ -285,16 +420,16 @@ export default function HubCreateModal({
         <header className="hub-create-modal-header">
           <div>
             <span className="hub-create-eyebrow">BUILD YOUR SPACE</span>
-            <h2 id="hub-create-title">Create a Hub</h2>
+            <h2 id="hub-create-title">Create a College Club</h2>
             <p id="hub-create-description">
-              Give your community a public home on BYB.
+              Give your College Club a public home on BYB.
             </p>
           </div>
           <button
             className="hub-create-close"
             type="button"
-            aria-label="Close create Hub form"
-            onClick={onClose}
+            aria-label="Close create Club form"
+            onClick={handleClose}
             disabled={isSubmitting}
           >
             ×
@@ -308,11 +443,16 @@ export default function HubCreateModal({
                 {generalError}
               </p>
             )}
+            {uploadWarning && (
+              <p className="hub-create-general-error" role="status">
+                {uploadWarning}
+              </p>
+            )}
 
             <div className="hub-create-form-grid">
               <div className="hub-create-field">
                 <label htmlFor="hub-create-name">
-                  Hub name <span aria-hidden="true">*</span>
+                  College Club name <span aria-hidden="true">*</span>
                 </label>
                 <input
                   ref={nameInputRef}
@@ -334,42 +474,6 @@ export default function HubCreateModal({
                 <FieldError
                   id="hub-create-name-error"
                   message={fieldErrors.name}
-                />
-              </div>
-
-              <div className="hub-create-field">
-                <label htmlFor="hub-create-category">
-                  Hub category <span aria-hidden="true">*</span>
-                </label>
-                <select
-                  ref={categorySelectRef}
-                  id="hub-create-category"
-                  name="hub_type"
-                  value={values.hub_type}
-                  onChange={(event) => {
-                    const value = event.currentTarget.value
-                    if (value === '' || isHubType(value)) {
-                      updateField('hub_type', value)
-                    }
-                  }}
-                  aria-invalid={Boolean(fieldErrors.hub_type)}
-                  aria-describedby={
-                    fieldErrors.hub_type
-                      ? 'hub-create-category-error'
-                      : undefined
-                  }
-                  required
-                >
-                  <option value="">Select a category</option>
-                  {HUB_CATEGORIES.map((category) => (
-                    <option key={category.value} value={category.value}>
-                      {category.label}
-                    </option>
-                  ))}
-                </select>
-                <FieldError
-                  id="hub-create-category-error"
-                  message={fieldErrors.hub_type}
                 />
               </div>
 
@@ -530,93 +634,122 @@ export default function HubCreateModal({
               </div>
 
               <div className="hub-create-field">
-                <label htmlFor="hub-create-logo">Logo URL</label>
-                <input
-                  id="hub-create-logo"
-                  name="logo"
-                  type="url"
-                  maxLength={500}
-                  value={values.logo}
-                  onChange={(event) =>
-                    updateField('logo', event.currentTarget.value)
-                  }
-                  aria-invalid={Boolean(fieldErrors.logo)}
-                  aria-describedby={
-                    fieldErrors.logo ? 'hub-create-logo-error' : undefined
-                  }
-                />
+                <span className="hub-create-media-label">Club logo</span>
+                <div className="hub-create-media-control">
+                  <div className="hub-create-media-preview hub-create-media-preview-logo">
+                    {logoPreview ? (
+                      <img src={logoPreview} alt="Selected Club logo preview" />
+                    ) : (
+                      <span className="hub-create-media-empty">No logo</span>
+                    )}
+                  </div>
+                  <div className="hub-create-media-actions">
+                    <input
+                      ref={logoInputRef}
+                      id="hub-create-logo"
+                      className="hub-create-file-input"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      aria-label="Upload Club logo"
+                      aria-invalid={Boolean(fieldErrors.logo)}
+                      aria-describedby={
+                        fieldErrors.logo ? 'hub-create-logo-error' : undefined
+                      }
+                      onChange={(event) => handleImageSelected('logo', event)}
+                      disabled={isSubmitting}
+                    />
+                    <button
+                      className="hub-create-upload-button"
+                      type="button"
+                      onClick={() => logoInputRef.current?.click()}
+                      disabled={isSubmitting}
+                    >
+                      {logoPreview ? 'Change logo' : 'Upload logo'}
+                    </button>
+                    {logoPreview && (
+                      <button
+                        className="hub-create-remove-image"
+                        type="button"
+                        onClick={() => clearImage('logo')}
+                        disabled={isSubmitting}
+                      >
+                        Remove
+                      </button>
+                    )}
+                    <small className="hub-create-media-hint">
+                      JPG, PNG, or WEBP. Max 5 MB.
+                    </small>
+                  </div>
+                </div>
                 <FieldError
                   id="hub-create-logo-error"
                   message={fieldErrors.logo}
                 />
               </div>
 
-              <div className="hub-create-field">
-                <label htmlFor="hub-create-cover">Cover image URL</label>
-                <input
-                  id="hub-create-cover"
-                  name="cover_image"
-                  type="url"
-                  maxLength={500}
-                  value={values.cover_image}
-                  onChange={(event) =>
-                    updateField('cover_image', event.currentTarget.value)
-                  }
-                  aria-invalid={Boolean(fieldErrors.cover_image)}
-                  aria-describedby={
-                    fieldErrors.cover_image
-                      ? 'hub-create-cover-error'
-                      : undefined
-                  }
-                />
+              <div className="hub-create-field hub-create-field-full">
+                <span className="hub-create-media-label">Cover image</span>
+                <div className="hub-create-media-control">
+                  <div className="hub-create-media-preview hub-create-media-preview-cover">
+                    {coverPreview ? (
+                      <img
+                        src={coverPreview}
+                        alt="Selected Club cover preview"
+                      />
+                    ) : (
+                      <span className="hub-create-media-empty">
+                        No cover image
+                      </span>
+                    )}
+                  </div>
+                  <div className="hub-create-media-actions">
+                    <input
+                      ref={coverInputRef}
+                      id="hub-create-cover"
+                      className="hub-create-file-input"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      aria-label="Upload Club cover image"
+                      aria-invalid={Boolean(fieldErrors.cover_image)}
+                      aria-describedby={
+                        fieldErrors.cover_image
+                          ? 'hub-create-cover-error'
+                          : undefined
+                      }
+                      onChange={(event) =>
+                        handleImageSelected('cover_image', event)
+                      }
+                      disabled={isSubmitting}
+                    />
+                    <button
+                      className="hub-create-upload-button"
+                      type="button"
+                      onClick={() => coverInputRef.current?.click()}
+                      disabled={isSubmitting}
+                    >
+                      {coverPreview ? 'Change cover' : 'Upload cover'}
+                    </button>
+                    {coverPreview && (
+                      <button
+                        className="hub-create-remove-image"
+                        type="button"
+                        onClick={() => clearImage('cover_image')}
+                        disabled={isSubmitting}
+                      >
+                        Remove
+                      </button>
+                    )}
+                    <small className="hub-create-media-hint">
+                      JPG, PNG, or WEBP. Max 10 MB.
+                    </small>
+                  </div>
+                </div>
                 <FieldError
                   id="hub-create-cover-error"
                   message={fieldErrors.cover_image}
                 />
               </div>
 
-              <fieldset
-                className="hub-create-policy hub-create-field-full"
-                aria-describedby={
-                  fieldErrors.membership_policy
-                    ? 'hub-create-policy-error'
-                    : undefined
-                }
-              >
-                <legend>Membership policy</legend>
-                <label className="hub-create-policy-option">
-                  <input
-                    type="radio"
-                    name="membership_policy"
-                    value="approval_required"
-                    checked={values.membership_policy === 'approval_required'}
-                    onChange={() =>
-                      updateField('membership_policy', 'approval_required')
-                    }
-                  />
-                  <span>
-                    <strong>Approval required</strong>
-                    <small>Review requests before people can join.</small>
-                  </span>
-                </label>
-                <label className="hub-create-policy-option">
-                  <input
-                    type="radio"
-                    name="membership_policy"
-                    value="open"
-                    checked={values.membership_policy === 'open'}
-                    onChange={() => updateField('membership_policy', 'open')}
-                  />
-                  <span>
-                    <strong>Open membership</strong>
-                    <small>Anyone can join this Hub.</small>
-                  </span>
-                </label>
-                <FieldError
-                  id="hub-create-policy-error"
-                  message={fieldErrors.membership_policy}
-                />
-              </fieldset>
             </div>
           </div>
 
@@ -624,10 +757,10 @@ export default function HubCreateModal({
             <button
               className="hub-create-cancel"
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               disabled={isSubmitting}
             >
-              Cancel
+              {createdHub ? 'Continue to Club' : 'Cancel'}
             </button>
             <button
               className="hub-create-submit"
@@ -637,10 +770,12 @@ export default function HubCreateModal({
               {isSubmitting ? (
                 <>
                   <span className="hub-create-submit-spinner" aria-hidden="true" />
-                  Creating...
+                  {createdHub ? 'Uploading...' : 'Creating...'}
                 </>
+              ) : createdHub ? (
+                'Retry upload'
               ) : (
-                'Create Hub'
+                'Create Club'
               )}
             </button>
           </footer>

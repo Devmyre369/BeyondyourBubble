@@ -206,7 +206,7 @@ export default function ProfileClubsContent({
               <article className="profile-club-card" key={club.id}>
                 <Link
                   className="profile-club-identity"
-                  to={`/hubs/${encodeURIComponent(club.id)}`}
+                  to={`/clubs/${encodeURIComponent(club.id)}`}
                 >
                   {club.logo ? (
                     <img src={club.logo} alt="" loading="lazy" />

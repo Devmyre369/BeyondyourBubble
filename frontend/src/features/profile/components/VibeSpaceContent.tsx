@@ -26,6 +26,7 @@ import type { ProfileSection } from './profileSectionUtils'
 interface VibeSpaceContentProps {
   username: string
   section?: Extract<ProfileSection, 'posts' | 'vibes' | 'moments'>
+  isOwner?: boolean
 }
 
 type ContentType = 'vibe' | 'moment'
@@ -36,15 +37,31 @@ type LoadingState = Record<string, boolean>
 type RevibeState = Record<string, Revibe | null>
 type SavedState = Record<string, string>
 
+function mergeUniqueItems<T extends { id: string }>(
+  current: T[],
+  incoming: T[],
+) {
+  const ids = new Set(current.map((item) => item.id))
+  return [
+    ...current,
+    ...incoming.filter((item) => {
+      if (ids.has(item.id)) return false
+      ids.add(item.id)
+      return true
+    }),
+  ]
+}
+
 export default function VibeSpaceContent({
   username,
   section = 'posts',
+  isOwner,
 }: VibeSpaceContentProps) {
   const { user, isAuthenticated } = useAuth()
   const navigate = useNavigate()
 
   const currentUsername = user?.username || ''
-  const isOwnProfile = currentUsername === username
+  const isOwnProfile = isOwner ?? currentUsername === username
 
   const [vibes, setVibes] = useState<Vibe[]>([])
   const [moments, setMoments] = useState<Moment[]>([])
@@ -55,7 +72,12 @@ export default function VibeSpaceContent({
 
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [initialLoadFailed, setInitialLoadFailed] = useState(false)
+  const [retryCount, setRetryCount] = useState(0)
   const lastScrolledHash = useRef('')
+  const loadGenerationRef = useRef(0)
+  const loadMoreRequestRef = useRef<object | null>(null)
+  const interactionRequestKeysRef = useRef(new Set<string>())
 
   useEffect(() => {
     const hash = window.location.hash
@@ -164,14 +186,17 @@ export default function VibeSpaceContent({
   // Load VibeSpace content
 
   useEffect(() => {
+    const generation = ++loadGenerationRef.current
     let active = true
 
     const loadContent = async () => {
       setLoading(true)
       setError('')
+      setInitialLoadFailed(false)
       setVibes([])
       setMoments([])
       setNextPage(null)
+      loadMoreRequestRef.current = null
 
       try {
         let vibeData: Vibe[] = []
@@ -213,7 +238,7 @@ export default function VibeSpaceContent({
           momentData = pageResponse.results
         }
 
-        if (!active) return
+        if (!active || loadGenerationRef.current !== generation) return
 
         setVibes(vibeData)
         setMoments(momentData)
@@ -225,11 +250,13 @@ export default function VibeSpaceContent({
           ]),
         )
       } catch {
-        if (active) {
-          setError('Unable to load VibeSpace content. Please try again.')
+        if (active && loadGenerationRef.current === generation) {
+          setInitialLoadFailed(true)
         }
       } finally {
-        if (active) setLoading(false)
+        if (active && loadGenerationRef.current === generation) {
+          setLoading(false)
+        }
       }
     }
 
@@ -238,11 +265,20 @@ export default function VibeSpaceContent({
     return () => {
       active = false
     }
-  }, [section, username])
+  }, [retryCount, section, username])
 
   const loadMore = async () => {
-    if (nextPage === null) return
+    if (
+      nextPage === null ||
+      loadingMore ||
+      loadMoreRequestRef.current !== null
+    ) {
+      return
+    }
 
+    const generation = loadGenerationRef.current
+    const request = {}
+    loadMoreRequestRef.current = request
     setLoadingMore(true)
     setError('')
 
@@ -268,8 +304,13 @@ export default function VibeSpaceContent({
             updated_at: post.created_at,
           }))
 
-        setVibes((previous) => [...previous, ...newVibes])
-        setMoments((previous) => [...previous, ...newMoments])
+        if (
+          generation !== loadGenerationRef.current ||
+          loadMoreRequestRef.current !== request
+        ) return
+
+        setVibes((previous) => mergeUniqueItems(previous, newVibes))
+        setMoments((previous) => mergeUniqueItems(previous, newMoments))
 
         setCounts((previous) => ({
           ...previous,
@@ -283,7 +324,12 @@ export default function VibeSpaceContent({
       } else if (section === 'vibes') {
         const page = await vibespaceApi.getProfileVibes(username, nextPage)
 
-        setVibes((previous) => [...previous, ...page.results])
+        if (
+          generation !== loadGenerationRef.current ||
+          loadMoreRequestRef.current !== request
+        ) return
+
+        setVibes((previous) => mergeUniqueItems(previous, page.results))
         setCounts((previous) => ({
           ...previous,
           ...Object.fromEntries(
@@ -295,7 +341,12 @@ export default function VibeSpaceContent({
       } else {
         const page = await vibespaceApi.getProfileMoments(username, nextPage)
 
-        setMoments((previous) => [...previous, ...page.results])
+        if (
+          generation !== loadGenerationRef.current ||
+          loadMoreRequestRef.current !== request
+        ) return
+
+        setMoments((previous) => mergeUniqueItems(previous, page.results))
         setCounts((previous) => ({
           ...previous,
           ...Object.fromEntries(
@@ -306,18 +357,56 @@ export default function VibeSpaceContent({
         setNextPage(page.next)
       }
     } catch {
-      setError('Unable to load more posts. Please try again.')
+      if (
+        generation === loadGenerationRef.current &&
+        loadMoreRequestRef.current === request
+      ) {
+        setError('Unable to load more posts. Please try again.')
+      }
     } finally {
-      setLoadingMore(false)
+      if (loadMoreRequestRef.current === request) {
+        loadMoreRequestRef.current = null
+        if (generation === loadGenerationRef.current) {
+          setLoadingMore(false)
+        }
+      }
     }
   }
 
-  // Load the current user's saved content and Revibes
+  // Load saved content once per authentication state.
 
   useEffect(() => {
     if (!isAuthenticated) return
 
-    let cancelled = false
+    let active = true
+
+    void vibespaceApi
+      .getSavedContent()
+      .then((savedData) => {
+        if (!active) return
+
+        const savedMap: SavedState = {}
+        savedData.forEach((item: SavedContent) => {
+          if (item.vibe) savedMap[`vibe:${item.vibe}`] = item.id
+          if (item.moment) savedMap[`moment:${item.moment}`] = item.id
+        })
+        setSavedItems(savedMap)
+      })
+      .catch((requestError: unknown) => {
+        if (!active) return
+        console.error('Unable to load saved profile content:', requestError)
+        setError('Unable to load saved content. Please refresh the page.')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [isAuthenticated])
+
+  // Load interaction state only for content not previously requested.
+
+  useEffect(() => {
+    if (!isAuthenticated) return
 
     const loadInteractions = async () => {
       const allItems = [
@@ -331,30 +420,17 @@ export default function VibeSpaceContent({
         })),
       ]
 
-      try {
-        const savedData = await vibespaceApi.getSavedContent()
+      const newItems = allItems.filter(({ type, id }) => {
+        const key = getKey(type, id)
+        if (interactionRequestKeysRef.current.has(key)) return false
+        interactionRequestKeysRef.current.add(key)
+        return true
+      })
 
-        if (cancelled) return
-
-        const savedMap: SavedState = {}
-
-        savedData.forEach((item: SavedContent) => {
-          if (item.vibe) {
-            savedMap[getKey('vibe', item.vibe)] = item.id
-          }
-
-          if (item.moment) {
-            savedMap[getKey('moment', item.moment)] = item.id
-          }
-        })
-
-        setSavedItems(savedMap)
-      } catch {
-        if (!cancelled) setSavedItems({})
-      }
+      if (newItems.length === 0) return
 
       const results = await Promise.all(
-        allItems.map(async (item) => {
+        newItems.map(async (item) => {
           const [revibeResult, likeResult] = await Promise.allSettled([
             item.type === 'vibe'
               ? vibespaceApi.getVibeRevibe(item.id)
@@ -377,8 +453,6 @@ export default function VibeSpaceContent({
         }),
       )
 
-      if (cancelled) return
-
       const revibeMap: RevibeState = {}
       const likeMap: Record<string, LikeState> = {}
 
@@ -399,13 +473,16 @@ export default function VibeSpaceContent({
     }
 
     void loadInteractions()
-
-    return () => {
-      cancelled = true
-    }
   }, [isAuthenticated, vibes, moments])
 
   const handleLike = async (type: ContentType, id: string) => {
+    if (!isAuthenticated) {
+      const returnPath =
+        `${window.location.pathname}${window.location.search}${window.location.hash}`
+      navigate(`/login?next=${encodeURIComponent(returnPath)}`)
+      return
+    }
+
     const key = getKey(type, id)
     setLikeLoading((previous) => ({ ...previous, [key]: true }))
 
@@ -763,7 +840,7 @@ export default function VibeSpaceContent({
         setError('Sharing is not supported by this browser.')
       }
 
-      if (shared) {
+      if (shared && isAuthenticated) {
         const result = await vibespaceApi.shareContent(type, id)
         setCount(type, id, 'share_count', result.share_count)
       }
@@ -802,7 +879,11 @@ export default function VibeSpaceContent({
             className={likes[key]?.liked ? 'active' : ''}
             disabled={likeLoading[key]}
             aria-label={`Like; ${postCounts?.like_count ?? 0} total likes`}
-            title={`${postCounts?.like_count ?? 0} likes`}
+            title={
+              isAuthenticated
+                ? `${postCounts?.like_count ?? 0} likes`
+                : 'Log in to like this post'
+            }
             aria-pressed={Boolean(likes[key]?.liked)}
             onClick={() => void handleLike(type, id)}
           >
@@ -1194,6 +1275,20 @@ export default function VibeSpaceContent({
     ),
   )
 
+  const initialErrorState = (
+    <div className="vibespace-empty-state" role="alert">
+      <h3>VibeSpace content couldn't be loaded.</h3>
+      <p>Please try again.</p>
+      <button
+        className="profile-load-more"
+        type="button"
+        onClick={() => setRetryCount((count) => count + 1)}
+      >
+        Retry
+      </button>
+    </div>
+  )
+
   return (
     <div className="vibespace-content">
       {error && (
@@ -1217,12 +1312,14 @@ export default function VibeSpaceContent({
       {section === 'posts' && (
         <section className="vibespace-section vibespace-post-section">
           <div className="vibespace-section-heading">
-            <h2>All</h2>
+            <h2>Posts</h2>
           </div>
 
           <div className="vibespace-post-list">
             {loading ? (
               <p className="vibespace-empty-state">Loading posts...</p>
+            ) : initialLoadFailed ? (
+              initialErrorState
             ) : posts.length === 0 ? (
               <div className="vibespace-empty-state">
                 <h3>Your story starts here.</h3>
@@ -1302,6 +1399,8 @@ export default function VibeSpaceContent({
           <div className="vibespace-post-list">
             {loading ? (
               <p className="vibespace-empty-state">Loading Vibes...</p>
+            ) : initialLoadFailed ? (
+              initialErrorState
             ) : vibes.length === 0 ? (
               <div className="vibespace-empty-state">
                 <h3>Your story starts here.</h3>
@@ -1354,6 +1453,8 @@ export default function VibeSpaceContent({
           <div className="vibespace-moment-grid">
             {loading ? (
               <p className="vibespace-empty-state">Loading Moments...</p>
+            ) : initialLoadFailed ? (
+              initialErrorState
             ) : moments.length === 0 ? (
               <div className="vibespace-empty-state">
                 <h3>No Moments yet.</h3>

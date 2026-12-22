@@ -3,6 +3,7 @@ export type ProfileSection =
   | 'vibes'
   | 'moments'
   | 'events'
+  | 'clubs'
   | 'followers'
   | 'following'
 
@@ -11,11 +12,14 @@ export type ProfileEventCategory =
   | 'attended'
   | 'organized'
 
+export type ProfileClubCategory = 'joined' | 'created'
+
 const sectionKeys: ProfileSection[] = [
   'posts',
   'vibes',
   'moments',
   'events',
+  'clubs',
   'followers',
   'following',
 ]
@@ -25,6 +29,8 @@ const eventCategoryKeys: ProfileEventCategory[] = [
   'attended',
   'organized',
 ]
+
+const clubCategoryKeys: ProfileClubCategory[] = ['joined', 'created']
 
 export function resolveProfileSection(
   value: string | undefined,
@@ -40,4 +46,12 @@ export function resolveProfileEventCategory(
   return eventCategoryKeys.includes(value as ProfileEventCategory)
     ? value as ProfileEventCategory
     : 'registered'
+}
+
+export function resolveProfileClubCategory(
+  value: string | undefined,
+): ProfileClubCategory {
+  return clubCategoryKeys.includes(value as ProfileClubCategory)
+    ? value as ProfileClubCategory
+    : 'joined'
 }

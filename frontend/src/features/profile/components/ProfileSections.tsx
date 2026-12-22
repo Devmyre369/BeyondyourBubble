@@ -8,10 +8,13 @@ const contentSections: {
   key: ProfileSection
   label: string
 }[] = [
-  { key: 'posts', label: 'All' },
+  { key: 'posts', label: 'Posts' },
   { key: 'vibes', label: 'Vibes' },
   { key: 'moments', label: 'Moments' },
   { key: 'events', label: 'Events' },
+  { key: 'clubs', label: 'Clubs' },
+  { key: 'followers', label: 'Followers' },
+  { key: 'following', label: 'Following' },
 ]
 
 export default function ProfileSections({
@@ -20,7 +23,7 @@ export default function ProfileSections({
   activeSection,
 }: {
   basePath: string
-  statistics: ProfileStatistics
+  statistics: ProfileStatistics | null
   activeSection: ProfileSection
 }) {
   return (
@@ -28,13 +31,7 @@ export default function ProfileSections({
       <nav className="profile-section-tabs" aria-label="Profile content">
         {contentSections.map(({ key, label }) => {
           const count =
-            key === 'posts'
-              ? statistics.posts_count
-              : key === 'vibes'
-                ? statistics.vibes_count
-                : key === 'moments'
-                  ? statistics.moments_count
-                  : null
+            key === 'events' ? statistics?.events_registered ?? null : null
 
           return (
             <Link
@@ -42,7 +39,9 @@ export default function ProfileSections({
               to={
                 key === 'events'
                   ? `${basePath}/events/registered`
-                  : `${basePath}/${key}`
+                  : key === 'clubs'
+                    ? `${basePath}/clubs/joined`
+                    : `${basePath}/${key}`
               }
               className={activeSection === key ? 'active' : ''}
               aria-current={activeSection === key ? 'page' : undefined}
@@ -52,29 +51,6 @@ export default function ProfileSections({
             </Link>
           )
         })}
-      </nav>
-
-      <nav
-        className="profile-section-connections"
-        aria-label="Profile connections"
-      >
-        <Link
-          to={`${basePath}/followers`}
-          className={activeSection === 'followers' ? 'active' : ''}
-          aria-current={activeSection === 'followers' ? 'page' : undefined}
-        >
-          <strong>{statistics.followers_count}</strong>
-          <span>Followers</span>
-        </Link>
-
-        <Link
-          to={`${basePath}/following`}
-          className={activeSection === 'following' ? 'active' : ''}
-          aria-current={activeSection === 'following' ? 'page' : undefined}
-        >
-          <strong>{statistics.following_count}</strong>
-          <span>Following</span>
-        </Link>
       </nav>
     </div>
   )

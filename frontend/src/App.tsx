@@ -182,6 +182,10 @@ export default function App() {
               element={<PublicUserProfilePage isEventsRoute />}
             />
             <Route
+              path="/users/:username/clubs/:category?"
+              element={<PublicUserProfilePage isClubsRoute />}
+            />
+            <Route
               path="/users/:username/:section?"
               element={<PublicUserProfilePage />}
             />
@@ -286,6 +290,11 @@ export default function App() {
                 <Route
                   path="/profile/events/:category?"
                   element={<ProfilePage isEventsRoute />}
+                />
+
+                <Route
+                  path="/profile/clubs/:category?"
+                  element={<ProfilePage isClubsRoute />}
                 />
 
                 <Route

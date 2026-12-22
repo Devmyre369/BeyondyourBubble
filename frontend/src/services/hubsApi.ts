@@ -8,6 +8,8 @@ export type HubType =
   | 'company'
   | 'community'
 
+export type ProfileClubCategory = 'joined' | 'created'
+
 export type HubMembershipPolicy = 'open' | 'approval_required'
 export type HubMembershipRole = 'owner' | 'admin' | 'editor' | 'member'
 export type HubMembershipStatus = 'pending' | 'approved' | 'rejected'
@@ -171,6 +173,18 @@ export const hubsApi = {
     params: HubDiscoveryParams = {},
   ): Promise<HubDiscoveryResponse> => {
     const response = await api.get<HubDiscoveryResponse>('/hubs/', { params })
+    return response.data
+  },
+
+  getProfileClubs: async (
+    username: string,
+    category: ProfileClubCategory,
+    page = 1,
+  ): Promise<HubDiscoveryResponse<HubListItem>> => {
+    const response = await api.get<HubDiscoveryResponse<HubListItem>>(
+      `/hubs/profiles/${encodeURIComponent(username)}/clubs/`,
+      { params: { category, page } },
+    )
     return response.data
   },
 

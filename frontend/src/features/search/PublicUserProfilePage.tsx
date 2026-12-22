@@ -1,7 +1,6 @@
-
 import axios from 'axios'
 import { useEffect, useState } from 'react'
-import { Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 
 import { useAuth } from '../../context/AuthContext'
 import { useFollowState } from '../../context/useFollowState'
@@ -9,16 +8,14 @@ import {
   profileApi,
   type ProfileOverview,
 } from '../../services/profileApi'
-import VibeSpaceContent from '../profile/components/VibeSpaceContent'
 import FollowButton from '../profile/components/FollowButton'
+import VibeSpaceProfile from '../profile/components/VibeSpaceProfile'
 import HandshakeButton from '../handshakes/HandshakeButton'
-import ProfileConnectionsList from '../profile/components/ProfileConnectionsList'
-import ProfileSections from '../profile/components/ProfileSections'
 import {
+  resolveProfileClubCategory,
   resolveProfileEventCategory,
   resolveProfileSection,
 } from '../profile/components/profileSectionUtils'
-import '../profile/pages/vibespace.css'
 import './search-page.css'
 
 type ProfileLoadState =
@@ -27,8 +24,10 @@ type ProfileLoadState =
 
 export default function PublicUserProfilePage({
   isEventsRoute = false,
+  isClubsRoute = false,
 }: {
   isEventsRoute?: boolean
+  isClubsRoute?: boolean
 }) {
   const {
     username = '',
@@ -38,8 +37,11 @@ export default function PublicUserProfilePage({
   const { user } = useAuth()
   const section = isEventsRoute
     ? 'events'
-    : resolveProfileSection(sectionParam)
+    : isClubsRoute
+      ? 'clubs'
+      : resolveProfileSection(sectionParam)
   const eventCategory = resolveProfileEventCategory(categoryParam)
+  const clubCategory = resolveProfileClubCategory(categoryParam)
   const [state, setState] = useState<ProfileLoadState | null>(null)
 
   useEffect(() => {
@@ -48,9 +50,7 @@ export default function PublicUserProfilePage({
     void profileApi
       .getPublicProfileOverview(username)
       .then((overview) => {
-        if (active) {
-          setState({ username, status: 'loaded', overview })
-        }
+        if (active) setState({ username, status: 'loaded', overview })
       })
       .catch((error: unknown) => {
         if (!active) return
@@ -79,12 +79,9 @@ export default function PublicUserProfilePage({
     }
   }, [username])
 
-  const currentState =
-    state?.username === username ? state : null
-
+  const currentState = state?.username === username ? state : null
   const loadedOverview =
     currentState?.status === 'loaded' ? currentState.overview : null
-
   const { state: followState } = useFollowState(
     loadedOverview?.profile.username || username,
     loadedOverview?.is_following ?? false,
@@ -134,7 +131,7 @@ export default function PublicUserProfilePage({
     )
   }
 
-  if (section === 'events' && categoryParam !== eventCategory) {
+  if (isEventsRoute && categoryParam !== eventCategory) {
     return (
       <Navigate
         to={`/users/${encodeURIComponent(profile.username)}/events/${eventCategory}`}
@@ -143,112 +140,66 @@ export default function PublicUserProfilePage({
     )
   }
 
-  const fullName = `${profile.first_name} ${profile.last_name}`.trim()
-  const displayName = fullName || profile.username
+  if (isClubsRoute && categoryParam !== clubCategory) {
+    return (
+      <Navigate
+        to={`/users/${encodeURIComponent(profile.username)}/clubs/${clubCategory}`}
+        replace
+      />
+    )
+  }
 
-  const initials = `${profile.first_name.charAt(0)}${profile.last_name.charAt(0)}`
-    .trim()
-    .toUpperCase()
+  if (
+    !isEventsRoute &&
+    !isClubsRoute &&
+    (!sectionParam || sectionParam !== section)
+  ) {
+    return (
+      <Navigate
+        to={`/users/${encodeURIComponent(profile.username)}/${section}`}
+        replace
+      />
+    )
+  }
 
   const followersCount =
     followState?.followersCount ?? statistics.followers_count
 
   return (
-    <main className="public-profile-page">
-      <article className="public-profile-card">
-        <div className="public-profile-cover">
-          {profile.cover_image && (
-            <img
-              src={profile.cover_image}
-              alt=""
-              onError={(event) => {
-                event.currentTarget.style.visibility = 'hidden'
-              }}
-            />
-          )}
-          <div aria-hidden="true" />
-        </div>
-
-        <div className="public-profile-identity">
-          {profile.profile_picture ? (
-            <img
-              className="public-profile-avatar"
-              src={profile.profile_picture}
-              alt={`${displayName}'s profile`}
-            />
+    <main className="vibespace-profile-page">
+      <VibeSpaceProfile
+        key={profile.username}
+        profile={profile}
+        statistics={{ ...statistics, followers_count: followersCount }}
+        basePath={`/users/${encodeURIComponent(profile.username)}`}
+        section={section}
+        eventCategory={eventCategory}
+        clubCategory={clubCategory}
+        isOwner={isOwnProfile}
+        showAbout={isOwnProfile || profile.visibility === 'public'}
+        actions={
+          isOwnProfile ? (
+            <div className="vibespace-profile-actions">
+              <Link to="/edit-profile" className="vibespace-action-primary">
+                Edit Profile
+              </Link>
+              <Link to="/settings" className="vibespace-action-secondary">
+                Settings
+              </Link>
+            </div>
           ) : (
-            <span
-              className="public-profile-avatar-placeholder"
-              aria-hidden="true"
-            >
-              {initials || profile.username.charAt(0).toUpperCase()}
-            </span>
-          )}
-
-          <div className="public-profile-identity-copy">
-            <h1>{displayName}</h1>
-            <p>
-              @{profile.username}
-              {profile.profile_type && ` · ${profile.profile_type}`}
-            </p>
-          </div>
-
-          {!isOwnProfile && (
-            <div className="public-profile-actions">
+            <div className="vibespace-profile-actions">
               <FollowButton
                 username={profile.username}
                 initialFollowing={currentState.overview.is_following}
                 initialFollowersCount={statistics.followers_count}
-                className="public-profile-follow"
+                className="vibespace-public-follow"
               />
               <HandshakeButton username={profile.username} />
             </div>
-          )}
-        </div>
-
-        <div className="public-profile-body">
-          {profile.byb_signature && (
-            <p className="public-profile-city">
-              {profile.byb_signature}
-            </p>
-          )}
-
-          {profile.bio && (
-            <p className="public-profile-bio">{profile.bio}</p>
-          )}
-
-          {profile.city && (
-            <p className="public-profile-city">
-              <span aria-hidden="true">⌖</span> {profile.city}
-            </p>
-          )}
-        </div>
-      </article>
-
-      <ProfileSections
-        basePath={`/users/${encodeURIComponent(profile.username)}`}
-        statistics={{
-          ...statistics,
-          followers_count: followersCount,
-        }}
-        activeSection={section}
+          )
+        }
       />
-
-      {section === 'followers' || section === 'following' ? (
-        <ProfileConnectionsList
-          key={`${profile.username}:${section}`}
-          username={profile.username}
-          relationship={section}
-        />
-      ) : section === 'events' ? null : (
-        <div className="public-profile-content">
-          <VibeSpaceContent
-            key={`${profile.username}:${section}`}
-            username={profile.username}
-            section={section}
-          />
-        </div>
-      )}
     </main>
   )
 }

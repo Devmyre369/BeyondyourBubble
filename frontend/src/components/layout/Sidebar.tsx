@@ -13,7 +13,7 @@ type SidebarProps = {
 const navigationItems = [
   { label: 'Home', path: '/home', icon: '\u2302', available: true },
   { label: 'Notifications', path: '/notifications', icon: '\u2665', available: true },
-  { label: 'Handshakes', path: '/handshakes', icon: '\u2194', available: true },
+  { label: 'Handshakes', path: '/handshakes', icon: 'handshake', available: true },
   { label: 'Events', path: '/events', icon: '\u25A6', available: true },
   { label: 'Hubs', path: '/hubs', icon: '\u25C8', available: true },
   { label: 'Saved', path: '/saved', icon: '\u2661', available: true },
@@ -113,7 +113,23 @@ export default function Sidebar({
                   onClick={onNavigate}
                 >
                   <span className="byb-nav-icon" aria-hidden="true">
-                    {item.icon}
+                    {item.icon === 'handshake' ? (
+                      <svg
+                        className="byb-sidebar-handshake-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        focusable="false"
+                      >
+                        <path d="m8.5 12 2.1 2.1a2 2 0 0 0 2.8 0l2.1-2.1" />
+                        <path d="m3.5 9 3-3h3l2 2 2-2h3l3 3-4 4m-13-4 4 4m-4-4-1.5 1.5 3 3L7 13m13-4 1.5 1.5-3 3L17 13" />
+                      </svg>
+                    ) : (
+                      item.icon
+                    )}
                   </span>
                   <span className="byb-nav-text">{item.label}</span>
                 </NavLink>

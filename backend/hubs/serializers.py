@@ -10,6 +10,11 @@ from .services.hub_creation_service import create_hub
 
 
 class HubCreateSerializer(serializers.ModelSerializer):
+    hub_type = serializers.ChoiceField(
+        choices=[
+            (Hub.HubType.COLLEGE_CLUB, Hub.HubType.COLLEGE_CLUB.label),
+        ],
+    )
     visibility = serializers.ChoiceField(
         choices=Hub.Visibility.choices,
         required=False,
@@ -18,7 +23,7 @@ class HubCreateSerializer(serializers.ModelSerializer):
     membership_policy = serializers.ChoiceField(
         choices=Hub.MembershipPolicy.choices,
         required=False,
-        default=Hub.MembershipPolicy.APPROVAL_REQUIRED,
+        default=Hub.MembershipPolicy.OPEN,
     )
 
     class Meta:
@@ -86,6 +91,7 @@ class HubListSerializer(serializers.ModelSerializer):
 
 
 class HubDetailSerializer(serializers.ModelSerializer):
+    membership_policy = serializers.SerializerMethodField()
     can_edit = serializers.SerializerMethodField()
     can_edit_membership_policy = serializers.SerializerMethodField()
     verification_status = serializers.SerializerMethodField()
@@ -123,12 +129,16 @@ class HubDetailSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         return bool(request and can_edit_hub(request.user, obj))
 
+    def get_membership_policy(self, obj):
+        return obj.effective_membership_policy
+
     def get_can_edit_membership_policy(self, obj):
         request = self.context.get("request")
         return bool(
             request
             and request.user.is_authenticated
             and obj.owner_id == request.user.pk
+            and obj.hub_type != Hub.HubType.COLLEGE_CLUB
         )
 
     def _latest_verification(self, obj):
@@ -331,6 +341,35 @@ class HubUpdateSerializer(serializers.ModelSerializer):
                     for field in sorted(unknown_fields)
                 })
         return super().to_internal_value(data)
+
+    def validate(self, attrs):
+        target_hub_type = attrs.get(
+            "hub_type",
+            self.instance.hub_type if self.instance else None,
+        )
+        current_hub_type = self.instance.hub_type if self.instance else None
+        is_or_was_club = (
+            target_hub_type == Hub.HubType.COLLEGE_CLUB
+            or current_hub_type == Hub.HubType.COLLEGE_CLUB
+        )
+        requested_policy = attrs.get("membership_policy")
+        if (
+            is_or_was_club
+            and requested_policy is not None
+            and requested_policy != Hub.MembershipPolicy.OPEN
+        ):
+            raise serializers.ValidationError({
+                "membership_policy": (
+                    "College Clubs must have open membership."
+                )
+            })
+        if (
+            target_hub_type == Hub.HubType.COLLEGE_CLUB
+            and current_hub_type != Hub.HubType.COLLEGE_CLUB
+            and requested_policy is None
+        ):
+            attrs["membership_policy"] = Hub.MembershipPolicy.OPEN
+        return attrs
 
 
 class HubMembershipStateSerializer(serializers.ModelSerializer):

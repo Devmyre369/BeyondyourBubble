@@ -41,6 +41,10 @@ def require_hub_manager(user, hub):
 @transaction.atomic
 def join_hub(hub_id, user):
     hub = get_active_hub(hub_id, lock=True)
+    is_club = hub.hub_type == Hub.HubType.COLLEGE_CLUB
+    if is_club and hub.visibility != Hub.Visibility.PUBLIC:
+        raise NotFound("Club not found.")
+
     membership = (
         HubMembership.objects.select_for_update()
         .filter(hub=hub, user=user)
@@ -55,7 +59,7 @@ def join_hub(hub_id, user):
     now = timezone.now()
     status = (
         HubMembership.Status.APPROVED
-        if hub.membership_policy == Hub.MembershipPolicy.OPEN
+        if hub.effective_membership_policy == Hub.MembershipPolicy.OPEN
         else HubMembership.Status.PENDING
     )
     joined_at = now if status == HubMembership.Status.APPROVED else None

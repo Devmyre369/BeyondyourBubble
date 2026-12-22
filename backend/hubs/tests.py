@@ -407,7 +407,10 @@ class HubApplicationServiceTests(TestCase):
         self.assertIsNotNone(result["hub"])
         self.assertEqual(result["hub"].name, "Test Company Hub")
         self.assertEqual(result["hub"].slug, "test-company-hub")
-        self.assertEqual(result["hub"].hub_type, Hub.HubType.COMPANY)
+        self.assertEqual(
+            result["hub"].hub_type,
+            Hub.HubType.COLLEGE_CLUB,
+        )
         self.assertEqual(result["hub"].created_by, self.applicant)
         self.assertEqual(result["hub"].owner, self.applicant)
         self.assertFalse(result["hub"].is_verified)
@@ -418,13 +421,33 @@ class HubApplicationServiceTests(TestCase):
         )
         self.assertEqual(
             result["hub"].membership_policy,
-            Hub.MembershipPolicy.APPROVAL_REQUIRED,
+            Hub.MembershipPolicy.OPEN,
         )
 
         application.refresh_from_db()
         self.assertEqual(application.status, HubApplication.Status.APPROVED)
         self.assertEqual(application.reviewer, self.staff)
         self.assertIsNotNone(application.reviewed_at)
+
+    def test_approval_does_not_reuse_incompatible_existing_hub(self):
+        from hubs.services.application_service import approve_application
+
+        application = self.create_application()
+        existing_hub = Hub.objects.create(
+            name="Legacy Company",
+            slug=application.requested_slug,
+            hub_type=Hub.HubType.COMPANY,
+            created_by=self.applicant,
+            owner=self.applicant,
+        )
+
+        with self.assertRaises(ValidationError):
+            approve_application(application, self.staff)
+
+        application.refresh_from_db()
+        existing_hub.refresh_from_db()
+        self.assertEqual(application.status, HubApplication.Status.PENDING)
+        self.assertEqual(existing_hub.hub_type, Hub.HubType.COMPANY)
 
     def test_approval_creates_owner_membership(self):
         from hubs.services.application_service import approve_application
@@ -752,6 +775,10 @@ class HubApplicationAndVerificationAPITests(APITestCase):
         self.assertEqual(response.data["application"]["review_notes"], "Organisation checked.")
         hub = Hub.objects.get(pk=response.data["hub_id"])
         self.assertEqual(hub.owner, self.applicant)
+        self.assertEqual(hub.hub_type, Hub.HubType.COLLEGE_CLUB)
+        self.assertTrue(hub.is_active)
+        self.assertEqual(hub.visibility, Hub.Visibility.PUBLIC)
+        self.assertEqual(hub.membership_policy, Hub.MembershipPolicy.OPEN)
         self.assertFalse(hub.is_verified)
         membership = HubMembership.objects.get(hub=hub, user=self.applicant)
         self.assertEqual(membership.role, HubMembership.Role.OWNER)
@@ -1029,7 +1056,7 @@ class HubDiscoveryAPITests(APITestCase):
             "/api/hubs/",
             {
                 "name": "Unauthenticated Hub",
-                "hub_type": Hub.HubType.COMMUNITY,
+                "hub_type": Hub.HubType.COLLEGE_CLUB,
             },
             format="json",
         )
@@ -1055,6 +1082,10 @@ class HubDiscoveryAPITests(APITestCase):
         self.assertEqual(response.data["slug"], "robotics-society")
         self.assertEqual(response.data["hub_type"], Hub.HubType.COLLEGE_CLUB)
         self.assertEqual(
+            response.data["membership_policy"],
+            Hub.MembershipPolicy.OPEN,
+        )
+        self.assertEqual(
             response.data["description"],
             "A campus robotics community.",
         )
@@ -1071,8 +1102,10 @@ class HubDiscoveryAPITests(APITestCase):
             set(HubDetailSerializer.Meta.fields),
         )
 
-    def test_create_supports_all_hub_categories(self):
+    def test_create_rejects_non_college_club_hub_types(self):
         for hub_type, _ in Hub.HubType.choices:
+            if hub_type == Hub.HubType.COLLEGE_CLUB:
+                continue
             with self.subTest(hub_type=hub_type):
                 response = self.client.post(
                     "/api/hubs/",
@@ -1083,51 +1116,44 @@ class HubDiscoveryAPITests(APITestCase):
                     format="json",
                 )
 
-                self.assertEqual(response.status_code, 201)
-                self.assertEqual(response.data["hub_type"], hub_type)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("hub_type", response.data)
 
-    def test_create_supports_both_membership_policies_and_default(self):
-        for index, policy in enumerate(Hub.MembershipPolicy.values):
-            with self.subTest(policy=policy):
-                response = self.client.post(
-                    "/api/hubs/",
-                    {
-                        "name": f"Policy Hub {index}",
-                        "hub_type": Hub.HubType.COMMUNITY,
-                        "membership_policy": policy,
-                    },
-                    format="json",
-                )
+    def test_unverified_user_without_completed_onboarding_can_create_club(self):
+        self.user.email_verified = False
+        self.user.onboarding_completed = False
+        self.user.save(update_fields=["email_verified", "onboarding_completed"])
 
-                self.assertEqual(response.status_code, 201)
-                hub = Hub.objects.get(id=response.data["id"])
-                self.assertEqual(hub.membership_policy, policy)
-
-        default_response = self.client.post(
+        response = self.client.post(
             "/api/hubs/",
             {
-                "name": "Default Policy Hub",
-                "hub_type": Hub.HubType.COMMUNITY,
+                "name": "Unverified Club",
+                "hub_type": Hub.HubType.COLLEGE_CLUB,
             },
             format="json",
         )
 
-        self.assertEqual(default_response.status_code, 201)
-        default_hub = Hub.objects.get(id=default_response.data["id"])
-        self.assertEqual(
-            default_hub.membership_policy,
-            Hub.MembershipPolicy.APPROVAL_REQUIRED,
-        )
+        self.assertEqual(response.status_code, 201)
+        hub = Hub.objects.get(id=response.data["id"])
+        self.assertEqual(hub.hub_type, Hub.HubType.COLLEGE_CLUB)
+        self.assertFalse(self.user.email_verified)
+        self.assertFalse(self.user.onboarding_completed)
 
     def test_create_generates_unique_slugs_for_duplicate_names(self):
         first_response = self.client.post(
             "/api/hubs/",
-            {"name": "Community Hub", "hub_type": Hub.HubType.COMMUNITY},
+            {
+                "name": "Community Hub",
+                "hub_type": Hub.HubType.COLLEGE_CLUB,
+            },
             format="json",
         )
         second_response = self.client.post(
             "/api/hubs/",
-            {"name": "Community Hub", "hub_type": Hub.HubType.COMMUNITY},
+            {
+                "name": "Community Hub",
+                "hub_type": Hub.HubType.COLLEGE_CLUB,
+            },
             format="json",
         )
 
@@ -1143,7 +1169,10 @@ class HubDiscoveryAPITests(APITestCase):
     def test_create_assigns_owner_creator_and_approved_owner_membership(self):
         response = self.client.post(
             "/api/hubs/",
-            {"name": "Owned Hub", "hub_type": Hub.HubType.ORGANISATION},
+            {
+                "name": "Owned Hub",
+                "hub_type": Hub.HubType.COLLEGE_CLUB,
+            },
             format="json",
         )
 
@@ -1151,6 +1180,10 @@ class HubDiscoveryAPITests(APITestCase):
         hub = Hub.objects.get(id=response.data["id"])
         self.assertEqual(hub.owner, self.user)
         self.assertEqual(hub.created_by, self.user)
+        self.assertEqual(hub.hub_type, Hub.HubType.COLLEGE_CLUB)
+        self.assertEqual(hub.visibility, Hub.Visibility.PUBLIC)
+        self.assertTrue(hub.is_active)
+        self.assertEqual(hub.membership_policy, Hub.MembershipPolicy.OPEN)
 
         membership = HubMembership.objects.get(hub=hub, user=self.user)
         self.assertEqual(membership.role, HubMembership.Role.OWNER)
@@ -1162,7 +1195,7 @@ class HubDiscoveryAPITests(APITestCase):
             "/api/hubs/",
             {
                 "name": "Private Hub",
-                "hub_type": Hub.HubType.COMMUNITY,
+                "hub_type": Hub.HubType.COLLEGE_CLUB,
                 "visibility": "private",
             },
             format="json",
@@ -1171,6 +1204,30 @@ class HubDiscoveryAPITests(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("visibility", response.data)
         self.assertEqual(Hub.objects.count(), 0)
+
+    def test_create_forces_public_active_and_open_despite_client_values(self):
+        response = self.client.post(
+            "/api/hubs/",
+            {
+                "name": "Open by Default Club",
+                "hub_type": Hub.HubType.COLLEGE_CLUB,
+                "visibility": Hub.Visibility.PUBLIC,
+                "membership_policy": Hub.MembershipPolicy.APPROVAL_REQUIRED,
+                "is_active": False,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        hub = Hub.objects.get(pk=response.data["id"])
+        self.assertEqual(hub.hub_type, Hub.HubType.COLLEGE_CLUB)
+        self.assertEqual(hub.visibility, Hub.Visibility.PUBLIC)
+        self.assertTrue(hub.is_active)
+        self.assertEqual(hub.membership_policy, Hub.MembershipPolicy.OPEN)
+        self.assertEqual(
+            response.data["membership_policy"],
+            Hub.MembershipPolicy.OPEN,
+        )
 
     def test_create_ignores_attempts_to_override_protected_fields(self):
         other_user = User.objects.create_user(
@@ -1182,7 +1239,7 @@ class HubDiscoveryAPITests(APITestCase):
             "/api/hubs/",
             {
                 "name": "Protected Fields Hub",
-                "hub_type": Hub.HubType.COMPANY,
+                "hub_type": Hub.HubType.COLLEGE_CLUB,
                 "slug": "client-chosen-slug",
                 "owner": str(other_user.id),
                 "created_by": str(other_user.id),
@@ -1199,6 +1256,8 @@ class HubDiscoveryAPITests(APITestCase):
         self.assertEqual(hub.created_by, self.user)
         self.assertTrue(hub.is_active)
         self.assertFalse(hub.is_verified)
+        self.assertEqual(hub.visibility, Hub.Visibility.PUBLIC)
+        self.assertEqual(hub.membership_policy, Hub.MembershipPolicy.OPEN)
 
     def test_create_rejects_missing_and_invalid_fields(self):
         invalid_payloads = [
@@ -1211,7 +1270,7 @@ class HubDiscoveryAPITests(APITestCase):
             (
                 {
                     "name": "Invalid policy",
-                    "hub_type": Hub.HubType.COMMUNITY,
+                    "hub_type": Hub.HubType.COLLEGE_CLUB,
                     "membership_policy": "invalid",
                 },
                 "membership_policy",
@@ -1219,7 +1278,7 @@ class HubDiscoveryAPITests(APITestCase):
             (
                 {
                     "name": "Invalid website",
-                    "hub_type": Hub.HubType.COMMUNITY,
+                    "hub_type": Hub.HubType.COLLEGE_CLUB,
                     "website": "not-a-url",
                 },
                 "website",
@@ -1227,7 +1286,7 @@ class HubDiscoveryAPITests(APITestCase):
             (
                 {
                     "name": "Invalid email",
-                    "hub_type": Hub.HubType.COMMUNITY,
+                    "hub_type": Hub.HubType.COLLEGE_CLUB,
                     "contact_email": "not-an-email",
                 },
                 "contact_email",
@@ -1235,7 +1294,7 @@ class HubDiscoveryAPITests(APITestCase):
             (
                 {
                     "name": "Invalid description",
-                    "hub_type": Hub.HubType.COMMUNITY,
+                    "hub_type": Hub.HubType.COLLEGE_CLUB,
                     "short_description": "x" * 301,
                 },
                 "short_description",
@@ -1265,7 +1324,7 @@ class HubDiscoveryAPITests(APITestCase):
                     "/api/hubs/",
                     {
                         "name": "Atomic Hub",
-                        "hub_type": Hub.HubType.COMMUNITY,
+                        "hub_type": Hub.HubType.COLLEGE_CLUB,
                     },
                     format="json",
                 )
@@ -1613,6 +1672,30 @@ class HubDiscoveryAPITests(APITestCase):
             Hub.MembershipPolicy.OPEN,
         )
 
+    def test_college_club_owner_cannot_set_restricted_membership_policy(self):
+        hub = self.create_hub(
+            hub_type=Hub.HubType.COLLEGE_CLUB,
+            membership_policy=Hub.MembershipPolicy.OPEN,
+        )
+
+        response = self.client.patch(
+            f"/api/hubs/{hub.id}/",
+            {"membership_policy": Hub.MembershipPolicy.APPROVAL_REQUIRED},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("membership_policy", response.data)
+        hub.refresh_from_db()
+        self.assertEqual(hub.membership_policy, Hub.MembershipPolicy.OPEN)
+        detail = self.client.get(f"/api/hubs/{hub.id}/")
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(
+            detail.data["membership_policy"],
+            Hub.MembershipPolicy.OPEN,
+        )
+        self.assertFalse(detail.data["can_edit_membership_policy"])
+
     def test_non_editors_cannot_update_hub(self):
         hub = self.create_hub()
         cases = [
@@ -1924,6 +2007,76 @@ class HubMembershipAPITests(APITestCase):
         self.assertTrue(response.data["membership"]["joined_at"])
         self.assertTrue(response.data["can_leave"])
         self.assertFalse(response.data["can_manage_members"])
+
+    def test_college_club_join_is_immediate_even_with_legacy_policy(self):
+        self.user.email_verified = False
+        self.user.save(update_fields=["email_verified"])
+        club = Hub.objects.create(
+            name="Legacy Policy Club",
+            slug="legacy-policy-club",
+            hub_type=Hub.HubType.COLLEGE_CLUB,
+            visibility=Hub.Visibility.PUBLIC,
+            membership_policy=Hub.MembershipPolicy.APPROVAL_REQUIRED,
+            created_by=self.owner,
+            owner=self.owner,
+        )
+        self.add_membership(self.owner, hub=club, role=HubMembership.Role.OWNER)
+
+        response = self.client.post(
+            self.membership_url(club),
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            response.data["membership"]["status"],
+            HubMembership.Status.APPROVED,
+        )
+        self.assertEqual(
+            response.data["membership"]["role"],
+            HubMembership.Role.MEMBER,
+        )
+        self.assertTrue(response.data["membership"]["joined_at"])
+        self.assertEqual(
+            response.data["membership_policy"],
+            Hub.MembershipPolicy.OPEN,
+        )
+        self.assertFalse(response.data["can_manage_members"])
+        self.assertTrue(Notification.objects.filter(
+            recipient=self.owner,
+            actor=self.user,
+            hub=club,
+            verb=Notification.Verb.HUB_MEMBER_JOINED,
+        ).exists())
+
+    def test_existing_pending_club_membership_is_not_auto_approved(self):
+        club = Hub.objects.create(
+            name="Pending Legacy Club",
+            slug="pending-legacy-club",
+            hub_type=Hub.HubType.COLLEGE_CLUB,
+            visibility=Hub.Visibility.PUBLIC,
+            membership_policy=Hub.MembershipPolicy.APPROVAL_REQUIRED,
+            created_by=self.owner,
+            owner=self.owner,
+        )
+        pending = self.add_membership(
+            self.user,
+            hub=club,
+            membership_status=HubMembership.Status.PENDING,
+        )
+
+        response = self.client.post(
+            self.membership_url(club),
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, HubMembership.Status.PENDING)
+        self.assertEqual(pending.role, HubMembership.Role.MEMBER)
+        self.assertIsNone(pending.joined_at)
 
     def test_approval_required_join_creates_pending_request(self):
         response = self.client.post(

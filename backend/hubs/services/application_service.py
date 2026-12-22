@@ -136,6 +136,15 @@ def approve_application(application, reviewer, review_notes=""):
     ).first()
 
     if existing_hub:
+        if (
+            existing_hub.hub_type != Hub.HubType.COLLEGE_CLUB
+            or not existing_hub.is_active
+            or existing_hub.visibility != Hub.Visibility.PUBLIC
+        ):
+            raise ValidationError(
+                "An existing Hub with this slug cannot be approved as a Club."
+            )
+
         application.status = HubApplication.Status.APPROVED
         application.reviewer = reviewer
         application.review_notes = review_notes.strip()
@@ -164,7 +173,9 @@ def approve_application(application, reviewer, review_notes=""):
     hub = Hub.objects.create(
         name=application.requested_name,
         slug=application.requested_slug,
-        hub_type=application.hub_type,
+        hub_type=Hub.HubType.COLLEGE_CLUB,
+        visibility=Hub.Visibility.PUBLIC,
+        membership_policy=Hub.MembershipPolicy.OPEN,
         short_description=application.organisation_description,
         description=application.organisation_description,
         website=application.website,

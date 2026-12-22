@@ -121,6 +121,12 @@ class Hub(models.Model):
     def __str__(self):
         return self.name
 
+    @property
+    def effective_membership_policy(self):
+        if self.hub_type == self.HubType.COLLEGE_CLUB:
+            return self.MembershipPolicy.OPEN
+        return self.membership_policy
+
 
 class HubMembership(models.Model):
 

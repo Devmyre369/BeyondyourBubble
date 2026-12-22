@@ -179,6 +179,12 @@
   line-height: 1;
 }
 
+.byb-sidebar-handshake-icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
 .byb-nav-item.active .byb-nav-icon {
   color: var(--byb-crimson);
 }

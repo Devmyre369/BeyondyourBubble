@@ -175,7 +175,7 @@ def _membership_state(hub, user, membership):
             if membership
             else None
         ),
-        "membership_policy": hub.membership_policy,
+        "membership_policy": hub.effective_membership_policy,
         "can_leave": can_leave,
         "can_manage_members": can_manage,
         "pending_request_count": (

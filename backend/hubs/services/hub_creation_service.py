@@ -28,7 +28,9 @@ def create_hub(creator, data):
                 hub_data = dict(data)
                 hub_data.update(
                     slug=slug,
+                    hub_type=Hub.HubType.COLLEGE_CLUB,
                     visibility=Hub.Visibility.PUBLIC,
+                    membership_policy=Hub.MembershipPolicy.OPEN,
                     created_by=creator,
                     owner=creator,
                     is_verified=False,

@@ -6,6 +6,7 @@ import {
   profileApi,
   type ProfileStatistics,
 } from '../../../services/profileApi'
+import ShareProfileButton from '../components/ShareProfileButton'
 import VibeSpaceProfile from '../components/VibeSpaceProfile'
 import {
   resolveProfileClubCategory,
@@ -84,6 +85,13 @@ export default function ProfilePage({
             <Link to="/edit-profile" className="vibespace-action-primary">
               Edit Profile
             </Link>
+            <ShareProfileButton
+              username={profile.username}
+              displayName={
+                `${profile.first_name} ${profile.last_name}`.trim() ||
+                profile.username
+              }
+            />
             <Link to="/settings" className="vibespace-action-secondary">
               Settings
             </Link>

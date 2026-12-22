@@ -600,6 +600,27 @@
 }
 
 .vibespace-action-secondary {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.vibespace-action-secondary:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.vibespace-share-feedback {
+  flex: 0 0 100%;
+  color: var(--byb-success);
+  font-size: 9px;
+  text-align: right;
+}
+
+.vibespace-share-feedback.error {
+  color: var(--byb-danger);
+}
+
+.vibespace-action-secondary {
   color: var(--byb-text-secondary);
   background: transparent;
   border-color: var(--byb-border-light);

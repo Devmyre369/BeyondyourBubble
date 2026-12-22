@@ -9,6 +9,7 @@ import {
   type ProfileOverview,
 } from '../../services/profileApi'
 import FollowButton from '../profile/components/FollowButton'
+import ShareProfileButton from '../profile/components/ShareProfileButton'
 import VibeSpaceProfile from '../profile/components/VibeSpaceProfile'
 import HandshakeButton from '../handshakes/HandshakeButton'
 import {
@@ -183,6 +184,13 @@ export default function PublicUserProfilePage({
               <Link to="/edit-profile" className="vibespace-action-primary">
                 Edit Profile
               </Link>
+              <ShareProfileButton
+                username={profile.username}
+                displayName={
+                  `${profile.first_name} ${profile.last_name}`.trim() ||
+                  profile.username
+                }
+              />
               <Link to="/settings" className="vibespace-action-secondary">
                 Settings
               </Link>

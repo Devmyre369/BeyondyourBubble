@@ -32,7 +32,6 @@ import EventDetailPage from './features/events/EventDetailPage'
 import EventModerationPage from './features/events/EventModerationPage'
 import HubDiscoverPage from './features/hubs/HubDiscoverPage'
 import HubDetailPage from './features/hubs/HubDetailPage'
-import HubApplicationPage from './features/hubs/HubApplicationPage'
 import HubReviewPage from './features/hubs/HubReviewPage'
 import SearchPage from './features/search/SearchPage'
 import PublicUserProfilePage from './features/search/PublicUserProfilePage'
@@ -227,11 +226,6 @@ export default function App() {
               <Route path="/home" element={<FeedPage />} />
 
               <Route
-                path="/clubs/applications"
-                element={<HubApplicationPage />}
-              />
-
-              <Route
                 path="/clubs/:clubId/events/create"
                 element={<EventCreatePage />}
               />
@@ -246,12 +240,12 @@ export default function App() {
               {/* Legacy Hub routes redirected to canonical Club routes */}
               <Route
                 path="/hubs/apply"
-                element={<LegacyHubRedirect to="/clubs/applications" />}
+                element={<LegacyHubRedirect to="/clubs" />}
               />
 
               <Route
                 path="/hubs/applications"
-                element={<LegacyHubRedirect to="/clubs/applications" />}
+                element={<LegacyHubRedirect to="/clubs" />}
               />
 
               <Route

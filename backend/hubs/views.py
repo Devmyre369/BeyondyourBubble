@@ -406,21 +406,6 @@ class HubApplicationSubmitView(APIView):
         )
 
 
-class HubMyApplicationsView(APIView):
-    permission_classes = [IsAuthenticated]
-    pagination_class = HubPagination
-
-    def get(self, request):
-        applications = HubApplication.objects.filter(
-            applicant=request.user,
-        ).select_related("applicant", "reviewer").order_by("-created_at", "-id")
-        paginator = self.pagination_class()
-        page = paginator.paginate_queryset(applications, request, view=self)
-        return paginator.get_paginated_response(
-            HubApplicationSerializer(page, many=True).data,
-        )
-
-
 class HubApplicationReviewQueueView(APIView):
     permission_classes = [IsAdminUser]
     pagination_class = HubPagination

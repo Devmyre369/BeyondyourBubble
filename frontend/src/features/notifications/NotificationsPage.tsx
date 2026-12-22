@@ -58,7 +58,7 @@ function getNotificationPath(notification: NotificationItem, isStaff: boolean) {
     return isStaff ? '/staff/events/moderation' : notification.hub_id ? `/clubs/${notification.hub_id}` : '/events'
   }
   if (notification.verb === 'hub_application_submitted') {
-    return isStaff ? '/staff/hubs/review' : '/clubs/applications'
+    return isStaff ? '/staff/hubs/review' : '/clubs'
   }
   if (notification.verb === 'hub_verification_requested') {
     return isStaff ? '/staff/hubs/review' : notification.hub_id ? `/clubs/${notification.hub_id}` : '/clubs'
@@ -76,7 +76,7 @@ function getNotificationPath(notification: NotificationItem, isStaff: boolean) {
     return `/clubs/${encodeURIComponent(notification.hub_id)}`
   }
   if (notification.verb === 'hub_application_approved' || notification.verb === 'hub_application_rejected') {
-    return '/clubs/applications'
+    return '/clubs'
   }
   if (notification.verb.startsWith('event_')) return '/events'
   return `/users/${encodeURIComponent(notification.actor_username)}`

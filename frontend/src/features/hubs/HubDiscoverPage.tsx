@@ -22,8 +22,6 @@ const CATEGORY_LABELS: Record<HubType, string> = {
 }
 
 interface DiscoveryQuery {
-  search: string
-  city: string
   page: number
 }
 
@@ -159,39 +157,16 @@ export default function HubDiscoverPage() {
     new Map<string, Promise<HubDiscoveryResponse>>(),
   )
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const [searchInput, setSearchInput] = useState('')
-  const [cityInput, setCityInput] = useState('')
-  const [query, setQuery] = useState<DiscoveryQuery>({
-    search: '',
-    city: '',
-    page: 1,
-  })
+  const [query, setQuery] = useState<DiscoveryQuery>({ page: 1 })
   const [discovery, setDiscovery] = useState<HubDiscoveryResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      const search = searchInput.trim()
-      const city = cityInput.trim()
-
-      setQuery((previous) =>
-        previous.search === search && previous.city === city
-          ? previous
-          : { ...previous, search, city, page: 1 },
-      )
-    }, 300)
-
-    return () => window.clearTimeout(timeoutId)
-  }, [searchInput, cityInput])
-
-  useEffect(() => {
     let isCurrentRequest = true
     const requestKey = JSON.stringify([
-      query.search,
       CLUB_HUB_TYPE,
-      query.city,
       query.page,
       retryCount,
     ])
@@ -203,9 +178,7 @@ export default function HubDiscoverPage() {
       let request = pendingRequests.current.get(requestKey)
       if (!request) {
         request = hubsApi.getHubs({
-          search: query.search || undefined,
           hub_type: CLUB_HUB_TYPE,
-          city: query.city || undefined,
           page: query.page,
         })
         pendingRequests.current.set(requestKey, request)
@@ -240,15 +213,7 @@ export default function HubDiscoverPage() {
     }
   }, [query, retryCount])
 
-  const clearFilters = () => {
-    setSearchInput('')
-    setCityInput('')
-    setQuery({ search: '', city: '', page: 1 })
-  }
-
   const retry = () => setRetryCount((previous) => previous + 1)
-
-  const hasActiveFilters = Boolean(query.search || query.city)
 
   return (
     <section
@@ -280,9 +245,6 @@ export default function HubDiscoverPage() {
             </svg>
             Create Club
           </button>
-          <div className="hub-application-shortcuts">
-            <Link to="/clubs/applications">Application history</Link>
-          </div>
         </div>
         <div className="hub-discover-header-art" aria-hidden="true">
           <span className="hub-discover-orbit hub-discover-orbit-outer" />
@@ -290,74 +252,6 @@ export default function HubDiscoverPage() {
           <span className="hub-discover-art-mark">C</span>
         </div>
       </header>
-
-      <section
-        className="hub-discover-tools"
-        aria-label="Search and filter Clubs"
-      >
-        <div className="hub-search-field">
-          <label htmlFor="hub-discover-search">Search Clubs</label>
-          <div className="hub-search-control">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <circle
-                cx="8.8"
-                cy="8.8"
-                r="5.8"
-                stroke="currentColor"
-                strokeWidth="1.6"
-              />
-              <path
-                d="m13.2 13.2 4 4"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-            </svg>
-            <input
-              id="hub-discover-search"
-              type="search"
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.currentTarget.value)}
-              placeholder="Search names, descriptions, slugs, or parent organisations"
-              autoComplete="off"
-            />
-            {searchInput && (
-              <button
-                className="hub-search-clear"
-                type="button"
-                onClick={() => setSearchInput('')}
-                aria-label="Clear search"
-              >
-                ×
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="hub-city-field">
-          <label htmlFor="hub-discover-city">City</label>
-          <input
-            id="hub-discover-city"
-            type="text"
-            value={cityInput}
-            onChange={(event) => setCityInput(event.currentTarget.value)}
-            placeholder="e.g. Lucknow"
-            autoComplete="off"
-          />
-        </div>
-
-        {hasActiveFilters && (
-          <div className="hub-tools-actions">
-            <button
-              className="hub-tools-clear"
-              type="button"
-              onClick={clearFilters}
-            >
-              Clear filters
-            </button>
-          </div>
-        )}
-      </section>
 
       <section
         className="hub-discover-results"
@@ -404,15 +298,8 @@ export default function HubDiscoverPage() {
               </span>
               <h3>No Clubs found</h3>
               <p>
-                {hasActiveFilters
-                  ? 'Try another search or clear your filters to explore all Clubs.'
-                  : 'There are no Clubs to show right now. Check back soon.'}
+                There are no Clubs to show right now. Check back soon.
               </p>
-              {hasActiveFilters && (
-                <button type="button" onClick={clearFilters}>
-                  Clear filters
-                </button>
-              )}
             </div>
           )}
 

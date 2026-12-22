@@ -179,7 +179,8 @@
   line-height: 1;
 }
 
-.byb-sidebar-handshake-icon {
+.byb-sidebar-handshake-icon,
+.byb-sidebar-events-icon {
   display: block;
   width: 22px;
   height: 22px;

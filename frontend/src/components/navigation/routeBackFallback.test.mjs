@@ -45,10 +45,6 @@ test('uses route-specific fallbacks for events and Clubs', () => {
     getRouteBackFallback('/staff/events/moderation', null, true),
     '/events',
   )
-  assert.equal(
-    getRouteBackFallback('/clubs/applications', null, true),
-    '/clubs',
-  )
   assert.equal(getRouteBackFallback('/clubs/club-9', null, true), '/clubs')
   assert.equal(
     getRouteBackFallback('/clubs/club%209/events/create', null, true),

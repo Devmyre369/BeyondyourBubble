@@ -26,9 +26,7 @@ function makeSnapshot(overrides = {}) {
     search: '',
     hash: '',
     filters: {
-      search: 'music',
       category: 'cultural',
-      city: 'Toronto',
       format: 'offline',
     },
     loadedPage: 3,
@@ -153,9 +151,7 @@ test('does not save invalid snapshots', () => {
     saveEventsListingSnapshot(
       makeSnapshot({
         filters: {
-          search: '',
           category: 'unknown',
-          city: '',
           format: '',
         },
       }),

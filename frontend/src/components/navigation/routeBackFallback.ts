@@ -63,7 +63,6 @@ export function getRouteBackFallback(
   }
 
   if (
-    path === '/clubs/applications' ||
     path === '/hubs/apply' ||
     path === '/hubs/applications' ||
     path === '/staff/hubs/review' ||

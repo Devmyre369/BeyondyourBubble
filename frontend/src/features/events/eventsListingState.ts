@@ -6,9 +6,7 @@ export interface EventsListingLocation {
 }
 
 export interface EventsListingFilters {
-  search: string
   category: string
-  city: string
   format: string
 }
 
@@ -105,13 +103,9 @@ export function isEventsListingSnapshot(
     snapshot.pathname === location.pathname &&
     snapshot.search === location.search &&
     snapshot.hash === location.hash &&
-    typeof filterValues.search === 'string' &&
-    filterValues.search.length <= 500 &&
     (filterValues.category === '' ||
       (typeof filterValues.category === 'string' &&
         CATEGORIES.has(filterValues.category))) &&
-    typeof filterValues.city === 'string' &&
-    filterValues.city.length <= 150 &&
     (filterValues.format === '' ||
       (typeof filterValues.format === 'string' &&
         FORMATS.has(filterValues.format))) &&

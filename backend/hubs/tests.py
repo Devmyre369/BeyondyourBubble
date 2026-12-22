@@ -832,7 +832,7 @@ class HubApplicationAndVerificationAPITests(APITestCase):
         )
         return hub
 
-    def test_user_can_submit_and_track_hub_application(self):
+    def test_user_can_submit_hub_application(self):
         response = self.client.post(
             "/api/hubs/applications/", self.application_payload(), format="json",
         )
@@ -842,10 +842,6 @@ class HubApplicationAndVerificationAPITests(APITestCase):
         self.assertIsNone(response.data["reviewer"])
         self.assertEqual(Hub.objects.count(), 0)
 
-        tracking = self.client.get("/api/hubs/applications/mine/")
-        self.assertEqual(tracking.status_code, 200)
-        self.assertEqual(tracking.data["count"], 1)
-        self.assertEqual(tracking.data["results"][0]["id"], response.data["id"])
         self.assertTrue(Notification.objects.filter(
             recipient=self.staff,
             actor=self.applicant,
@@ -887,14 +883,12 @@ class HubApplicationAndVerificationAPITests(APITestCase):
         self.assertEqual(unknown.status_code, 400)
         self.assertEqual(HubApplication.objects.count(), 0)
 
-    def test_unauthenticated_user_cannot_submit_or_track_application(self):
+    def test_unauthenticated_user_cannot_submit_application(self):
         self.client.credentials()
         submit = self.client.post(
             "/api/hubs/applications/", self.application_payload(), format="json",
         )
-        track = self.client.get("/api/hubs/applications/mine/")
         self.assertEqual(submit.status_code, 401)
-        self.assertEqual(track.status_code, 401)
 
     def test_only_staff_can_view_or_review_applications(self):
         application_response = self.client.post(

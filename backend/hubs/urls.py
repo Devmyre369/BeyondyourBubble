@@ -6,7 +6,6 @@ from .views import (
     HubApplicationSubmitView,
     HubApplicationReviewQueueView,
     HubApplicationReviewView,
-    HubMyApplicationsView,
     HubVerificationRequestCreateView,
     HubVerificationReviewQueueView,
     HubVerificationReviewView,
@@ -24,7 +23,6 @@ from .views import (
 urlpatterns = [
     path("", HubDiscoveryView.as_view(), name="hub-list"),
     path("applications/", HubApplicationSubmitView.as_view(), name="hub-application-submit"),
-    path("applications/mine/", HubMyApplicationsView.as_view(), name="hub-my-applications"),
     path("applications/review/", HubApplicationReviewQueueView.as_view(), name="hub-application-review-queue"),
     path("applications/review/<uuid:application_id>/", HubApplicationReviewView.as_view(), name="hub-application-review"),
     path("verification-requests/review/", HubVerificationReviewQueueView.as_view(), name="hub-verification-review-queue"),

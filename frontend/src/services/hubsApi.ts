@@ -198,13 +198,6 @@ export const hubsApi = {
     return response.data
   },
 
-  getMyApplications: async (page = 1): Promise<HubDiscoveryResponse<HubApplication>> => {
-    const response = await api.get<HubDiscoveryResponse<HubApplication>>(
-      '/hubs/applications/mine/', { params: { page } },
-    )
-    return response.data
-  },
-
   getApplicationReviewQueue: async (
     status: HubApplicationStatus = 'pending',
     page = 1,

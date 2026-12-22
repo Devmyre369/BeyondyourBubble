@@ -129,16 +129,9 @@ function EventsListing({
       : null,
   )
   const [events, setEvents] = useState<Event[]>([])
-  const [search, setSearch] = useState(
-    initialSnapshot?.filters.search ?? '',
-  )
-  const [debouncedSearch, setDebouncedSearch] = useState(
-    initialSnapshot?.filters.search.trim() ?? '',
-  )
   const [category, setCategory] = useState(
     initialSnapshot?.filters.category ?? '',
   )
-  const [city, setCity] = useState(initialSnapshot?.filters.city ?? '')
   const [format, setFormat] = useState(
     initialSnapshot?.filters.format ?? '',
   )
@@ -176,7 +169,7 @@ function EventsListing({
   )
   const scrollTimerRef = useRef<number | null>(null)
   const latestSnapshotRef = useRef({
-    filters: { search, category, city, format },
+    filters: { category, format },
     loadedPage,
   })
 
@@ -211,10 +204,10 @@ function EventsListing({
 
   useLayoutEffect(() => {
     latestSnapshotRef.current = {
-      filters: { search, category, city, format },
+      filters: { category, format },
       loadedPage,
     }
-  }, [category, city, format, loadedPage, search])
+  }, [category, format, loadedPage])
 
   useEffect(() => {
     if (
@@ -228,22 +221,11 @@ function EventsListing({
     persistSnapshot()
   }, [
     category,
-    city,
     format,
     isRestoring,
     loadedPage,
     persistSnapshot,
-    search,
   ])
-
-  // Debounce search input to avoid sending a request for every keystroke.
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim())
-    }, 350)
-
-    return () => window.clearTimeout(timer)
-  }, [search])
 
   // Fetch events whenever a discovery filter changes.
   useEffect(() => {
@@ -268,9 +250,7 @@ function EventsListing({
 
         for (const page of pagesToRestore) {
           const response = await getEventsPage({
-            search: debouncedSearch || undefined,
             category: (category || undefined) as EventCategory | undefined,
-            city: city.trim() || undefined,
             format: (format || undefined) as EventFormat | undefined,
             page,
           })
@@ -353,8 +333,6 @@ function EventsListing({
     }
   }, [
     category,
-    city,
-    debouncedSearch,
     format,
     retry,
   ])
@@ -371,9 +349,7 @@ function EventsListing({
 
     try {
       const response = await getEventsPage({
-        search: debouncedSearch || undefined,
         category: (category || undefined) as EventCategory | undefined,
-        city: city.trim() || undefined,
         format: (format || undefined) as EventFormat | undefined,
         page,
       })
@@ -431,11 +407,6 @@ function EventsListing({
     setLoadedPage(0)
   }
 
-  function handleSearchChange(value: string) {
-    if (value !== search) prepareForFilterChange()
-    setSearch(value)
-  }
-
   function handleCategoryChange(value: string) {
     if (value !== category) prepareForFilterChange()
     setCategory(value)
@@ -446,17 +417,9 @@ function EventsListing({
     setFormat(value)
   }
 
-  function handleCityChange(value: string) {
-    if (value !== city) prepareForFilterChange()
-    setCity(value)
-  }
-
   function clearFilters() {
     prepareForFilterChange()
-    setSearch('')
-    setDebouncedSearch('')
     setCategory('')
-    setCity('')
     setFormat('')
   }
 
@@ -531,7 +494,7 @@ function EventsListing({
   }, [events.length, loading, persistSnapshot, scrollRestoreY])
 
   const hasActiveFilters = Boolean(
-    search || category || city || format,
+    category || format,
   )
 
   return (
@@ -546,23 +509,6 @@ function EventsListing({
       </header>
 
       <div className="events-discovery-tools">
-        <section
-          className="events-tool-panel"
-          aria-labelledby="events-search-title"
-        >
-          <h2 id="events-search-title">Search events</h2>
-          <input
-            className="events-search-input"
-            type="search"
-            id="events-search"
-            name="search"
-            aria-label="Search events"
-            placeholder="Search by event name or description..."
-            value={search}
-            onChange={(event) => handleSearchChange(event.target.value)}
-          />
-        </section>
-
         <section
           className="events-tool-panel"
           aria-labelledby="events-filters-title"
@@ -602,16 +548,6 @@ function EventsListing({
               <option value="hybrid">Hybrid</option>
             </select>
 
-            <input
-              className="events-filter-input"
-              type="text"
-              id="events-city"
-              name="city"
-              aria-label="Filter by city"
-              placeholder="Enter city"
-              value={city}
-              onChange={(event) => handleCityChange(event.target.value)}
-            />
           </div>
 
           {hasActiveFilters && (
@@ -702,7 +638,7 @@ function EventsListing({
               </h3>
               <p>
                 {hasActiveFilters
-                  ? 'Try changing your search or removing some filters.'
+                  ? 'Try changing or removing some filters.'
                   : 'Approved and published events will appear here.'}
               </p>
             </div>

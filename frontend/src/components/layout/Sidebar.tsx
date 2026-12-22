@@ -14,7 +14,7 @@ const navigationItems = [
   { label: 'Home', path: '/home', icon: '\u2302', available: true },
   { label: 'Notifications', path: '/notifications', icon: '\u2665', available: true },
   { label: 'Handshakes', path: '/handshakes', icon: 'handshake', available: true },
-  { label: 'Events', path: '/events', icon: '\u25A6', available: true },
+  { label: 'Events', path: '/events', icon: 'events', available: true },
   { label: 'Clubs', path: '/clubs', icon: '\u25C8', available: true },
   { label: 'Saved', path: '/saved', icon: '\u2661', available: true },
 ]
@@ -126,6 +126,21 @@ export default function Sidebar({
                       >
                         <path d="m8.5 12 2.1 2.1a2 2 0 0 0 2.8 0l2.1-2.1" />
                         <path d="m3.5 9 3-3h3l2 2 2-2h3l3 3-4 4m-13-4 4 4m-4-4-1.5 1.5 3 3L7 13m13-4 1.5 1.5-3 3L17 13" />
+                      </svg>
+                    ) : item.icon === 'events' ? (
+                      <svg
+                        className="byb-sidebar-events-icon"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        focusable="false"
+                      >
+                        <rect x="3" y="5" width="18" height="16" rx="2" />
+                        <path d="M16 3v4M8 3v4M3 10h18" />
+                        <path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
                       </svg>
                     ) : (
                       item.icon

@@ -1,12 +1,14 @@
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import Profile
 from .models import Hub, HubApplication, HubMembership, HubVerificationRequest
 from .permissions import CanEditHub, can_edit_hub
 from .serializers import (
@@ -20,6 +22,7 @@ from .serializers import (
     HubVerificationReviewInputSerializer,
     HubDetailSerializer,
     HubDiscoveryQuerySerializer,
+    ProfileClubCategoryQuerySerializer,
     HubListSerializer,
     HubInviteSerializer,
     HubMemberRoleSerializer,
@@ -131,6 +134,49 @@ class HubDiscoveryView(generics.ListCreateAPIView):
             )
 
         return queryset.order_by("-created_at", "-id")
+
+
+class ProfileClubsView(generics.ListAPIView):
+    permission_classes = [AllowAny]
+    serializer_class = HubListSerializer
+    pagination_class = HubPagination
+
+    def get_queryset(self):
+        profile = get_object_or_404(
+            Profile.objects.select_related("user"),
+            user__username__iexact=self.kwargs["username"],
+            user__is_active=True,
+            user__email_verified=True,
+        )
+        is_owner = (
+            self.request.user.is_authenticated
+            and self.request.user.pk == profile.user_id
+        )
+        if profile.visibility != Profile.Visibility.PUBLIC and not is_owner:
+            raise NotFound()
+
+        query_serializer = ProfileClubCategoryQuerySerializer(
+            data=self.request.query_params,
+        )
+        query_serializer.is_valid(raise_exception=True)
+        category = query_serializer.validated_data["category"]
+
+        queryset = Hub.objects.filter(
+            is_active=True,
+            hub_type=Hub.HubType.COLLEGE_CLUB,
+            visibility=Hub.Visibility.PUBLIC,
+        )
+        if category == "created":
+            return queryset.filter(created_by_id=profile.user_id).order_by(
+                "-created_at", "-id"
+            )
+        membership_ids = HubMembership.objects.filter(
+            user_id=profile.user_id,
+            status=HubMembership.Status.APPROVED,
+        ).values("hub_id")
+        return queryset.filter(id__in=membership_ids).order_by(
+            "-created_at", "-id"
+        )
 
 
 class HubDetailView(generics.RetrieveUpdateAPIView):

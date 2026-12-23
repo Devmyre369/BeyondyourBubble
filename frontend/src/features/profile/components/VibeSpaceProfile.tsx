@@ -338,9 +338,17 @@ export default function VibeSpaceProfile({
   actions,
 }: VibeSpaceProfileProps) {
   const [failedAvatarUrl, setFailedAvatarUrl] = useState('')
+  const [profileContentExpanded, setProfileContentExpanded] = useState(false)
   const displayName =
     `${profile.first_name} ${profile.last_name}`.trim() || profile.username
   const avatarFailed = failedAvatarUrl === profile.profile_picture
+  const contentGroup =
+    section === 'events'
+      ? 'Events'
+      : section === 'clubs'
+        ? 'Clubs'
+        : 'Content'
+  const contentDetailsId = `vibespace-profile-${profile.username}-content-details`
 
   return (
     <div className="vibespace-profile">
@@ -391,50 +399,79 @@ export default function VibeSpaceProfile({
         error={statisticsError}
       />
 
-      <ProfileSections
-        basePath={basePath}
-        statistics={statistics}
-        activeSection={section}
-      />
+      <section
+        className="vibespace-about vibespace-profile-content-panel"
+        aria-label={`${contentGroup} profile section`}
+      >
+        <button
+          className="vibespace-about-toggle"
+          type="button"
+          aria-expanded={profileContentExpanded}
+          aria-controls={contentDetailsId}
+          onClick={() => setProfileContentExpanded((previous) => !previous)}
+        >
+          <span>
+            <span className="vibespace-eyebrow">PROFILE</span>
+            <strong>{contentGroup}</strong>
+          </span>
+          <span className="vibespace-about-toggle-icon" aria-hidden="true">
+            {profileContentExpanded ? '−' : '+'}
+          </span>
+        </button>
 
-      <ProfileSubNavigation
-        basePath={basePath}
-        section={section}
-        eventCategory={eventCategory}
-        clubCategory={clubCategory}
-      />
+        <div
+          className="vibespace-profile-content-details"
+          id={contentDetailsId}
+          hidden={!profileContentExpanded}
+        >
+          <ProfileSections
+            basePath={basePath}
+            statistics={statistics}
+            activeSection={section}
+          />
 
-      <div className="vibespace-profile-content">
-        {section === 'events' && (
-          <ProfileEventsContent
-            key={`${profile.username}:${eventCategory}`}
-            username={profile.username}
-            category={eventCategory}
-          />
-        )}
-        {section === 'clubs' && (
-          <ProfileClubsContent
-            key={`${profile.username}:${clubCategory}`}
-            username={profile.username}
-            category={clubCategory}
-          />
-        )}
-        {section === 'followers' || section === 'following' ? (
-          <ProfileConnectionsList
-            key={`${profile.username}:${section}`}
-            username={profile.username}
-            relationship={section}
-          />
-        ) : null}
-        {section === 'posts' || section === 'vibes' || section === 'moments' ? (
-          <VibeSpaceContent
-            key={`${profile.username}:${section}`}
-            username={profile.username}
+          <ProfileSubNavigation
+            basePath={basePath}
             section={section}
-            isOwner={isOwner}
+            eventCategory={eventCategory}
+            clubCategory={clubCategory}
           />
-        ) : null}
-      </div>
+
+          <div className="vibespace-profile-content">
+            {section === 'events' && (
+              <ProfileEventsContent
+                key={`${profile.username}:${eventCategory}`}
+                username={profile.username}
+                category={eventCategory}
+              />
+            )}
+            {section === 'clubs' && (
+              <ProfileClubsContent
+                key={`${profile.username}:${clubCategory}`}
+                username={profile.username}
+                category={clubCategory}
+              />
+            )}
+            {section === 'followers' || section === 'following' ? (
+              <ProfileConnectionsList
+                key={`${profile.username}:${section}`}
+                username={profile.username}
+                relationship={section}
+              />
+            ) : null}
+            {section === 'posts' ||
+            section === 'vibes' ||
+            section === 'moments' ? (
+              <VibeSpaceContent
+                key={`${profile.username}:${section}`}
+                username={profile.username}
+                section={section}
+                isOwner={isOwner}
+              />
+            ) : null}
+          </div>
+        </div>
+      </section>
     </div>
   )
 }

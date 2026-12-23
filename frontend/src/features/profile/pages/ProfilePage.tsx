@@ -7,6 +7,7 @@ import {
   type ProfileStatistics,
 } from '../../../services/profileApi'
 import ShareProfileButton from '../components/ShareProfileButton'
+import ProfileHostEventAction from '../components/ProfileHostEventAction'
 import VibeSpaceProfile from '../components/VibeSpaceProfile'
 import {
   resolveProfileClubCategory,
@@ -91,6 +92,10 @@ export default function ProfilePage({
                 `${profile.first_name} ${profile.last_name}`.trim() ||
                 profile.username
               }
+            />
+            <ProfileHostEventAction
+              username={profile.username}
+              hasCreatedClubs={(statistics?.clubs_created ?? 0) > 0}
             />
             <Link to="/settings" className="vibespace-action-secondary">
               Settings

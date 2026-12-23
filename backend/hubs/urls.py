@@ -17,11 +17,17 @@ from .views import (
     HubMembershipRequestReviewView,
     HubMembershipView,
     HubPendingRequestsView,
+    ProfileClubsView,
 )
 
 
 urlpatterns = [
     path("", HubDiscoveryView.as_view(), name="hub-list"),
+    path(
+        "profiles/<str:username>/clubs/",
+        ProfileClubsView.as_view(),
+        name="profile-clubs",
+    ),
     path("applications/", HubApplicationSubmitView.as_view(), name="hub-application-submit"),
     path("applications/review/", HubApplicationReviewQueueView.as_view(), name="hub-application-review-queue"),
     path("applications/review/<uuid:application_id>/", HubApplicationReviewView.as_view(), name="hub-application-review"),

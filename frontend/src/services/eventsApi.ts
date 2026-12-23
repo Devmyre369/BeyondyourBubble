@@ -84,6 +84,12 @@ export interface EventSubmissionRequest {
   starts_at: string
   ends_at: string
   format: EventFormat
+  organiser_contact_name: string
+  organiser_designation: string
+  organiser_phone: string
+  organiser_whatsapp?: string
+  organiser_email?: string
+  organiser_contact_consent: boolean
   venue_name?: string
   venue_address?: string
   city?: string

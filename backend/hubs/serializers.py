@@ -65,6 +65,10 @@ class HubDiscoveryQuerySerializer(serializers.Serializer):
     )
 
 
+class ProfileClubCategoryQuerySerializer(serializers.Serializer):
+    category = serializers.ChoiceField(choices=("joined", "created"))
+
+
 class HubListSerializer(serializers.ModelSerializer):
     verification_status = serializers.SerializerMethodField()
 

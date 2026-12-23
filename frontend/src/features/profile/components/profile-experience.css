@@ -636,6 +636,47 @@
   background: var(--byb-surface);
 }
 
+.vibespace-host-event-action {
+  position: relative;
+}
+
+.vibespace-host-event-chooser {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  min-width: 220px;
+  max-width: min(320px, 80vw);
+  gap: 7px;
+  padding: 12px;
+  color: var(--byb-text);
+  background: var(--byb-surface);
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.vibespace-host-event-chooser strong {
+  margin-bottom: 3px;
+  font-size: 11px;
+}
+
+.vibespace-host-event-chooser a {
+  padding: 8px;
+  color: var(--byb-text-secondary);
+  border-radius: 6px;
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.vibespace-host-event-chooser a:hover,
+.vibespace-host-event-chooser a:focus-visible {
+  color: var(--byb-text);
+  background: var(--byb-crimson-soft);
+  outline: none;
+}
+
 .vibespace-action-primary:focus-visible,
 .vibespace-action-secondary:focus-visible,
 .vibespace-about-toggle:focus-visible,

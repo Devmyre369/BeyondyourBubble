@@ -45,6 +45,12 @@ type Values = {
   city: string
   online_join_url: string
   online_access_instructions: string
+  organiser_contact_name: string
+  organiser_designation: string
+  organiser_phone: string
+  organiser_whatsapp: string
+  organiser_email: string
+  organiser_contact_consent: boolean
 }
 
 const INITIAL_VALUES: Values = {
@@ -61,6 +67,12 @@ const INITIAL_VALUES: Values = {
   city: '',
   online_join_url: '',
   online_access_instructions: '',
+  organiser_contact_name: '',
+  organiser_designation: '',
+  organiser_phone: '',
+  organiser_whatsapp: '',
+  organiser_email: '',
+  organiser_contact_consent: false,
 }
 
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -191,6 +203,24 @@ export default function EventCreatePage() {
       errors.category = 'Event category is required.'
     }
 
+    if (!values.organiser_contact_name.trim()) {
+      errors.organiser_contact_name = 'Organiser contact name is required.'
+    }
+    if (!values.organiser_designation.trim()) {
+      errors.organiser_designation = 'Organiser designation is required.'
+    }
+    if (!values.organiser_phone.trim()) {
+      errors.organiser_phone = 'Organiser phone number is required.'
+    } else if (!/^\+?[0-9\s().-]+$/.test(values.organiser_phone.trim()) ||
+      values.organiser_phone.replace(/\D/g, '').length < 7 ||
+      values.organiser_phone.replace(/\D/g, '').length > 15) {
+      errors.organiser_phone = 'Enter a valid phone number with 7 to 15 digits.'
+    }
+    if (!values.organiser_contact_consent) {
+      errors.organiser_contact_consent =
+        'Consent is required so BYB can contact the organiser to verify the event.'
+    }
+
     if (!values.startDate) {
       errors.startDate = 'Start date is required.'
     }
@@ -304,6 +334,12 @@ export default function EventCreatePage() {
       starts_at: startsAt,
       ends_at: endsAt,
       format: values.format,
+      organiser_contact_name: values.organiser_contact_name.trim(),
+      organiser_designation: values.organiser_designation.trim(),
+      organiser_phone: values.organiser_phone.trim(),
+      organiser_whatsapp: values.organiser_whatsapp.trim(),
+      organiser_email: values.organiser_email.trim(),
+      organiser_contact_consent: values.organiser_contact_consent,
     }
 
     if (values.venue_name.trim()) payload.venue_name = values.venue_name.trim()
@@ -329,8 +365,19 @@ export default function EventCreatePage() {
         }
       }
       setSubmitted(true)
-    } catch {
-      setGeneralError('We could not submit this event. Please try again.')
+    } catch (error: unknown) {
+      console.error('Unable to submit event:', error)
+      const responseData = (error as {
+        response?: { data?: Record<string, unknown> }
+      })?.response?.data
+      const firstError = responseData
+        ? Object.values(responseData).flat().find((value) => typeof value === 'string')
+        : undefined
+      setGeneralError(
+        typeof firstError === 'string'
+          ? firstError
+          : 'We could not submit this event. Please try again.',
+      )
     } finally {
       setIsSubmitting(false)
     }
@@ -635,6 +682,93 @@ export default function EventCreatePage() {
                 </>
               )}
               <div className="event-create-field event-create-field-full">
+                <h2>Organiser contact</h2>
+                <p className="event-create-help">
+                  BYB uses these details privately to verify your event.
+                </p>
+              </div>
+              <div className="event-create-field">
+                <label htmlFor="organiser-contact-name">Contact name</label>
+                <input
+                  id="organiser-contact-name"
+                  value={values.organiser_contact_name}
+                  onChange={(e) => updateField('organiser_contact_name', e.target.value)}
+                  maxLength={150}
+                  aria-invalid={Boolean(fieldErrors.organiser_contact_name)}
+                />
+                {fieldErrors.organiser_contact_name && (
+                  <span className="event-create-error">{fieldErrors.organiser_contact_name}</span>
+                )}
+              </div>
+              <div className="event-create-field">
+                <label htmlFor="organiser-designation">Designation</label>
+                <input
+                  id="organiser-designation"
+                  value={values.organiser_designation}
+                  onChange={(e) => updateField('organiser_designation', e.target.value)}
+                  maxLength={100}
+                  aria-invalid={Boolean(fieldErrors.organiser_designation)}
+                />
+                {fieldErrors.organiser_designation && (
+                  <span className="event-create-error">{fieldErrors.organiser_designation}</span>
+                )}
+              </div>
+              <div className="event-create-field">
+                <label htmlFor="organiser-phone">Phone number</label>
+                <input
+                  id="organiser-phone"
+                  type="tel"
+                  value={values.organiser_phone}
+                  onChange={(e) => updateField('organiser_phone', e.target.value)}
+                  maxLength={20}
+                  aria-invalid={Boolean(fieldErrors.organiser_phone)}
+                />
+                {fieldErrors.organiser_phone && (
+                  <span className="event-create-error">{fieldErrors.organiser_phone}</span>
+                )}
+              </div>
+              <div className="event-create-field">
+                <label htmlFor="organiser-whatsapp">WhatsApp number (optional)</label>
+                <input
+                  id="organiser-whatsapp"
+                  type="tel"
+                  value={values.organiser_whatsapp}
+                  onChange={(e) => updateField('organiser_whatsapp', e.target.value)}
+                  maxLength={20}
+                  aria-invalid={Boolean(fieldErrors.organiser_whatsapp)}
+                />
+                {fieldErrors.organiser_whatsapp && (
+                  <span className="event-create-error">{fieldErrors.organiser_whatsapp}</span>
+                )}
+              </div>
+              <div className="event-create-field event-create-field-full">
+                <label htmlFor="organiser-email">Email (optional)</label>
+                <input
+                  id="organiser-email"
+                  type="email"
+                  value={values.organiser_email}
+                  onChange={(e) => updateField('organiser_email', e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.organiser_email)}
+                />
+                {fieldErrors.organiser_email && (
+                  <span className="event-create-error">{fieldErrors.organiser_email}</span>
+                )}
+              </div>
+              <div className="event-create-field event-create-field-full">
+                <label className="event-create-radio">
+                  <input
+                    type="checkbox"
+                    checked={values.organiser_contact_consent}
+                    onChange={(e) => updateField('organiser_contact_consent', e.target.checked)}
+                    aria-invalid={Boolean(fieldErrors.organiser_contact_consent)}
+                  />
+                  <span>BYB may contact this organiser to verify the event.</span>
+                </label>
+                {fieldErrors.organiser_contact_consent && (
+                  <span className="event-create-error">{fieldErrors.organiser_contact_consent}</span>
+                )}
+              </div>
+              <div className="event-create-field event-create-field-full">
                 <label htmlFor="event-cover">Cover image</label>
                 <input
                   id="event-cover"
@@ -716,6 +850,16 @@ export default function EventCreatePage() {
                   <dd>{values.online_join_url}</dd>
                 </div>
               )}
+              <div>
+                <dt>Organiser contact</dt>
+                <dd>
+                  {values.organiser_contact_name} · {values.organiser_designation} · {values.organiser_phone}
+                </dd>
+              </div>
+              <div>
+                <dt>BYB verification contact consent</dt>
+                <dd>{values.organiser_contact_consent ? 'Given' : 'Not given'}</dd>
+              </div>
               {coverPreview && (
                 <div>
                   <dt>Cover image</dt>

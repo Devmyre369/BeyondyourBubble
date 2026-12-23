@@ -586,6 +586,125 @@
 
 /* POST ACTIONS */
 
+.feed-clubs {
+  margin: 0 0 22px;
+  padding: 17px;
+  color: var(--byb-text);
+  background: var(--byb-surface);
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-lg);
+}
+
+.feed-clubs-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 13px;
+}
+
+.feed-clubs-eyebrow {
+  color: var(--byb-crimson);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.feed-clubs-heading h2 {
+  margin: 5px 0 0;
+  font-size: 16px;
+}
+
+.feed-clubs-heading > a {
+  flex: 0 0 auto;
+  color: var(--byb-crimson);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.feed-clubs-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.feed-club-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 32px 8px 8px;
+  overflow: hidden;
+  color: var(--byb-text);
+  background: var(--byb-bg);
+  border: 1px solid var(--byb-border);
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: none;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.feed-club-card:hover {
+  color: var(--byb-crimson);
+  border-color: var(--byb-crimson-border);
+}
+
+.feed-club-cover {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 38px;
+  overflow: hidden;
+  background: linear-gradient(110deg, rgba(229, 57, 79, 0.42), rgba(65, 76, 123, 0.42));
+}
+
+.feed-club-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.feed-club-logo {
+  z-index: 1;
+  display: grid;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  overflow: hidden;
+  color: var(--byb-crimson);
+  background: var(--byb-crimson-soft);
+  border: 2px solid var(--byb-bg);
+  border-radius: 8px;
+  font-weight: 800;
+}
+
+.feed-club-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.feed-club-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-club-arrow {
+  z-index: 1;
+}
+
+.feed-clubs-empty {
+  margin: 0;
+  color: var(--byb-muted);
+  font-size: 12px;
+}
+
 .feed-post-actions {
   display: flex;
   align-items: center;
@@ -861,6 +980,10 @@
   .feed-home-publish {
     display: none;
   }
+
+  .feed-clubs-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 768px) {
@@ -915,6 +1038,21 @@
 /* SMALL PHONES */
 
 @media (max-width: 480px) {
+  .feed-clubs {
+    padding: 13px;
+  }
+
+  .feed-clubs-list {
+    gap: 7px;
+  }
+
+  .feed-club-card {
+    gap: 6px;
+    padding-right: 6px;
+    padding-left: 6px;
+    font-size: 10px;
+  }
+
   .feed-page {
     padding: 21px 12px 40px;
   }

@@ -520,3 +520,82 @@
     height: 49px;
   }
 }
+
+/* =========================================
+   COMPACT PROFILE CREATION LAYOUT
+   Applies only to /complete-profile
+========================================= */
+
+.auth-layout--profile-setup .auth-form-section {
+  justify-content: flex-start;
+  padding: 30px 40px 28px;
+}
+
+.auth-layout--profile-setup .auth-form-container {
+  max-width: 500px;
+}
+
+.auth-layout--profile-setup .auth-heading {
+  margin-bottom: 22px;
+}
+
+.auth-layout--profile-setup .auth-eyebrow {
+  margin-bottom: 8px;
+}
+
+.auth-layout--profile-setup .auth-heading h2 {
+  font-size: clamp(26px, 2.5vw, 32px);
+}
+
+.auth-layout--profile-setup .auth-heading p {
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.auth-layout--profile-setup .auth-mobile-brand {
+  margin-bottom: 22px;
+}
+
+.auth-layout--profile-setup .auth-bottom-footer {
+  position: static;
+  margin-top: 30px;
+}
+
+@media (max-width: 1000px) {
+  .auth-layout--profile-setup .auth-form-section {
+    padding: 28px 28px;
+  }
+}
+
+@media (max-width: 720px) {
+  .auth-layout--profile-setup .auth-form-section {
+    min-height: 100vh;
+    padding: 24px 24px 30px;
+  }
+
+  .auth-layout--profile-setup .auth-form-container {
+    margin: 0 auto;
+  }
+
+  .auth-layout--profile-setup .auth-mobile-brand {
+    margin-bottom: 20px;
+  }
+
+  .auth-layout--profile-setup .auth-heading {
+    margin-bottom: 20px;
+  }
+
+  .auth-layout--profile-setup .auth-bottom-footer {
+    margin-top: 25px;
+  }
+}
+
+@media (max-width: 380px) {
+  .auth-layout--profile-setup .auth-form-section {
+    padding: 20px 19px 25px;
+  }
+
+  .auth-layout--profile-setup .auth-mobile-brand {
+    margin-bottom: 17px;
+  }
+}

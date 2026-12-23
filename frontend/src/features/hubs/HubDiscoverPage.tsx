@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -75,6 +76,7 @@ function HubCard({ hub }: { hub: HubListItem }) {
             <div className="hub-card-title-group">
               <div className="hub-card-title-line">
                 <h3 id={titleId}>{hub.name}</h3>
+
                 {hub.is_verified && (
                   <span
                     className="hub-card-verified"
@@ -93,11 +95,18 @@ function HubCard({ hub }: { hub: HubListItem }) {
                     </svg>
                   </span>
                 )}
-                {!hub.is_verified && (hub.verification_status === 'pending' || hub.verification_status === 'rejected') && (
-                  <span className={`hub-card-verification-pending status-${hub.verification_status}`}>
-                    {hub.verification_status === 'pending' ? 'Verification pending' : 'Verification declined'}
-                  </span>
-                )}
+
+                {!hub.is_verified &&
+                  (hub.verification_status === 'pending' ||
+                    hub.verification_status === 'rejected') && (
+                    <span
+                      className={`hub-card-verification-pending status-${hub.verification_status}`}
+                    >
+                      {hub.verification_status === 'pending'
+                        ? 'Verification pending'
+                        : 'Verification declined'}
+                    </span>
+                  )}
               </div>
 
               <p className="hub-card-location">
@@ -153,9 +162,11 @@ function HubCard({ hub }: { hub: HubListItem }) {
 
 export default function HubDiscoverPage() {
   const navigate = useNavigate()
+
   const pendingRequests = useRef(
     new Map<string, Promise<HubDiscoveryResponse>>(),
   )
+
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [query, setQuery] = useState<DiscoveryQuery>({ page: 1 })
   const [discovery, setDiscovery] = useState<HubDiscoveryResponse | null>(null)
@@ -165,6 +176,7 @@ export default function HubDiscoverPage() {
 
   useEffect(() => {
     let isCurrentRequest = true
+
     const requestKey = JSON.stringify([
       CLUB_HUB_TYPE,
       query.page,
@@ -176,11 +188,13 @@ export default function HubDiscoverPage() {
       setError('')
 
       let request = pendingRequests.current.get(requestKey)
+
       if (!request) {
         request = hubsApi.getHubs({
           hub_type: CLUB_HUB_TYPE,
           page: query.page,
         })
+
         pendingRequests.current.set(requestKey, request)
       }
 
@@ -213,7 +227,9 @@ export default function HubDiscoverPage() {
     }
   }, [query, retryCount])
 
-  const retry = () => setRetryCount((previous) => previous + 1)
+  const retry = () => {
+    setRetryCount((previous) => previous + 1)
+  }
 
   return (
     <section
@@ -222,35 +238,27 @@ export default function HubDiscoverPage() {
     >
       <header className="hub-discover-header">
         <div className="hub-discover-header-copy">
-          <span className="hub-discover-eyebrow">
-            COMMUNITY, WITHOUT BORDERS
-          </span>
-          <h1 id="hub-discover-page-title">Find your people.</h1>
+          <h1 id="hub-discover-page-title">Clubs</h1>
           <p>
-            Discover the college clubs shaping campus communities and what
-            comes next.
+            Discover communities, connect with people, and find your space.
           </p>
-          <button
-            className="hub-create-trigger"
-            type="button"
-            onClick={() => setIsCreateModalOpen(true)}
-          >
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path
-                d="M10 4v12M4 10h12"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
-            Create Club
-          </button>
         </div>
-        <div className="hub-discover-header-art" aria-hidden="true">
-          <span className="hub-discover-orbit hub-discover-orbit-outer" />
-          <span className="hub-discover-orbit hub-discover-orbit-inner" />
-          <span className="hub-discover-art-mark">C</span>
-        </div>
+
+        <button
+          className="hub-create-trigger"
+          type="button"
+          onClick={() => setIsCreateModalOpen(true)}
+        >
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path
+              d="M10 4v12M4 10h12"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </svg>
+          Create Club
+        </button>
       </header>
 
       <section
@@ -263,6 +271,7 @@ export default function HubDiscoverPage() {
             <span className="hub-discover-eyebrow">YOUR NEXT SPACE</span>
             <h2 id="hub-results-title">Clubs to explore</h2>
           </div>
+
           {!loading && discovery && (
             <span className="hub-results-count">
               {discovery.count} {discovery.count === 1 ? 'Club' : 'Clubs'}
@@ -311,7 +320,8 @@ export default function HubDiscoverPage() {
                 ))}
               </div>
 
-              {(discovery.previous !== null || discovery.next !== null) && (
+              {(discovery.previous !== null ||
+                discovery.next !== null) && (
                 <nav
                   className="hub-pagination"
                   aria-label="Club results pagination"
@@ -320,6 +330,7 @@ export default function HubDiscoverPage() {
                     type="button"
                     onClick={() => {
                       const previousPage = discovery.previous
+
                       if (previousPage !== null) {
                         setQuery((previous) => ({
                           ...previous,
@@ -332,13 +343,16 @@ export default function HubDiscoverPage() {
                     <span aria-hidden="true">←</span>
                     Previous
                   </button>
+
                   <span className="hub-pagination-page">
                     Page {query.page}
                   </span>
+
                   <button
                     type="button"
                     onClick={() => {
                       const nextPage = discovery.next
+
                       if (nextPage !== null) {
                         setQuery((previous) => ({
                           ...previous,

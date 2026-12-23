@@ -291,7 +291,7 @@ export default function ProfileSetupPage() {
   return (
     <AuthLayout
       eyebrow="YOUR BYB IDENTITY"
-      title="Build your VibeSpace."
+      title="Build your BYB space."
       subtitle="Tell the BYB community who you are. You can update these details later."
     >
       <form className="auth-form profile-onboarding" onSubmit={handleSubmit}>
@@ -522,7 +522,7 @@ export default function ProfileSetupPage() {
           <span className="profile-step">04</span>
           <div>
             <h3>Your online presence</h3>
-            <p>Personalise your VibeSpace with images and links.</p>
+            <p>Personalise your BYBspace with images and links.</p>
           </div>
         </div>
 
@@ -579,7 +579,7 @@ export default function ProfileSetupPage() {
           <span className="profile-step">05</span>
           <div>
             <h3>Privacy</h3>
-            <p>Choose who can discover your VibeSpace.</p>
+            <p>Choose who can discover your BYBspace.</p>
           </div>
         </div>
 
@@ -617,7 +617,7 @@ export default function ProfileSetupPage() {
           className="auth-submit-button"
           disabled={loading}
         >
-          {loading ? 'Creating your VibeSpace...' : 'Create my VibeSpace'}
+          {loading ? 'Creating your BYBspace...' : 'Create my BYBspace'}
         </button>
 
         <p className="profile-submit-note">

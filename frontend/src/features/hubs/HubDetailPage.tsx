@@ -42,6 +42,11 @@ function formatCreatedAt(createdAt: string): string | null {
 
 function HubDetailContent({ hub }: { hub: HubDetail }) {
   const createdDate = formatCreatedAt(hub.created_at)
+  const [logoFailed, setLogoFailed] = useState(false)
+
+  useEffect(() => {
+    setLogoFailed(false)
+  }, [hub.logo])
 
   return (
     <article className="hub-detail-card">
@@ -65,23 +70,25 @@ function HubDetailContent({ hub }: { hub: HubDetail }) {
       <div className="hub-detail-body">
         <header className="hub-detail-identity">
           <div className="hub-detail-logo" aria-hidden="true">
-            {hub.logo && (
+            {hub.logo && !logoFailed ? (
               <img
                 src={hub.logo}
                 alt=""
                 loading="lazy"
-                onError={(event) => {
-                  event.currentTarget.style.visibility = 'hidden'
-                }}
+                onError={() => setLogoFailed(true)}
               />
+            ) : (
+              <span>{hub.name.trim().charAt(0).toUpperCase() || 'C'}</span>
             )}
-            <span>{hub.name.trim().charAt(0).toUpperCase() || 'C'}</span>
           </div>
 
           <div className="hub-detail-heading">
             <span className="hub-detail-category">
               {CATEGORY_LABELS[hub.hub_type]}
             </span>
+            {hub.city.trim() && (
+              <span className="hub-detail-location">{hub.city}</span>
+            )}
             <div className="hub-detail-title-line">
               <h1 id="hub-detail-title">{hub.name}</h1>
               {hub.is_verified && (

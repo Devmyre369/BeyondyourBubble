@@ -21,6 +21,7 @@ import vibespaceApi, {
   type Vibe,
 } from '../../../services/vibespaceApi'
 import PostActionIcon from '../../vibespace/components/PostActionIcon'
+import '../../feed/feed.css'
 import type { ProfileSection } from './profileSectionUtils'
 
 interface VibeSpaceContentProps {
@@ -873,7 +874,7 @@ export default function VibeSpaceContent({
 
     return (
       <>
-        <div className="vibespace-interaction-actions">
+        <div className="feed-post-actions">
           <button
             type="button"
             className={likes[key]?.liked ? 'active' : ''}
@@ -955,7 +956,7 @@ export default function VibeSpaceContent({
           {onDelete && (
             <button
               type="button"
-              className="vibespace-delete-action"
+              className="feed-delete-action"
               aria-label={`Delete this ${type}`}
               title={`Delete this ${type}`}
               onClick={onDelete}

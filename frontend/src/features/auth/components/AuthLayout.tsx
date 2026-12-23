@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 import BackButton from '../../../components/navigation/BackButton'
 import { getRouteBackFallback } from '../../../components/navigation/routeBackFallback'
 import { useAuth } from '../../../context/AuthContext'
+import '../auth.css'
 
 interface AuthLayoutProps {
   children: ReactNode
@@ -20,11 +21,18 @@ export default function AuthLayout({
 }: AuthLayoutProps) {
   const location = useLocation()
   const { isAuthenticated } = useAuth()
-  const showBackButton =
-    location.pathname.replace(/\/+$/, '') !== '/complete-profile'
+
+  const isProfileSetup =
+    location.pathname.replace(/\/+$/, '') === '/complete-profile'
+
+  const showBackButton = !isProfileSetup
 
   return (
-    <main className="auth-layout">
+    <main
+      className={`auth-layout ${
+        isProfileSetup ? 'auth-layout--profile-setup' : ''
+      }`}
+    >
       <section className="auth-visual">
         <div className="auth-brand">
           <img
@@ -54,7 +62,7 @@ export default function AuthLayout({
 
         <div className="auth-visual-footer">
           <span>YOUR WORLD IS BIGGER THAN YOU THINK.</span>
-          <span>(C) 2026 BYB</span>
+          <span>(C) 2027 BYB</span>
         </div>
       </section>
 
@@ -71,6 +79,7 @@ export default function AuthLayout({
               />
             </div>
           )}
+
           <div className="auth-mobile-brand">
             <img
               className="brand-mark"
@@ -98,6 +107,3 @@ export default function AuthLayout({
     </main>
   )
 }
-
-
-import '../auth.css'

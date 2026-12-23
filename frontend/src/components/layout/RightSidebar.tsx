@@ -1,18 +1,60 @@
 
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { hubsApi, type HubListItem } from '../../services/hubsApi'
 
 export default function RightSidebar() {
+  const [clubs, setClubs] = useState<HubListItem[]>([])
+
+  useEffect(() => {
+    let isCurrent = true
+    void hubsApi.getHubs({ hub_type: 'college_club', page: 1 })
+      .then((response) => {
+        if (isCurrent) setClubs(response.results.slice(0, 4))
+      })
+      .catch((error) => {
+        console.error('Unable to load Clubs in the sidebar:', error)
+      })
+    return () => { isCurrent = false }
+  }, [])
+
   return (
     <aside className="byb-right-sidebar">
       <section className="byb-context-card byb-intro-card">
-        <span className="byb-context-eyebrow">BEYOND YOUR BUBBLE</span>
-        <h2>There's more happening out there.</h2>
+        <span className="byb-context-eyebrow">BYB CLUBS</span>
+        <h2>Clubs growing on BYB</h2>
         <p>
-          Discover real-world experiences, explore communities, and stay
-          connected to moments beyond your everyday circle.
+          Meet people who share your interests and find your community.
         </p>
-        <Link to="/home" className="byb-context-link">
-          Open your feed <span aria-hidden="true">{'\u2192'}</span>
+        {clubs.length > 0 && (
+          <ul className="byb-club-list">
+            {clubs.map((club) => (
+              <li key={club.id}>
+                <Link
+                  className="byb-club-card"
+                  to={`/clubs/${encodeURIComponent(club.id)}`}
+                >
+                  <span className="byb-club-cover" aria-hidden="true">
+                    {club.cover_image && (
+                      <img src={club.cover_image} alt="" loading="lazy" />
+                    )}
+                  </span>
+                  <span className="byb-club-initial" aria-hidden="true">
+                    {club.logo ? (
+                      <img src={club.logo} alt="" loading="lazy" />
+                    ) : (
+                      club.name.trim().charAt(0).toUpperCase() || 'C'
+                    )}
+                  </span>
+                  <span className="byb-club-name">{club.name}</span>
+                  <span className="byb-club-arrow" aria-hidden="true">{'\u2192'}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link to="/clubs" className="byb-context-link">
+          View all Clubs <span aria-hidden="true">{'\u2192'}</span>
         </Link>
       </section>
 

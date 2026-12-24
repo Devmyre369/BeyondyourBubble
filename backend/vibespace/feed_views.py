@@ -1,5 +1,6 @@
 
 from django.db.models import Count, Q
+from django.db.models.functions import Coalesce
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -128,7 +129,9 @@ def build_feed_entries(vibes, moments, events=()):
             "event_format": event.format,
             "content_text": event.description,
             "image_url": "",
-            "created_at": event.created_at,
+            # A newly approved event should enter the feed at the time it was
+            # published, even if the Club submitted it much earlier.
+            "created_at": event.reviewed_at or event.created_at,
             "like_count": 0,
             "comment_count": 0,
             "revibe_count": 0,
@@ -206,10 +209,12 @@ class FeedView(APIView):
                 organising_hub__is_active=True,
             ).select_related(
                 "created_by", "created_by__profile", "organising_hub",
+            ).annotate(
+                feed_created_at=Coalesce("reviewed_at", "created_at"),
             ),
             user,
             author_field="created_by_id",
-        ).order_by("-created_at", "-id")
+        ).order_by("-feed_created_at", "-id")
 
         # Calculate total feed entries.
         total_count = vibes.count() + moments.count() + events.count()

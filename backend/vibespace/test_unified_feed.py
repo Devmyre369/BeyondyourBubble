@@ -151,6 +151,40 @@ class UnifiedFeedTests(APITestCase):
         self.assertNotIn("Unverified author", texts)
         self.assertIn(own_private.text, texts)
 
+    def test_approved_club_event_enters_feed_at_approval_time(self):
+        event = self.create_event(
+            title="Newly approved Club event",
+            status=Event.Status.DRAFT,
+            moderation_status=Event.ModerationStatus.PENDING,
+        )
+        Event.objects.filter(pk=event.pk).update(
+            created_at=timezone.now() - timedelta(days=30),
+        )
+
+        before_review = self.client.get("/api/vibespace/feed/")
+        self.assertEqual(before_review.status_code, 200)
+        self.assertFalse(any(
+            item["event_id"] == str(event.id)
+            for item in before_review.data["results"]
+        ))
+
+        moderator = self.create_user("feed_moderator")
+        moderator.is_staff = True
+        moderator.save(update_fields=["is_staff"])
+        self.client.force_authenticate(user=moderator)
+        review = self.client.post(
+            f"/api/events/moderation/{event.id}/review/",
+            {"decision": "approve", "review_notes": "Verified."},
+            format="json",
+        )
+        self.assertEqual(review.status_code, 200)
+
+        self.client.force_authenticate(user=self.viewer)
+        after_review = self.client.get("/api/vibespace/feed/")
+        self.assertEqual(after_review.status_code, 200)
+        self.assertEqual(after_review.data["results"][0]["event_id"], str(event.id))
+        self.assertEqual(after_review.data["results"][0]["content_type"], "event")
+
     def test_hidden_associated_event_does_not_leak_through_post_context(self):
         hidden_event = self.create_event(
             title="Rejected event",

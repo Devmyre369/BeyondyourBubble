@@ -1,0 +1,1192 @@
+﻿
+  backend\events\tests.py:16:    Event,
+  backend\events\tests.py:17:    EventAttendance,
+> backend\events\tests.py:18:    EventModerationReview,
+  backend\events\tests.py:19:    EventRegistration,
+  backend\events\tests.py:20:)
+  backend\events\tests.py:21:from events.services.attendance_service import (
+  backend\events\tests.py:98:        )
+  backend\events\tests.py:99:
+> backend\events\tests.py:100:    def test_attendance_remains_associated_after_cancel_and_reregistration(self):
+  backend\events\tests.py:101:        attendance = EventAttendance.objects.create(
+  backend\events\tests.py:102:            registration=self.registration,
+  backend\events\tests.py:103:            verified_by=self.verifier,
+  backend\events\tests.py:104:        )
+  backend\events\tests.py:105:
+> backend\events\tests.py:106:        self.registration.status = EventRegistration.Status.CANCELLED
+  backend\events\tests.py:107:        self.registration.save(update_fields=["status"])
+  backend\events\tests.py:108:        self.registration.refresh_from_db()
+  backend\events\tests.py:109:        self.assertEqual(self.registration.attendance, attendance)
+  backend\events\tests.py:137:        )
+  backend\events\tests.py:138:
+> backend\events\tests.py:139:    def test_cancelled_registration_does_not_create_attendance_automatically(self):
+> backend\events\tests.py:140:        cancelled_registration = EventRegistration.objects.create(
+  backend\events\tests.py:141:            event=self.event,
+  backend\events\tests.py:142:            user=User.objects.create_user(
+> backend\events\tests.py:143:                username="cancelled_attendee",
+> backend\events\tests.py:144:                email="cancelled_attendee@example.com",
+  backend\events\tests.py:145:                password="TestPassword123!",
+  backend\events\tests.py:146:            ),
+> backend\events\tests.py:147:            status=EventRegistration.Status.CANCELLED,
+  backend\events\tests.py:148:        )
+  backend\events\tests.py:149:
+  backend\events\tests.py:150:        self.assertFalse(
+  backend\events\tests.py:151:            EventAttendance.objects.filter(
+> backend\events\tests.py:152:                registration=cancelled_registration,
+  backend\events\tests.py:153:            ).exists(),
+  backend\events\tests.py:154:        )
+  backend\events\tests.py:155:
+  backend\events\tests.py:189:            user=self.manager,
+  backend\events\tests.py:190:            role=HubMembership.Role.OWNER,
+> backend\events\tests.py:191:            status=HubMembership.Status.APPROVED,
+  backend\events\tests.py:192:        )
+  backend\events\tests.py:193:        now = timezone.now()
+  backend\events\tests.py:194:        self.event = Event.objects.create(
+  backend\events\tests.py:197:            title="Attendance Service Event",
+  backend\events\tests.py:198:            status=Event.Status.PUBLISHED,
+> backend\events\tests.py:199:            moderation_status=Event.ModerationStatus.APPROVED,
+  backend\events\tests.py:200:            starts_at=now - timedelta(minutes=30),
+  backend\events\tests.py:201:            ends_at=now + timedelta(minutes=30),
+  backend\events\tests.py:202:        )
+  backend\events\tests.py:221:        )
+  backend\events\tests.py:222:
+> backend\events\tests.py:223:    def test_service_rejects_cancelled_registration(self):
+> backend\events\tests.py:224:        self.registration.status = EventRegistration.Status.CANCELLED
+  backend\events\tests.py:225:        self.registration.save(update_fields=["status"])
+  backend\events\tests.py:226:
+  backend\events\tests.py:227:        with self.assertRaises(ValidationError):
+  backend\events\tests.py:232:            )
+  backend\events\tests.py:233:
+> backend\events\tests.py:234:    def test_service_reports_duplicate_attendance_as_conflict(self):
+  backend\events\tests.py:235:        record_event_attendance(
+  backend\events\tests.py:236:            event_id=self.event.id,
+  backend\events\tests.py:237:            registration_id=self.registration.id,
+  backend\events\tests.py:258:        self.member = self.create_user("attendance_member")
+  backend\events\tests.py:259:        self.pending_manager = self.create_user("attendance_pending")
+> backend\events\tests.py:260:        self.rejected_manager = self.create_user("attendance_rejected")
+  backend\events\tests.py:261:        self.creator = self.create_user("attendance_creator")
+  backend\events\tests.py:262:        self.staff = self.create_user("attendance_staff")
+  backend\events\tests.py:263:        self.staff.is_staff = True
+  backend\events\tests.py:282:        )
+  backend\events\tests.py:283:        self.add_membership(
+> backend\events\tests.py:284:            self.rejected_manager,
+  backend\events\tests.py:285:            HubMembership.Role.ADMIN,
+> backend\events\tests.py:286:            HubMembership.Status.REJECTED,
+  backend\events\tests.py:287:        )
+  backend\events\tests.py:288:
+  backend\events\tests.py:289:        self.other_hub = Hub.objects.create(
+  backend\events\tests.py:321:        user,
+  backend\events\tests.py:322:        role,
+> backend\events\tests.py:323:        status=HubMembership.Status.APPROVED,
+  backend\events\tests.py:324:        hub=None,
+  backend\events\tests.py:325:    ):
+  backend\events\tests.py:326:        return HubMembership.objects.create(
+  backend\events\tests.py:337:            "title": f"Attendance API Event {Event.objects.count() + 1}",
+  backend\events\tests.py:338:            "status": Event.Status.PUBLISHED,
+> backend\events\tests.py:339:            "moderation_status": Event.ModerationStatus.APPROVED,
+  backend\events\tests.py:340:            "starts_at": self.now - timedelta(hours=1),
+  backend\events\tests.py:341:            "ends_at": self.now + timedelta(hours=1),
+  backend\events\tests.py:342:        }
+  backend\events\tests.py:372:            )
+  backend\events\tests.py:373:
+> backend\events\tests.py:374:    def test_approved_owner_admin_and_editor_can_verify_attendance(self):
+  backend\events\tests.py:375:        for manager in (self.owner, self.admin, self.editor):
+  backend\events\tests.py:376:            with self.subTest(role=manager.username):
+  backend\events\tests.py:377:                registration = self.create_registration()
+  backend\events\tests.py:386:                )
+  backend\events\tests.py:387:
+> backend\events\tests.py:388:    def test_non_managers_and_unapproved_managers_are_denied(self):
+  backend\events\tests.py:389:        registration = self.create_registration()
+  backend\events\tests.py:390:        denied_users = (
+  backend\events\tests.py:391:            self.member,
+  backend\events\tests.py:392:            self.pending_manager,
+> backend\events\tests.py:393:            self.rejected_manager,
+  backend\events\tests.py:394:            self.create_user("attendance_nonmember"),
+  backend\events\tests.py:395:            self.other_hub_manager,
+  backend\events\tests.py:396:            self.creator,
+  backend\events\tests.py:431:        self.assertEqual(get_response.status_code, 404)
+  backend\events\tests.py:432:
+> backend\events\tests.py:433:    def test_unpublished_unapproved_cancelled_and_completed_events_are_rejected(self):
+  backend\events\tests.py:434:        registration = self.create_registration()
+  backend\events\tests.py:435:        ineligible_states = (
+  backend\events\tests.py:436:            {"status": Event.Status.DRAFT},
+> backend\events\tests.py:437:            {"status": Event.Status.CANCELLED},
+  backend\events\tests.py:438:            {"status": Event.Status.COMPLETED},
+> backend\events\tests.py:439:            {"moderation_status": Event.ModerationStatus.PENDING},
+> backend\events\tests.py:440:            {"moderation_status": Event.ModerationStatus.REJECTED},
+  backend\events\tests.py:441:        )
+  backend\events\tests.py:442:        self.authenticate(self.owner)
+  backend\events\tests.py:443:
+  backend\events\tests.py:445:            with self.subTest(state=state):
+  backend\events\tests.py:446:                self.event.status = Event.Status.PUBLISHED
+> backend\events\tests.py:447:                self.event.moderation_status = Event.ModerationStatus.APPROVED
+  backend\events\tests.py:448:                for field, value in state.items():
+  backend\events\tests.py:449:                    setattr(self.event, field, value)
+  backend\events\tests.py:450:                self.event.save()
+  backend\events\tests.py:490:        self.assertFalse(EventAttendance.objects.exists())
+  backend\events\tests.py:491:
+> backend\events\tests.py:492:    def test_cancelled_registration_cannot_be_checked_in(self):
+  backend\events\tests.py:493:        registration = self.create_registration(
+> backend\events\tests.py:494:            status=EventRegistration.Status.CANCELLED,
+  backend\events\tests.py:495:        )
+  backend\events\tests.py:496:        self.authenticate(self.owner)
+  backend\events\tests.py:497:
+  backend\events\tests.py:517:        self.assertFalse(EventAttendance.objects.exists())
+  backend\events\tests.py:518:
+> backend\events\tests.py:519:    def test_check_in_records_manager_and_rejects_client_verifier_fields(self):
+  backend\events\tests.py:520:        registration = self.create_registration()
+  backend\events\tests.py:521:        self.authenticate(self.owner)
+  backend\events\tests.py:522:        check_in_time = timezone.now()
+  backend\events\tests.py:558:        self.assertEqual(EventAttendance.objects.count(), 1)
+  backend\events\tests.py:559:
+> backend\events\tests.py:560:    def test_existing_attendance_conflicts_after_event_completion_or_cancellation(self):
+  backend\events\tests.py:561:        self.authenticate(self.owner)
+  backend\events\tests.py:562:
+  backend\events\tests.py:563:        for event_status in (
+  backend\events\tests.py:564:            Event.Status.COMPLETED,
+> backend\events\tests.py:565:            Event.Status.CANCELLED,
+  backend\events\tests.py:566:        ):
+  backend\events\tests.py:567:            with self.subTest(event_status=event_status):
+  backend\events\tests.py:568:                self.event.status = Event.Status.PUBLISHED
+> backend\events\tests.py:569:                self.event.moderation_status = Event.ModerationStatus.APPROVED
+> backend\events\tests.py:570:                self.event.save(update_fields=["status", "moderation_status"])
+  backend\events\tests.py:571:                registration = self.create_registration()
+  backend\events\tests.py:572:
+  backend\events\tests.py:573:                first = self.post_check_in(registration)
+  backend\events\tests.py:581:        self.assertEqual(EventAttendance.objects.count(), 2)
+  backend\events\tests.py:582:
+> backend\events\tests.py:583:    def test_cancellation_and_reregistration_preserve_attendance_and_registration(self):
+  backend\events\tests.py:584:        self.event.starts_at = self.now + timedelta(hours=1)
+  backend\events\tests.py:585:        self.event.ends_at = self.now + timedelta(hours=2)
+  backend\events\tests.py:586:        self.event.save(update_fields=["starts_at", "ends_at"])
+  backend\events\tests.py:598:            f"/api/events/{self.event.id}/registration/"
+  backend\events\tests.py:599:        )
+> backend\events\tests.py:600:        cancelled = self.client.delete(registration_url)
+> backend\events\tests.py:601:        self.assertEqual(cancelled.status_code, 200)
+  backend\events\tests.py:602:        registration.refresh_from_db()
+  backend\events\tests.py:603:        self.assertEqual(
+  backend\events\tests.py:604:            registration.status,
+> backend\events\tests.py:605:            EventRegistration.Status.CANCELLED,
+  backend\events\tests.py:606:        )
+  backend\events\tests.py:607:        self.assertTrue(
+  backend\events\tests.py:608:            EventAttendance.objects.filter(registration=registration).exists()
+  backend\events\tests.py:610:
+  backend\events\tests.py:611:        self.authenticate(self.owner)
+> backend\events\tests.py:612:        duplicate_while_cancelled = self.post_check_in(
+  backend\events\tests.py:613:            registration,
+  backend\events\tests.py:614:            at=self.event.starts_at,
+  backend\events\tests.py:615:        )
+> backend\events\tests.py:616:        self.assertEqual(duplicate_while_cancelled.status_code, 409)
+  backend\events\tests.py:617:
+  backend\events\tests.py:618:        self.authenticate(registration.user)
+  backend\events\tests.py:619:        with patch(
+  backend\events\tests.py:647:        unverified = self.create_registration()
+  backend\events\tests.py:648:        verified = self.create_registration()
+> backend\events\tests.py:649:        cancelled_verified = self.create_registration()
+> backend\events\tests.py:650:        cancelled_unverified = self.create_registration()
+  backend\events\tests.py:651:        other_event = self.create_event()
+  backend\events\tests.py:652:        self.create_registration(event=other_event)
+  backend\events\tests.py:653:        self.authenticate(self.owner)
+  backend\events\tests.py:654:
+  backend\events\tests.py:655:        self.assertEqual(self.post_check_in(verified).status_code, 201)
+> backend\events\tests.py:656:        self.assertEqual(self.post_check_in(cancelled_verified).status_code, 201)
+> backend\events\tests.py:657:        cancelled_verified.status = EventRegistration.Status.CANCELLED
+> backend\events\tests.py:658:        cancelled_verified.save(update_fields=["status"])
+> backend\events\tests.py:659:        cancelled_unverified.status = EventRegistration.Status.CANCELLED
+> backend\events\tests.py:660:        cancelled_unverified.save(update_fields=["status"])
+  backend\events\tests.py:661:
+  backend\events\tests.py:662:        first_page = self.client.get(
+  backend\events\tests.py:663:            f"{self.attendance_url()}?page_size=2"
+  backend\events\tests.py:682:        self.assertEqual(
+  backend\events\tests.py:683:            set(rows_by_registration),
+> backend\events\tests.py:684:            {unverified.id, verified.id, cancelled_verified.id},
+  backend\events\tests.py:685:        )
+  backend\events\tests.py:686:
+  backend\events\tests.py:687:        unverified_row = rows_by_registration[unverified.id]
+  backend\events\tests.py:709:        self.assertIsNone(verified_row["attendance"]["verified_by"]["username"])
+  backend\events\tests.py:710:
+> backend\events\tests.py:711:        cancelled_row = rows_by_registration[cancelled_verified.id]
+  backend\events\tests.py:712:        self.assertEqual(
+> backend\events\tests.py:713:            cancelled_row["registration_status"],
+> backend\events\tests.py:714:            EventRegistration.Status.CANCELLED,
+  backend\events\tests.py:715:        )
+> backend\events\tests.py:716:        self.assertTrue(cancelled_row["is_verified"])
+  backend\events\tests.py:717:
+  backend\events\tests.py:718:        self.authenticate(self.member)
+  backend\events\tests.py:719:        denied = self.client.get(self.attendance_url())
+  backend\events\tests.py:854:        user,
+  backend\events\tests.py:855:        role,
+> backend\events\tests.py:856:        status=HubMembership.Status.APPROVED,
+  backend\events\tests.py:857:    ):
+  backend\events\tests.py:858:        return HubMembership.objects.create(
+  backend\events\tests.py:859:            hub=self.hub,
+  backend\events\tests.py:894:            "organising_hub": self.hub,
+  backend\events\tests.py:895:            "created_by": self.owner,
+> backend\events\tests.py:896:            "title": "Approved Technical Summit",
+> backend\events\tests.py:897:            "description": "An approved technical event.",
+  backend\events\tests.py:898:            "category": Event.Category.TECHNICAL,
+  backend\events\tests.py:899:            "starts_at": self.starts_at,
+  backend\events\tests.py:900:            "ends_at": self.ends_at,
+  backend\events\tests.py:904:            "city": "Lucknow",
+  backend\events\tests.py:905:            "status": Event.Status.PUBLISHED,
+> backend\events\tests.py:906:            "moderation_status": Event.ModerationStatus.APPROVED,
+  backend\events\tests.py:907:        }
+  backend\events\tests.py:908:        defaults.update(overrides)
+  backend\events\tests.py:909:        return Event.objects.create(**defaults)
+  backend\events\tests.py:913:    # --------------------------------------------------
+  backend\events\tests.py:914:
+> backend\events\tests.py:915:    def test_owner_can_submit_event_for_moderation(self):
+  backend\events\tests.py:916:        self.authenticate(self.owner)
+  backend\events\tests.py:917:
+  backend\events\tests.py:918:        response = self.client.post(
+  backend\events\tests.py:930:        self.assertEqual(event.status, Event.Status.DRAFT)
+  backend\events\tests.py:931:        self.assertEqual(
+> backend\events\tests.py:932:            event.moderation_status,
+> backend\events\tests.py:933:            Event.ModerationStatus.PENDING,
+  backend\events\tests.py:934:        )
+> backend\events\tests.py:935:        self.assertIsNone(event.reviewed_by)
+> backend\events\tests.py:936:        self.assertIsNone(event.reviewed_at)
+  backend\events\tests.py:937:
+  backend\events\tests.py:938:    def test_submission_notifies_staff_and_other_hub_managers_once(self):
+  backend\events\tests.py:939:        self.authenticate(self.editor)
+  backend\events\tests.py:954:        ).count(), 1)
+  backend\events\tests.py:955:
+> backend\events\tests.py:956:    def test_moderation_notifies_submitter_and_hub_managers(self):
+  backend\events\tests.py:957:        event = Event.objects.create(
+  backend\events\tests.py:958:            organising_hub=self.hub,
+  backend\events\tests.py:959:            created_by=self.editor,
+  backend\events\tests.py:967:            city="Lucknow",
+  backend\events\tests.py:968:            status=Event.Status.DRAFT,
+> backend\events\tests.py:969:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:970:        )
+  backend\events\tests.py:971:        self.authenticate(self.staff)
+  backend\events\tests.py:972:        response = self.client.post(
+> backend\events\tests.py:973:            f"/api/events/moderation/{event.id}/review/",
+> backend\events\tests.py:974:            {"decision": "approve"}, format="json",
+  backend\events\tests.py:975:        )
+  backend\events\tests.py:976:        self.assertEqual(response.status_code, 200)
+  backend\events\tests.py:977:        self.assertEqual(Notification.objects.filter(
+  backend\events\tests.py:978:            recipient=self.editor,
+  backend\events\tests.py:979:            event=event,
+> backend\events\tests.py:980:            verb=Notification.Verb.EVENT_APPROVED,
+  backend\events\tests.py:981:        ).count(), 1)
+  backend\events\tests.py:982:        self.assertEqual(Notification.objects.filter(
+  backend\events\tests.py:983:            recipient=self.owner,
+  backend\events\tests.py:984:            event=event,
+> backend\events\tests.py:985:            verb=Notification.Verb.EVENT_APPROVED,
+  backend\events\tests.py:986:        ).count(), 1)
+  backend\events\tests.py:987:
+  backend\events\tests.py:988:    def test_event_notifications_do_not_expose_inaccessible_pending_event(self):
+  backend\events\tests.py:999:            city="Lucknow",
+  backend\events\tests.py:1000:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1001:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1002:        )
+  backend\events\tests.py:1003:        Notification.objects.create(
+  backend\events\tests.py:1004:            recipient=self.non_member,
+  backend\events\tests.py:1080:        self.assertEqual(response.status_code, 400)
+  backend\events\tests.py:1081:
+> backend\events\tests.py:1082:    def test_verified_hub_event_still_requires_moderation(self):
+  backend\events\tests.py:1083:        self.hub.is_verified = True
+  backend\events\tests.py:1084:        self.hub.save()
+  backend\events\tests.py:1085:
+  backend\events\tests.py:1097:
+  backend\events\tests.py:1098:        self.assertEqual(
+> backend\events\tests.py:1099:            event.moderation_status,
+> backend\events\tests.py:1100:            Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1101:        )
+  backend\events\tests.py:1102:        self.assertEqual(event.status, Event.Status.DRAFT)
+  backend\events\tests.py:1103:
+> backend\events\tests.py:1104:    def test_hub_manager_cannot_review_an_event(self):
+  backend\events\tests.py:1105:        event = self.create_event(
+  backend\events\tests.py:1106:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1107:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1108:        )
+  backend\events\tests.py:1109:        self.authenticate(self.owner)
+  backend\events\tests.py:1110:
+  backend\events\tests.py:1111:        response = self.client.post(
+> backend\events\tests.py:1112:            f"/api/events/moderation/{event.id}/review/",
+> backend\events\tests.py:1113:            {"decision": "approve"},
+  backend\events\tests.py:1114:            format="json",
+  backend\events\tests.py:1115:        )
+  backend\events\tests.py:1116:
+  backend\events\tests.py:1117:        self.assertEqual(response.status_code, 403)
+  backend\events\tests.py:1118:        event.refresh_from_db()
+> backend\events\tests.py:1119:        self.assertEqual(event.moderation_status, Event.ModerationStatus.PENDING)
+> backend\events\tests.py:1120:        self.assertFalse(EventModerationReview.objects.filter(event=event).exists())
+  backend\events\tests.py:1121:
+> backend\events\tests.py:1122:    def test_client_cannot_override_moderation_fields(self):
+  backend\events\tests.py:1123:        self.authenticate(self.owner)
+  backend\events\tests.py:1124:
+  backend\events\tests.py:1125:        payload = self.event_payload()
+  backend\events\tests.py:1126:        payload["status"] = Event.Status.PUBLISHED
+> backend\events\tests.py:1127:        payload["moderation_status"] = Event.ModerationStatus.APPROVED
+  backend\events\tests.py:1128:
+  backend\events\tests.py:1129:        response = self.client.post(
+  backend\events\tests.py:1130:            "/api/events/",
+  backend\events\tests.py:1139:        self.assertEqual(event.status, Event.Status.DRAFT)
+  backend\events\tests.py:1140:        self.assertEqual(
+> backend\events\tests.py:1141:            event.moderation_status,
+> backend\events\tests.py:1142:            Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1143:        )
+  backend\events\tests.py:1144:
+  backend\events\tests.py:1145:    # --------------------------------------------------
+  backend\events\tests.py:1253:    # --------------------------------------------------
+  backend\events\tests.py:1254:
+> backend\events\tests.py:1255:    def test_discovery_returns_only_approved_published_events(self):
+> backend\events\tests.py:1256:        self.create_event(title="Approved Event")
+  backend\events\tests.py:1257:
+  backend\events\tests.py:1258:        self.create_event(
+  backend\events\tests.py:1259:            title="Pending Event",
+  backend\events\tests.py:1260:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1261:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1262:        )
+  backend\events\tests.py:1263:
+  backend\events\tests.py:1264:        self.create_event(
+> backend\events\tests.py:1265:            title="Rejected Event",
+  backend\events\tests.py:1266:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1267:            moderation_status=Event.ModerationStatus.REJECTED,
+  backend\events\tests.py:1268:        )
+  backend\events\tests.py:1269:
+  backend\events\tests.py:1270:        self.create_event(
+> backend\events\tests.py:1271:            title="Unapproved Published Event",
+  backend\events\tests.py:1272:            status=Event.Status.PUBLISHED,
+> backend\events\tests.py:1273:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1274:        )
+  backend\events\tests.py:1275:
+  backend\events\tests.py:1276:        self.authenticate(self.non_member)
+  backend\events\tests.py:1283:        titles = [event["title"] for event in results]
+  backend\events\tests.py:1284:
+> backend\events\tests.py:1285:        self.assertEqual(titles, ["Approved Event"])
+  backend\events\tests.py:1286:        self.assertEqual(response.data["count"], 1)
+  backend\events\tests.py:1287:
+  backend\events\tests.py:1288:    def test_discovery_excludes_events_from_inactive_hubs(self):
+  backend\events\tests.py:1445:            title="Pending Event",
+  backend\events\tests.py:1446:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1447:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1448:        )
+  backend\events\tests.py:1449:
+  backend\events\tests.py:1450:        self.authenticate(self.non_member)
+  backend\events\tests.py:1454:        self.assertEqual(response.status_code, 404)
+  backend\events\tests.py:1455:
+> backend\events\tests.py:1456:    def test_approved_event_can_be_retrieved_by_authenticated_user(self):
+  backend\events\tests.py:1457:        event = self.create_event()
+  backend\events\tests.py:1458:        self.authenticate(self.non_member)
+  backend\events\tests.py:1459:
+  backend\events\tests.py:1464:
+  backend\events\tests.py:1465:    def test_upcoming_discovery_filters_to_public_events_for_one_hub(self):
+> backend\events\tests.py:1466:        upcoming = self.create_event(title="Upcoming approved")
+  backend\events\tests.py:1467:        self.create_event(
+  backend\events\tests.py:1468:            title="Past published",
+  backend\events\tests.py:1469:            starts_at=timezone.now() - timedelta(days=1),
+  backend\events\tests.py:1472:        self.create_event(
+  backend\events\tests.py:1473:            title="Pending upcoming", status=Event.Status.DRAFT,
+> backend\events\tests.py:1474:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1475:        )
+  backend\events\tests.py:1476:        other_hub = Hub.objects.create(
+  backend\events\tests.py:1477:            name="Other events hub", slug="other-events-hub",
+  backend\events\tests.py:1490:        self.assertFalse(response.data["results"][0]["is_registered"])
+  backend\events\tests.py:1491:
+> backend\events\tests.py:1492:    def test_event_registration_is_idempotent_and_can_be_cancelled(self):
+  backend\events\tests.py:1493:        event = self.create_event()
+  backend\events\tests.py:1494:        self.authenticate(self.non_member)
+  backend\events\tests.py:1495:        url = f"/api/events/{event.id}/registration/"
+  backend\events\tests.py:1502:        self.assertTrue(second.data["is_registered"])
+  backend\events\tests.py:1503:
+> backend\events\tests.py:1504:        cancelled = self.client.delete(url)
+> backend\events\tests.py:1505:        self.assertEqual(cancelled.status_code, 200)
+> backend\events\tests.py:1506:        self.assertFalse(cancelled.data["is_registered"])
+  backend\events\tests.py:1507:        registration = EventRegistration.objects.get(event=event)
+> backend\events\tests.py:1508:        self.assertEqual(registration.status, EventRegistration.Status.CANCELLED)
+  backend\events\tests.py:1509:
+  backend\events\tests.py:1510:    def test_event_registration_requires_authentication(self):
+  backend\events\tests.py:1511:        event = self.create_event()
+  backend\events\tests.py:1516:        self.assertFalse(EventRegistration.objects.filter(event=event).exists())
+  backend\events\tests.py:1517:
+> backend\events\tests.py:1518:    def test_cancelled_and_completed_events_cannot_be_registered_for(self):
+> backend\events\tests.py:1519:        cancelled = self.create_event(status=Event.Status.CANCELLED)
+  backend\events\tests.py:1520:        completed = self.create_event(status=Event.Status.COMPLETED)
+  backend\events\tests.py:1521:        self.authenticate(self.non_member)
+> backend\events\tests.py:1522:        for event in (cancelled, completed):
+  backend\events\tests.py:1523:            response = self.client.post(
+  backend\events\tests.py:1524:                f"/api/events/{event.id}/registration/", {}, format="json",
+  backend\events\tests.py:1525:            )
+  backend\events\tests.py:1527:        self.assertFalse(EventRegistration.objects.exists())
+  backend\events\tests.py:1528:
+> backend\events\tests.py:1529:    def test_cancelled_registration_loses_private_online_access(self):
+  backend\events\tests.py:1530:        event = self.create_event(
+  backend\events\tests.py:1531:            format=Event.Format.ONLINE,
+  backend\events\tests.py:1532:            venue_name="", venue_address="", city="",
+  backend\events\tests.py:1552:
+  backend\events\tests.py:1553:    # --------------------------------------------------
+> backend\events\tests.py:1554:    # STAFF MODERATION TESTS
+  backend\events\tests.py:1555:    # --------------------------------------------------
+  backend\events\tests.py:1556:
+> backend\events\tests.py:1557:    def test_staff_can_view_pending_moderation_queue(self):
+  backend\events\tests.py:1558:        pending_event = self.create_event(
+> backend\events\tests.py:1559:            title="Pending Review Event",
+  backend\events\tests.py:1560:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1561:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1562:        )
+  backend\events\tests.py:1563:
+> backend\events\tests.py:1564:        self.create_event(title="Already Approved Event")
+  backend\events\tests.py:1565:
+  backend\events\tests.py:1566:        self.authenticate(self.staff)
+  backend\events\tests.py:1567:
+> backend\events\tests.py:1568:        response = self.client.get("/api/events/moderation/")
+  backend\events\tests.py:1569:
+  backend\events\tests.py:1570:        self.assertEqual(response.status_code, 200)
+  backend\events\tests.py:1571:
+  backend\events\tests.py:1579:        self.assertIsNone(response.data["previous"])
+  backend\events\tests.py:1580:
+> backend\events\tests.py:1581:    def test_non_staff_cannot_access_moderation_queue(self):
+  backend\events\tests.py:1582:        self.authenticate(self.owner)
+  backend\events\tests.py:1583:
+> backend\events\tests.py:1584:        response = self.client.get("/api/events/moderation/")
+  backend\events\tests.py:1585:
+  backend\events\tests.py:1586:        self.assertEqual(response.status_code, 403)
+  backend\events\tests.py:1587:
+> backend\events\tests.py:1588:    def test_staff_can_approve_pending_event(self):
+  backend\events\tests.py:1589:        event = self.create_event(
+  backend\events\tests.py:1590:            title="Event Awaiting Approval",
+  backend\events\tests.py:1591:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1592:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1593:        )
+  backend\events\tests.py:1594:
+  backend\events\tests.py:1595:        self.authenticate(self.staff)
+  backend\events\tests.py:1596:
+  backend\events\tests.py:1597:        response = self.client.post(
+> backend\events\tests.py:1598:            f"/api/events/moderation/{event.id}/review/",
+  backend\events\tests.py:1599:            {
+> backend\events\tests.py:1600:                "decision": "approve",
+> backend\events\tests.py:1601:                "review_notes": "Event details verified.",
+  backend\events\tests.py:1602:            },
+  backend\events\tests.py:1603:            format="json",
+  backend\events\tests.py:1604:        )
+  backend\events\tests.py:1609:
+  backend\events\tests.py:1610:        self.assertEqual(
+> backend\events\tests.py:1611:            event.moderation_status,
+> backend\events\tests.py:1612:            Event.ModerationStatus.APPROVED,
+  backend\events\tests.py:1613:        )
+  backend\events\tests.py:1614:        self.assertEqual(event.status, Event.Status.PUBLISHED)
+> backend\events\tests.py:1615:        self.assertEqual(event.reviewed_by, self.staff)
+> backend\events\tests.py:1616:        self.assertIsNotNone(event.reviewed_at)
+  backend\events\tests.py:1617:        self.assertEqual(
+> backend\events\tests.py:1618:            event.review_notes,
+  backend\events\tests.py:1619:            "Event details verified.",
+  backend\events\tests.py:1620:        )
+> backend\events\tests.py:1621:        review = EventModerationReview.objects.get(event=event)
+> backend\events\tests.py:1622:        self.assertEqual(review.reviewer, self.staff)
+> backend\events\tests.py:1623:        self.assertEqual(review.decision, EventModerationReview.Decision.APPROVED)
+> backend\events\tests.py:1624:        self.assertEqual(review.review_notes, "Event details verified.")
+  backend\events\tests.py:1625:
+> backend\events\tests.py:1626:    def test_staff_can_reject_pending_event(self):
+  backend\events\tests.py:1627:        event = self.create_event(
+> backend\events\tests.py:1628:            title="Event Awaiting Rejection",
+  backend\events\tests.py:1629:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1630:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1631:        )
+  backend\events\tests.py:1632:
+  backend\events\tests.py:1633:        self.authenticate(self.staff)
+  backend\events\tests.py:1634:
+  backend\events\tests.py:1635:        response = self.client.post(
+> backend\events\tests.py:1636:            f"/api/events/moderation/{event.id}/review/",
+  backend\events\tests.py:1637:            {
+> backend\events\tests.py:1638:                "decision": "reject",
+> backend\events\tests.py:1639:                "review_category": Event.RejectionCategory.INCOMPLETE,
+> backend\events\tests.py:1640:                "review_notes": "Insufficient event information.",
+  backend\events\tests.py:1641:            },
+  backend\events\tests.py:1642:            format="json",
+  backend\events\tests.py:1643:        )
+  backend\events\tests.py:1648:
+  backend\events\tests.py:1649:        self.assertEqual(
+> backend\events\tests.py:1650:            event.moderation_status,
+> backend\events\tests.py:1651:            Event.ModerationStatus.REJECTED,
+  backend\events\tests.py:1652:        )
+  backend\events\tests.py:1653:        self.assertEqual(event.status, Event.Status.DRAFT)
+> backend\events\tests.py:1654:        self.assertEqual(event.reviewed_by, self.staff)
+> backend\events\tests.py:1655:        self.assertIsNotNone(event.reviewed_at)
+  backend\events\tests.py:1656:        self.assertEqual(
+> backend\events\tests.py:1657:            event.review_notes,
+  backend\events\tests.py:1658:            "Insufficient event information.",
+  backend\events\tests.py:1659:        )
+> backend\events\tests.py:1660:        self.assertEqual(event.review_category, Event.RejectionCategory.INCOMPLETE)
+  backend\events\tests.py:1661:        self.assertTrue(
+> backend\events\tests.py:1662:            EventModerationReview.objects.filter(
+  backend\events\tests.py:1663:                event=event,
+> backend\events\tests.py:1664:                reviewer=self.staff,
+> backend\events\tests.py:1665:                decision=EventModerationReview.Decision.REJECTED,
+> backend\events\tests.py:1666:                review_category=Event.RejectionCategory.INCOMPLETE,
+> backend\events\tests.py:1667:                review_notes="Insufficient event information.",
+  backend\events\tests.py:1668:            ).exists()
+  backend\events\tests.py:1669:        )
+  backend\events\tests.py:1670:
+> backend\events\tests.py:1671:    def test_terminal_events_cannot_be_approved_or_rejected(self):
+  backend\events\tests.py:1672:        terminal_statuses = [
+> backend\events\tests.py:1673:            Event.Status.CANCELLED,
+  backend\events\tests.py:1674:            Event.Status.COMPLETED,
+> backend\events\tests.py:1675:            Event.Status.ARCHIVED,
+  backend\events\tests.py:1676:        ]
+  backend\events\tests.py:1677:
+> backend\events\tests.py:1678:        decisions = ["approve", "reject"]
+  backend\events\tests.py:1679:
+  backend\events\tests.py:1680:        self.authenticate(self.staff)
+  backend\events\tests.py:1681:
+  backend\events\tests.py:1686:                        title=f"{status.title()} Event",
+  backend\events\tests.py:1687:                        status=status,
+> backend\events\tests.py:1688:                        moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1689:                    )
+  backend\events\tests.py:1690:
+  backend\events\tests.py:1691:                    payload = {"decision": decision}
+  backend\events\tests.py:1692:
+> backend\events\tests.py:1693:                    if decision == "reject":
+  backend\events\tests.py:1694:                        payload.update({
+> backend\events\tests.py:1695:                            "review_category": Event.RejectionCategory.INCOMPLETE,
+> backend\events\tests.py:1696:                            "review_notes": (
+> backend\events\tests.py:1697:                                "Event cannot be rejected through this workflow."
+  backend\events\tests.py:1698:                            ),
+  backend\events\tests.py:1699:                        })
+  backend\events\tests.py:1700:
+  backend\events\tests.py:1701:                    response = self.client.post(
+> backend\events\tests.py:1702:                        f"/api/events/moderation/{event.id}/review/",
+  backend\events\tests.py:1703:                        payload,
+  backend\events\tests.py:1704:                        format="json",
+  backend\events\tests.py:1705:                    )
+  backend\events\tests.py:1711:                    self.assertEqual(event.status, status)
+  backend\events\tests.py:1712:                    self.assertEqual(
+> backend\events\tests.py:1713:                        event.moderation_status,
+> backend\events\tests.py:1714:                        Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1715:                    )
+  backend\events\tests.py:1716:                    self.assertEqual(
+> backend\events\tests.py:1717:                        EventModerationReview.objects.filter(
+  backend\events\tests.py:1718:                            event=event
+  backend\events\tests.py:1719:                        ).count(),
+  backend\events\tests.py:1720:                        0,
+  backend\events\tests.py:1721:                    )
+  backend\events\tests.py:1722:
+> backend\events\tests.py:1723:    def test_rejection_requires_review_reason(self):
+  backend\events\tests.py:1724:        event = self.create_event(
+  backend\events\tests.py:1725:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1726:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1727:        )
+  backend\events\tests.py:1728:
+  backend\events\tests.py:1729:        self.authenticate(self.staff)
+  backend\events\tests.py:1730:
+  backend\events\tests.py:1731:        response = self.client.post(
+> backend\events\tests.py:1732:            f"/api/events/moderation/{event.id}/review/",
+  backend\events\tests.py:1733:            {
+> backend\events\tests.py:1734:                "decision": "reject",
+> backend\events\tests.py:1735:                "review_notes": "",
+  backend\events\tests.py:1736:            },
+  backend\events\tests.py:1737:            format="json",
+  backend\events\tests.py:1738:        )
+  backend\events\tests.py:1743:
+  backend\events\tests.py:1744:        self.assertEqual(
+> backend\events\tests.py:1745:            event.moderation_status,
+> backend\events\tests.py:1746:            Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1747:        )
+  backend\events\tests.py:1748:
+> backend\events\tests.py:1749:    def test_rejection_requires_category_and_explanatory_comment(self):
+  backend\events\tests.py:1750:        event = self.create_event(
+  backend\events\tests.py:1751:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1752:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1753:        )
+  backend\events\tests.py:1754:        self.authenticate(self.staff)
+  backend\events\tests.py:1755:        response = self.client.post(
+> backend\events\tests.py:1756:            f"/api/events/moderation/{event.id}/review/",
+> backend\events\tests.py:1757:            {"decision": "reject", "review_category": Event.RejectionCategory.DUPLICATE},
+  backend\events\tests.py:1758:            format="json",
+  backend\events\tests.py:1759:        )
+  backend\events\tests.py:1760:        self.assertEqual(response.status_code, 400)
+> backend\events\tests.py:1761:        self.assertIn("review_notes", response.data)
+> backend\events\tests.py:1762:        self.assertEqual(event.moderation_history.count(), 0)
+  backend\events\tests.py:1763:
+> backend\events\tests.py:1764:    def test_moderation_queue_can_filter_by_hub_and_submission_date(self):
+  backend\events\tests.py:1765:        pending = self.create_event(
+  backend\events\tests.py:1766:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1767:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1768:        )
+  backend\events\tests.py:1769:        self.authenticate(self.staff)
+  backend\events\tests.py:1770:        response = self.client.get(
+> backend\events\tests.py:1771:            f"/api/events/moderation/?hub={self.hub.name}&submitted_after={(timezone.now() - timedelta(days=1)).date()}"
+  backend\events\tests.py:1772:        )
+  backend\events\tests.py:1773:        self.assertEqual(response.status_code, 200)
+  backend\events\tests.py:1774:        self.assertEqual(response.data["count"], 1)
+  backend\events\tests.py:1775:        self.assertEqual(response.data["results"][0]["id"], str(pending.id))
+  backend\events\tests.py:1776:
+> backend\events\tests.py:1777:    def test_non_staff_cannot_review_event(self):
+  backend\events\tests.py:1778:        event = self.create_event(
+  backend\events\tests.py:1779:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1780:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1781:        )
+  backend\events\tests.py:1782:
+  backend\events\tests.py:1783:        self.authenticate(self.owner)
+  backend\events\tests.py:1784:
+  backend\events\tests.py:1785:        response = self.client.post(
+> backend\events\tests.py:1786:            f"/api/events/moderation/{event.id}/review/",
+  backend\events\tests.py:1787:            {
+> backend\events\tests.py:1788:                "decision": "approve",
+  backend\events\tests.py:1789:            },
+  backend\events\tests.py:1790:            format="json",
+  backend\events\tests.py:1791:        )
+  backend\events\tests.py:1796:
+  backend\events\tests.py:1797:        self.assertEqual(
+> backend\events\tests.py:1798:            event.moderation_status,
+> backend\events\tests.py:1799:            Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1800:        )
+  backend\events\tests.py:1801:
+> backend\events\tests.py:1802:    def test_already_reviewed_event_cannot_be_reviewed_again(self):
+  backend\events\tests.py:1803:        event = self.create_event(
+  backend\events\tests.py:1804:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1805:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1806:        )
+  backend\events\tests.py:1807:
+  backend\events\tests.py:1808:        self.authenticate(self.staff)
+  backend\events\tests.py:1809:
+  backend\events\tests.py:1810:        first_response = self.client.post(
+> backend\events\tests.py:1811:            f"/api/events/moderation/{event.id}/review/",
+  backend\events\tests.py:1812:            {
+> backend\events\tests.py:1813:                "decision": "approve",
+  backend\events\tests.py:1814:            },
+  backend\events\tests.py:1815:            format="json",
+  backend\events\tests.py:1816:        )
+  backend\events\tests.py:1819:
+  backend\events\tests.py:1820:        second_response = self.client.post(
+> backend\events\tests.py:1821:            f"/api/events/moderation/{event.id}/review/",
+  backend\events\tests.py:1822:            {
+> backend\events\tests.py:1823:                "decision": "reject",
+> backend\events\tests.py:1824:                "review_category": Event.RejectionCategory.INCOMPLETE,
+> backend\events\tests.py:1825:                "review_notes": "Trying to reverse the decision.",
+  backend\events\tests.py:1826:            },
+  backend\events\tests.py:1827:            format="json",
+  backend\events\tests.py:1828:        )
+  backend\events\tests.py:1833:
+  backend\events\tests.py:1834:        self.assertEqual(
+> backend\events\tests.py:1835:            event.moderation_status,
+> backend\events\tests.py:1836:            Event.ModerationStatus.APPROVED,
+  backend\events\tests.py:1837:        )
+  backend\events\tests.py:1838:        self.assertEqual(event.status, Event.Status.PUBLISHED)
+  backend\events\tests.py:1839:
+  backend\events\tests.py:1846:            title="Pending Event",
+  backend\events\tests.py:1847:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1848:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:1849:        )
+  backend\events\tests.py:1850:
+  backend\events\tests.py:1851:        self.create_event(
+> backend\events\tests.py:1852:            title="Rejected Event",
+  backend\events\tests.py:1853:            status=Event.Status.DRAFT,
+> backend\events\tests.py:1854:            moderation_status=Event.ModerationStatus.REJECTED,
+> backend\events\tests.py:1855:            reviewed_by=self.staff,
+> backend\events\tests.py:1856:            reviewed_at=timezone.now(),
+> backend\events\tests.py:1857:            review_notes="Needs changes",
+  backend\events\tests.py:1858:        )
+> backend\events\tests.py:1859:        rejected_event = Event.objects.get(title="Rejected Event")
+> backend\events\tests.py:1860:        EventModerationReview.objects.create(
+> backend\events\tests.py:1861:            event=rejected_event,
+> backend\events\tests.py:1862:            reviewer=self.staff,
+> backend\events\tests.py:1863:            decision=EventModerationReview.Decision.REJECTED,
+> backend\events\tests.py:1864:            review_notes="Needs changes",
+  backend\events\tests.py:1865:        )
+  backend\events\tests.py:1866:
+  backend\events\tests.py:1867:        self.create_event(title="Published Event")
+  backend\events\tests.py:1880:        self.assertEqual(len(results), 3)
+  backend\events\tests.py:1881:
+> backend\events\tests.py:1882:        rejected_event = next(
+  backend\events\tests.py:1883:            event for event in results
+> backend\events\tests.py:1884:            if event["title"] == "Rejected Event"
+  backend\events\tests.py:1885:        )
+  backend\events\tests.py:1886:
+  backend\events\tests.py:1887:        self.assertEqual(
+> backend\events\tests.py:1888:            rejected_event["review_notes"],
+  backend\events\tests.py:1889:            "Needs changes",
+  backend\events\tests.py:1890:        )
+> backend\events\tests.py:1891:        self.assertEqual(len(rejected_event["moderation_history"]), 1)
+  backend\events\tests.py:1892:        self.assertEqual(
+> backend\events\tests.py:1893:            rejected_event["moderation_history"][0]["reviewer_username"],
+  backend\events\tests.py:1894:            self.staff.username,
+  backend\events\tests.py:1895:        )
+  backend\events\tests.py:1896:
+  backend\events\tests.py:1979:
+  backend\events\tests.py:1980:    # --------------------------------------------------
+> backend\events\tests.py:1981:    # EVENT MODIFICATION AND MODERATION RESET TESTS
+  backend\events\tests.py:1982:    # --------------------------------------------------
+  backend\events\tests.py:1983:
+> backend\events\tests.py:1984:    def test_editing_approved_event_resets_moderation(self):
+  backend\events\tests.py:1985:        event = self.create_event(
+  backend\events\tests.py:1986:            status=Event.Status.PUBLISHED,
+> backend\events\tests.py:1987:            moderation_status=Event.ModerationStatus.APPROVED,
+> backend\events\tests.py:1988:            reviewed_by=self.staff,
+> backend\events\tests.py:1989:            reviewed_at=timezone.now(),
+> backend\events\tests.py:1990:            review_notes="Approved",
+  backend\events\tests.py:1991:        )
+> backend\events\tests.py:1992:        EventModerationReview.objects.create(
+  backend\events\tests.py:1993:            event=event,
+> backend\events\tests.py:1994:            reviewer=self.staff,
+> backend\events\tests.py:1995:            decision=EventModerationReview.Decision.APPROVED,
+> backend\events\tests.py:1996:            review_notes="Approved",
+  backend\events\tests.py:1997:        )
+  backend\events\tests.py:1998:
+  backend\events\tests.py:1999:        self.authenticate(self.owner)
+  backend\events\tests.py:2001:        response = self.client.patch(
+  backend\events\tests.py:2002:            f"/api/events/manage/{event.id}/",
+> backend\events\tests.py:2003:            {"title": "Updated Approved Event"},
+  backend\events\tests.py:2004:            format="json",
+  backend\events\tests.py:2005:        )
+  backend\events\tests.py:2006:
+  backend\events\tests.py:2011:        self.assertEqual(event.status, Event.Status.DRAFT)
+  backend\events\tests.py:2012:        self.assertEqual(
+> backend\events\tests.py:2013:            event.moderation_status,
+> backend\events\tests.py:2014:            Event.ModerationStatus.PENDING,
+  backend\events\tests.py:2015:        )
+> backend\events\tests.py:2016:        self.assertEqual(event.reviewed_by, self.staff)
+> backend\events\tests.py:2017:        self.assertIsNotNone(event.reviewed_at)
+> backend\events\tests.py:2018:        self.assertEqual(event.review_notes, "Approved")
+> backend\events\tests.py:2019:        self.assertEqual(event.moderation_history.count(), 1)
+  backend\events\tests.py:2020:        self.assertTrue(Notification.objects.filter(
+  backend\events\tests.py:2021:            recipient=self.editor,
+  backend\events\tests.py:2022:            event=event,
+  backend\events\tests.py:2024:        ).exists())
+  backend\events\tests.py:2025:
+> backend\events\tests.py:2026:    def test_editing_rejected_event_resubmits_for_moderation(self):
+  backend\events\tests.py:2027:        event = self.create_event(
+  backend\events\tests.py:2028:            status=Event.Status.DRAFT,
+> backend\events\tests.py:2029:            moderation_status=Event.ModerationStatus.REJECTED,
+> backend\events\tests.py:2030:            reviewed_by=self.staff,
+> backend\events\tests.py:2031:            reviewed_at=timezone.now(),
+> backend\events\tests.py:2032:            review_notes="Please correct the event details.",
+  backend\events\tests.py:2033:        )
+> backend\events\tests.py:2034:        EventModerationReview.objects.create(
+  backend\events\tests.py:2035:            event=event,
+> backend\events\tests.py:2036:            reviewer=self.staff,
+> backend\events\tests.py:2037:            decision=EventModerationReview.Decision.REJECTED,
+> backend\events\tests.py:2038:            review_notes="Please correct the event details.",
+  backend\events\tests.py:2039:        )
+  backend\events\tests.py:2040:
+  backend\events\tests.py:2041:        self.authenticate(self.owner)
+  backend\events\tests.py:2053:        self.assertEqual(event.status, Event.Status.DRAFT)
+  backend\events\tests.py:2054:        self.assertEqual(
+> backend\events\tests.py:2055:            event.moderation_status,
+> backend\events\tests.py:2056:            Event.ModerationStatus.PENDING,
+  backend\events\tests.py:2057:        )
+> backend\events\tests.py:2058:        self.assertEqual(event.reviewed_by, self.staff)
+> backend\events\tests.py:2059:        self.assertIsNotNone(event.reviewed_at)
+> backend\events\tests.py:2060:        self.assertEqual(event.review_notes, "Please correct the event details.")
+> backend\events\tests.py:2061:        self.assertEqual(event.moderation_history.count(), 1)
+  backend\events\tests.py:2062:
+> backend\events\tests.py:2063:    def test_edit_then_reapprove_keeps_both_moderation_decisions(self):
+  backend\events\tests.py:2064:        event = self.create_event(
+  backend\events\tests.py:2065:            status=Event.Status.PUBLISHED,
+> backend\events\tests.py:2066:            moderation_status=Event.ModerationStatus.APPROVED,
+> backend\events\tests.py:2067:            reviewed_by=self.staff,
+> backend\events\tests.py:2068:            reviewed_at=timezone.now(),
+> backend\events\tests.py:2069:            review_notes="First approval",
+  backend\events\tests.py:2070:        )
+> backend\events\tests.py:2071:        EventModerationReview.objects.create(
+  backend\events\tests.py:2072:            event=event,
+> backend\events\tests.py:2073:            reviewer=self.staff,
+> backend\events\tests.py:2074:            decision=EventModerationReview.Decision.APPROVED,
+> backend\events\tests.py:2075:            review_notes="First approval",
+  backend\events\tests.py:2076:        )
+  backend\events\tests.py:2077:
+  backend\events\tests.py:2078:        self.authenticate(self.owner)
+  backend\events\tests.py:2083:        )
+  backend\events\tests.py:2084:        self.assertEqual(update_response.status_code, 200)
+> backend\events\tests.py:2085:        self.assertEqual(update_response.data["moderation_status"], "pending")
+> backend\events\tests.py:2086:        self.assertEqual(len(update_response.data["moderation_history"]), 1)
+  backend\events\tests.py:2087:
+  backend\events\tests.py:2088:        self.authenticate(self.staff)
+> backend\events\tests.py:2089:        review_response = self.client.post(
+> backend\events\tests.py:2090:            f"/api/events/moderation/{event.id}/review/",
+> backend\events\tests.py:2091:            {"decision": "approve", "review_notes": "Updated details checked."},
+  backend\events\tests.py:2092:            format="json",
+  backend\events\tests.py:2093:        )
+> backend\events\tests.py:2094:        self.assertEqual(review_response.status_code, 200)
+  backend\events\tests.py:2095:        event.refresh_from_db()
+> backend\events\tests.py:2096:        self.assertEqual(event.moderation_status, Event.ModerationStatus.APPROVED)
+> backend\events\tests.py:2097:        self.assertEqual(event.moderation_history.count(), 2)
+  backend\events\tests.py:2098:
+  backend\events\tests.py:2099:    def test_hub_manager_cannot_publish_event_through_update_api(self):
+  backend\events\tests.py:2100:        event = self.create_event(
+  backend\events\tests.py:2101:            status=Event.Status.DRAFT,
+> backend\events\tests.py:2102:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:2103:        )
+  backend\events\tests.py:2104:        self.authenticate(self.owner)
+  backend\events\tests.py:2105:
+  backend\events\tests.py:2107:            f"/api/events/manage/{event.id}/",
+  backend\events\tests.py:2108:            {
+> backend\events\tests.py:2109:                "title": "Attempt to bypass moderation",
+  backend\events\tests.py:2110:                "status": Event.Status.PUBLISHED,
+> backend\events\tests.py:2111:                "moderation_status": Event.ModerationStatus.APPROVED,
+  backend\events\tests.py:2112:            },
+  backend\events\tests.py:2113:            format="json",
+  backend\events\tests.py:2114:        )
+  backend\events\tests.py:2117:        event.refresh_from_db()
+  backend\events\tests.py:2118:        self.assertEqual(event.status, Event.Status.DRAFT)
+> backend\events\tests.py:2119:        self.assertEqual(event.moderation_status, Event.ModerationStatus.PENDING)
+  backend\events\tests.py:2120:
+  backend\events\tests.py:2121:    def test_editing_pending_event_keeps_it_pending(self):
+  backend\events\tests.py:2122:        event = self.create_event(
+  backend\events\tests.py:2123:            status=Event.Status.DRAFT,
+> backend\events\tests.py:2124:            moderation_status=Event.ModerationStatus.PENDING,
+  backend\events\tests.py:2125:        )
+  backend\events\tests.py:2126:
+  backend\events\tests.py:2127:        self.authenticate(self.owner)
+  backend\events\tests.py:2139:        self.assertEqual(event.status, Event.Status.DRAFT)
+  backend\events\tests.py:2140:        self.assertEqual(
+> backend\events\tests.py:2141:            event.moderation_status,
+> backend\events\tests.py:2142:            Event.ModerationStatus.PENDING,
+  backend\events\tests.py:2143:        )
+  backend\events\tests.py:2144:
+> backend\events\tests.py:2145:    def test_replacing_cover_image_on_approved_event_resubmits_for_moderation(self):
+  backend\events\tests.py:2146:        event = self.create_event(
+  backend\events\tests.py:2147:            status=Event.Status.PUBLISHED,
+> backend\events\tests.py:2148:            moderation_status=Event.ModerationStatus.APPROVED,
+  backend\events\tests.py:2149:            cover_image_url="https://example.com/old.jpg",
+  backend\events\tests.py:2150:        )
+  backend\events\tests.py:2151:        self.authenticate(self.owner)
+  backend\events\tests.py:2160:        event.refresh_from_db()
+  backend\events\tests.py:2161:        self.assertEqual(event.cover_image_url, "https://example.com/new.jpg")
+> backend\events\tests.py:2162:        self.assertEqual(event.moderation_status, Event.ModerationStatus.PENDING)
+  backend\events\tests.py:2163:        self.assertEqual(event.status, Event.Status.DRAFT)
+  backend\events\tests.py:2164:
+  backend\events\tests.py:2165:    # --------------------------------------------------
+> backend\events\tests.py:2166:    # EVENT CANCELLATION TESTS
+  backend\events\tests.py:2167:    # --------------------------------------------------
+  backend\events\tests.py:2168:
+  backend\events\tests.py:2169:    
+  backend\events\tests.py:2170:    # --------------------------------------------------
+> backend\events\tests.py:2171:    # EVENT CANCELLATION TESTS
+  backend\events\tests.py:2172:    # --------------------------------------------------
+  backend\events\tests.py:2173:
+> backend\events\tests.py:2174:    def test_owner_can_cancel_published_event(self):
+  backend\events\tests.py:2175:        event = self.create_event(
+  backend\events\tests.py:2176:            status=Event.Status.PUBLISHED,
+> backend\events\tests.py:2177:            moderation_status=Event.ModerationStatus.APPROVED,
+  backend\events\tests.py:2178:        )
+  backend\events\tests.py:2179:
+  backend\events\tests.py:2180:        self.authenticate(self.owner)
+  backend\events\tests.py:2181:
+  backend\events\tests.py:2182:        response = self.client.post(
+> backend\events\tests.py:2183:            f"/api/events/manage/{event.id}/cancel/",
+  backend\events\tests.py:2184:            {"reason": "The venue is unavailable."},
+  backend\events\tests.py:2185:            format="json",
+  backend\events\tests.py:2186:        )
+  backend\events\tests.py:2190:        event.refresh_from_db()
+  backend\events\tests.py:2191:
+> backend\events\tests.py:2192:        self.assertEqual(event.status, Event.Status.CANCELLED)
+  backend\events\tests.py:2193:        self.assertEqual(
+> backend\events\tests.py:2194:            event.cancellation_reason,
+  backend\events\tests.py:2195:            "The venue is unavailable.",
+  backend\events\tests.py:2196:        )
+> backend\events\tests.py:2197:        self.assertIsNotNone(event.cancelled_at)
+> backend\events\tests.py:2198:        self.assertEqual(event.cancelled_by, self.owner)
+  backend\events\tests.py:2199:
+  backend\events\tests.py:2200:        self.assertEqual(
+  backend\events\tests.py:2201:            Notification.objects.filter(
+  backend\events\tests.py:2202:                recipient=self.editor,
+  backend\events\tests.py:2203:                event=event,
+> backend\events\tests.py:2204:                verb=Notification.Verb.EVENT_CANCELLED,
+  backend\events\tests.py:2205:            ).count(),
+  backend\events\tests.py:2206:            1,
+  backend\events\tests.py:2207:        )
+  backend\events\tests.py:2208:
+> backend\events\tests.py:2209:    def test_cancellation_requires_a_reason(self):
+  backend\events\tests.py:2210:        event = self.create_event()
+  backend\events\tests.py:2211:
+  backend\events\tests.py:2212:        self.authenticate(self.owner)
+  backend\events\tests.py:2213:
+  backend\events\tests.py:2214:        response = self.client.post(
+> backend\events\tests.py:2215:            f"/api/events/manage/{event.id}/cancel/",
+  backend\events\tests.py:2216:            {"reason": "   "},
+  backend\events\tests.py:2217:            format="json",
+  backend\events\tests.py:2218:        )
+  backend\events\tests.py:2223:        event.refresh_from_db()
+  backend\events\tests.py:2224:        self.assertEqual(event.status, Event.Status.PUBLISHED)
+> backend\events\tests.py:2225:        self.assertIsNone(event.cancelled_at)
+  backend\events\tests.py:2226:
+> backend\events\tests.py:2227:    def test_cancellation_reason_cannot_exceed_1000_characters(self):
+  backend\events\tests.py:2228:        event = self.create_event()
+  backend\events\tests.py:2229:        self.authenticate(self.owner)
+  backend\events\tests.py:2230:
+  backend\events\tests.py:2231:        response = self.client.post(
+> backend\events\tests.py:2232:            f"/api/events/manage/{event.id}/cancel/",
+  backend\events\tests.py:2233:            {"reason": "x" * 1001},
+  backend\events\tests.py:2234:            format="json",
+  backend\events\tests.py:2235:        )
+  backend\events\tests.py:2241:        self.assertEqual(event.status, Event.Status.PUBLISHED)
+  backend\events\tests.py:2242:
+> backend\events\tests.py:2243:    def test_only_actual_hub_owner_can_cancel_event(self):
+  backend\events\tests.py:2244:        event = self.create_event()
+  backend\events\tests.py:2245:
+  backend\events\tests.py:2246:        self.authenticate(self.editor)
+  backend\events\tests.py:2247:
+  backend\events\tests.py:2248:        response = self.client.post(
+> backend\events\tests.py:2249:            f"/api/events/manage/{event.id}/cancel/",
+> backend\events\tests.py:2250:            {"reason": "Cancellation test."},
+  backend\events\tests.py:2251:            format="json",
+  backend\events\tests.py:2252:        )
+  backend\events\tests.py:2253:
+  backend\events\tests.py:2257:        self.assertEqual(event.status, Event.Status.PUBLISHED)
+  backend\events\tests.py:2258:
+> backend\events\tests.py:2259:    def test_member_cannot_cancel_published_event(self):
+  backend\events\tests.py:2260:        event = self.create_event()
+  backend\events\tests.py:2261:
+  backend\events\tests.py:2262:        self.authenticate(self.member)
+  backend\events\tests.py:2263:
+  backend\events\tests.py:2264:        response = self.client.post(
+> backend\events\tests.py:2265:            f"/api/events/manage/{event.id}/cancel/",
+> backend\events\tests.py:2266:            {"reason": "Cancellation test."},
+  backend\events\tests.py:2267:            format="json",
+  backend\events\tests.py:2268:        )
+  backend\events\tests.py:2269:
+  backend\events\tests.py:2273:        self.assertEqual(event.status, Event.Status.PUBLISHED)
+  backend\events\tests.py:2274:
+> backend\events\tests.py:2275:    def test_event_that_has_already_started_cannot_be_cancelled(self):
+  backend\events\tests.py:2276:        event = self.create_event(
+  backend\events\tests.py:2277:            starts_at=timezone.now() - timedelta(minutes=5),
+  backend\events\tests.py:2278:            ends_at=timezone.now() + timedelta(hours=2),
+  backend\events\tests.py:2282:
+  backend\events\tests.py:2283:        response = self.client.post(
+> backend\events\tests.py:2284:            f"/api/events/manage/{event.id}/cancel/",
+  backend\events\tests.py:2285:            {"reason": "The event has already started."},
+  backend\events\tests.py:2286:            format="json",
+  backend\events\tests.py:2287:        )
+  backend\events\tests.py:2292:        self.assertEqual(event.status, Event.Status.PUBLISHED)
+  backend\events\tests.py:2293:
+> backend\events\tests.py:2294:    def test_completed_event_cannot_be_cancelled(self):
+  backend\events\tests.py:2295:        event = self.create_event(
+  backend\events\tests.py:2296:            status=Event.Status.COMPLETED,
+  backend\events\tests.py:2297:        )
+  backend\events\tests.py:2300:
+  backend\events\tests.py:2301:        response = self.client.post(
+> backend\events\tests.py:2302:            f"/api/events/manage/{event.id}/cancel/",
+> backend\events\tests.py:2303:            {"reason": "Cancellation test."},
+  backend\events\tests.py:2304:            format="json",
+  backend\events\tests.py:2305:        )
+  backend\events\tests.py:2306:
+  backend\events\tests.py:2310:        self.assertEqual(event.status, Event.Status.COMPLETED)
+  backend\events\tests.py:2311:
+> backend\events\tests.py:2312:    def test_event_without_start_time_cannot_be_cancelled(self):
+  backend\events\tests.py:2313:        event = self.create_event(starts_at=None)
+  backend\events\tests.py:2314:
+  backend\events\tests.py:2315:        self.authenticate(self.owner)
+  backend\events\tests.py:2316:
+  backend\events\tests.py:2317:        response = self.client.post(
+> backend\events\tests.py:2318:            f"/api/events/manage/{event.id}/cancel/",
+> backend\events\tests.py:2319:            {"reason": "Cancellation test."},
+  backend\events\tests.py:2320:            format="json",
+  backend\events\tests.py:2321:        )
+  backend\events\tests.py:2322:
+  backend\events\tests.py:2326:        self.assertEqual(event.status, Event.Status.PUBLISHED)
+  backend\events\tests.py:2327:
+> backend\events\tests.py:2328:    def test_already_cancelled_event_cannot_be_cancelled_again(self):
+  backend\events\tests.py:2329:        event = self.create_event(
+> backend\events\tests.py:2330:            status=Event.Status.CANCELLED,
+> backend\events\tests.py:2331:            cancellation_reason="Previously cancelled.",
+> backend\events\tests.py:2332:            cancelled_at=timezone.now(),
+> backend\events\tests.py:2333:            cancelled_by=self.owner,
+  backend\events\tests.py:2334:        )
+  backend\events\tests.py:2335:
+  backend\events\tests.py:2336:        self.authenticate(self.owner)
+  backend\events\tests.py:2337:
+  backend\events\tests.py:2338:        response = self.client.post(
+> backend\events\tests.py:2339:            f"/api/events/manage/{event.id}/cancel/",
+> backend\events\tests.py:2340:            {"reason": "Another cancellation attempt."},
+  backend\events\tests.py:2341:            format="json",
+  backend\events\tests.py:2342:        )
+  backend\events\tests.py:2343:
+  backend\events\tests.py:2346:        event.refresh_from_db()
+  backend\events\tests.py:2347:        self.assertEqual(
+> backend\events\tests.py:2348:            event.cancellation_reason,
+> backend\events\tests.py:2349:            "Previously cancelled.",
+  backend\events\tests.py:2350:        )
+  backend\events\tests.py:2351:
+> backend\events\tests.py:2352:    def test_cancellation_notifies_registered_users_but_not_cancelled_registrations(self):
+  backend\events\tests.py:2353:        active_user = self.create_user("active_attendee")
+  backend\events\tests.py:2354:        withdrawn_user = self.create_user("withdrawn_attendee")
+  backend\events\tests.py:2355:
+  backend\events\tests.py:2365:            event=event,
+  backend\events\tests.py:2366:            user=withdrawn_user,
+> backend\events\tests.py:2367:            status=EventRegistration.Status.CANCELLED,
+  backend\events\tests.py:2368:        )
+  backend\events\tests.py:2369:
+  backend\events\tests.py:2370:        self.authenticate(self.owner)
+  backend\events\tests.py:2371:
+  backend\events\tests.py:2372:        response = self.client.post(
+> backend\events\tests.py:2373:            f"/api/events/manage/{event.id}/cancel/",
+  backend\events\tests.py:2374:            {"reason": "The event has been postponed indefinitely."},
+  backend\events\tests.py:2375:            format="json",
+  backend\events\tests.py:2376:        )
+  backend\events\tests.py:2382:                recipient=active_user,
+  backend\events\tests.py:2383:                event=event,
+> backend\events\tests.py:2384:                verb=Notification.Verb.EVENT_CANCELLED,
+  backend\events\tests.py:2385:            ).count(),
+  backend\events\tests.py:2386:            1,
+  backend\events\tests.py:2387:        )
+  backend\events\tests.py:2391:                recipient=withdrawn_user,
+  backend\events\tests.py:2392:                event=event,
+> backend\events\tests.py:2393:                verb=Notification.Verb.EVENT_CANCELLED,
+  backend\events\tests.py:2394:            ).count(),
+  backend\events\tests.py:2395:            0,
+  backend\events\tests.py:2396:        )
+  backend\events\tests.py:2397:
+> backend\events\tests.py:2398:    def test_cancellation_notifies_vibe_and_moment_authors(self):
+  backend\events\tests.py:2399:        vibe_author = self.create_user("vibe_author")
+  backend\events\tests.py:2400:        moment_author = self.create_user("moment_author")
+  backend\events\tests.py:2401:
+  backend\events\tests.py:2418:
+  backend\events\tests.py:2419:        response = self.client.post(
+> backend\events\tests.py:2420:            f"/api/events/manage/{event.id}/cancel/",
+> backend\events\tests.py:2421:            {"reason": "The event has been cancelled."},
+  backend\events\tests.py:2422:            format="json",
+  backend\events\tests.py:2423:        )
+  backend\events\tests.py:2424:
+  backend\events\tests.py:2430:                    recipient=recipient,
+  backend\events\tests.py:2431:                    event=event,
+> backend\events\tests.py:2432:                    verb=Notification.Verb.EVENT_CANCELLED,
+  backend\events\tests.py:2433:                ).count(),
+  backend\events\tests.py:2434:                1,
+  backend\events\tests.py:2435:            )
+  backend\events\tests.py:2436:
+> backend\events\tests.py:2437:        # Cancellation must preserve the associated content.
+  backend\events\tests.py:2438:        self.assertTrue(Vibe.objects.filter(pk=vibe.pk, event=event).exists())
+  backend\events\tests.py:2439:        self.assertTrue(Moment.objects.filter(pk=moment.pk, event=event).exists())
+  backend\events\tests.py:2440:
+  backend\events\tests.py:2464:
+  backend\events\tests.py:2465:        response = self.client.post(
+> backend\events\tests.py:2466:            f"/api/events/manage/{event.id}/cancel/",
+  backend\events\tests.py:2467:            {"reason": "The event cannot take place."},
+  backend\events\tests.py:2468:            format="json",
+  backend\events\tests.py:2469:        )
+  backend\events\tests.py:2475:                recipient=attendee,
+  backend\events\tests.py:2476:                event=event,
+> backend\events\tests.py:2477:                verb=Notification.Verb.EVENT_CANCELLED,
+  backend\events\tests.py:2478:            ).count(),
+  backend\events\tests.py:2479:            1,
+  backend\events\tests.py:2480:        )
+  backend\events\tests.py:2481:
+> backend\events\tests.py:2482:    def test_cancellation_respects_explicit_notification_preferences(self):
+  backend\events\tests.py:2483:        opted_out_user = self.create_user("opted_out_user")
+  backend\events\tests.py:2484:        opted_in_user = self.create_user("opted_in_user")
+  backend\events\tests.py:2485:
+  backend\events\tests.py:2486:        UserSettings.objects.create(
+  backend\events\tests.py:2487:            user=opted_out_user,
+> backend\events\tests.py:2488:            event_cancellations=False,
+  backend\events\tests.py:2489:        )
+  backend\events\tests.py:2490:
+  backend\events\tests.py:2491:        UserSettings.objects.create(
+  backend\events\tests.py:2492:            user=opted_in_user,
+> backend\events\tests.py:2493:            event_cancellations=True,
+  backend\events\tests.py:2494:            in_app_notifications=True,
+  backend\events\tests.py:2495:        )
+  backend\events\tests.py:2496:
+  backend\events\tests.py:2510:
+  backend\events\tests.py:2511:        response = self.client.post(
+> backend\events\tests.py:2512:            f"/api/events/manage/{event.id}/cancel/",
+> backend\events\tests.py:2513:            {"reason": "The event has been cancelled."},
+  backend\events\tests.py:2514:            format="json",
+  backend\events\tests.py:2515:        )
+  backend\events\tests.py:2516:
+  backend\events\tests.py:2521:                recipient=opted_out_user,
+  backend\events\tests.py:2522:                event=event,
+> backend\events\tests.py:2523:                verb=Notification.Verb.EVENT_CANCELLED,
+  backend\events\tests.py:2524:            ).exists()
+  backend\events\tests.py:2525:        )
+  backend\events\tests.py:2526:
+  backend\events\tests.py:2529:                recipient=opted_in_user,
+  backend\events\tests.py:2530:                event=event,
+> backend\events\tests.py:2531:                verb=Notification.Verb.EVENT_CANCELLED,
+  backend\events\tests.py:2532:            ).exists()
+  backend\events\tests.py:2533:        )
+  backend\events\tests.py:2534:
+> backend\events\tests.py:2535:    def test_user_without_settings_record_receives_cancellation_notification(self):
+  backend\events\tests.py:2536:        attendee = self.create_user("default_settings_attendee")
+  backend\events\tests.py:2537:        event = self.create_event()
+  backend\events\tests.py:2538:
+  backend\events\tests.py:2549:
+  backend\events\tests.py:2550:        response = self.client.post(
+> backend\events\tests.py:2551:            f"/api/events/manage/{event.id}/cancel/",
+> backend\events\tests.py:2552:            {"reason": "The event has been cancelled."},
+  backend\events\tests.py:2553:            format="json",
+  backend\events\tests.py:2554:        )
+  backend\events\tests.py:2555:
+  backend\events\tests.py:2560:                recipient=attendee,
+  backend\events\tests.py:2561:                event=event,
+> backend\events\tests.py:2562:                verb=Notification.Verb.EVENT_CANCELLED,
+  backend\events\tests.py:2563:            ).exists()
+  backend\events\tests.py:2564:        )
+  backend\events\tests.py:2565:
+> backend\events\tests.py:2566:    def test_cancellation_preserves_event_and_moderation_history(self):
+  backend\events\tests.py:2567:        event = self.create_event(
+  backend\events\tests.py:2568:            status=Event.Status.PUBLISHED,
+> backend\events\tests.py:2569:            moderation_status=Event.ModerationStatus.APPROVED,
+> backend\events\tests.py:2570:            reviewed_by=self.staff,
+> backend\events\tests.py:2571:            reviewed_at=timezone.now(),
+> backend\events\tests.py:2572:            review_notes="Event verified.",
+  backend\events\tests.py:2573:        )
+  backend\events\tests.py:2574:
+> backend\events\tests.py:2575:        review = EventModerationReview.objects.create(
+  backend\events\tests.py:2576:            event=event,
+> backend\events\tests.py:2577:            reviewer=self.staff,
+> backend\events\tests.py:2578:            decision=EventModerationReview.Decision.APPROVED,
+> backend\events\tests.py:2579:            review_notes="Event verified.",
+  backend\events\tests.py:2580:        )
+  backend\events\tests.py:2581:
+  backend\events\tests.py:2582:        self.authenticate(self.owner)
+  backend\events\tests.py:2583:
+  backend\events\tests.py:2584:        response = self.client.post(
+> backend\events\tests.py:2585:            f"/api/events/manage/{event.id}/cancel/",
+  backend\events\tests.py:2586:            {"reason": "The event organiser cannot proceed."},
+  backend\events\tests.py:2587:            format="json",
+  backend\events\tests.py:2588:        )
+  backend\events\tests.py:2593:
+  backend\events\tests.py:2594:        self.assertTrue(Event.objects.filter(pk=event.pk).exists())
+> backend\events\tests.py:2595:        self.assertEqual(event.status, Event.Status.CANCELLED)
+> backend\events\tests.py:2596:        self.assertEqual(event.moderation_status, Event.ModerationStatus.APPROVED)
+  backend\events\tests.py:2597:        self.assertTrue(
+> backend\events\tests.py:2598:            EventModerationReview.objects.filter(
+> backend\events\tests.py:2599:                pk=review.pk,
+  backend\events\tests.py:2600:                event=event,
+  backend\events\tests.py:2601:            ).exists()
+  backend\events\tests.py:2602:        )
+  backend\events\tests.py:2603:
+> backend\events\tests.py:2604:    def test_archived_event_cannot_be_edited(self):
+  backend\events\tests.py:2605:        event = self.create_event(
+> backend\events\tests.py:2606:            status=Event.Status.ARCHIVED,
+> backend\events\tests.py:2607:            moderation_status=Event.ModerationStatus.APPROVED,
+  backend\events\tests.py:2608:        )
+  backend\events\tests.py:2609:        original_title = event.title
+  backend\events\tests.py:2610:
+  backend\events\tests.py:2619:
+  backend\events\tests.py:2620:        event.refresh_from_db()
+> backend\events\tests.py:2621:        self.assertEqual(event.status, Event.Status.ARCHIVED)
+  backend\events\tests.py:2622:        self.assertEqual(event.title, original_title)
+  backend\events\tests.py:2623:
+> backend\events\tests.py:2624:    def test_suspended_event_cannot_be_edited(self):
+  backend\events\tests.py:2625:        event = self.create_event(
+  backend\events\tests.py:2626:            status=Event.Status.PUBLISHED,
+> backend\events\tests.py:2627:            moderation_status=Event.ModerationStatus.SUSPENDED,
+  backend\events\tests.py:2628:        )
+  backend\events\tests.py:2629:        original_title = event.title
+  backend\events\tests.py:2630:
+  backend\events\tests.py:2640:        event.refresh_from_db()
+  backend\events\tests.py:2641:        self.assertEqual(
+> backend\events\tests.py:2642:            event.moderation_status,
+> backend\events\tests.py:2643:            Event.ModerationStatus.SUSPENDED,
+  backend\events\tests.py:2644:        )
+  backend\events\tests.py:2645:        self.assertEqual(event.title, original_title)
+  backend\events\tests.py:2646:
+> backend\events\tests.py:2647:    def test_cancelled_event_cannot_be_edited(self):
+  backend\events\tests.py:2648:        event = self.create_event(
+> backend\events\tests.py:2649:            status=Event.Status.CANCELLED,
+> backend\events\tests.py:2650:            moderation_status=Event.ModerationStatus.APPROVED,
+  backend\events\tests.py:2651:        )
+  backend\events\tests.py:2652:
+  backend\events\tests.py:2653:        self.authenticate(self.owner)
+  backend\events\tests.py:2664:        event = self.create_event(
+  backend\events\tests.py:2665:            status=Event.Status.COMPLETED,
+> backend\events\tests.py:2666:            moderation_status=Event.ModerationStatus.APPROVED,
+  backend\events\tests.py:2667:        )
+  backend\events\tests.py:2668:
+  backend\events\tests.py:2669:        self.authenticate(self.owner)
+
+

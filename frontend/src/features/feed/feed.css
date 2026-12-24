@@ -7,6 +7,120 @@
   color: var(--byb-text);
 }
 
+/* Light theme surfaces and copy for the feed and saved posts. */
+:root[data-theme="light"] .feed-card {
+  color: var(--byb-text);
+  background: linear-gradient(145deg, #fff, #f8f5fa);
+  border-color: var(--byb-border);
+}
+
+:root[data-theme="light"] .feed-card:hover {
+  border-color: var(--byb-border-light);
+  box-shadow: var(--byb-shadow-sm);
+}
+
+:root[data-theme="light"] .feed-author-info strong,
+:root[data-theme="light"] .feed-author-info a,
+:root[data-theme="light"] .feed-event strong,
+:root[data-theme="light"] .feed-event a,
+:root[data-theme="light"] .feed-event-card-body h2,
+:root[data-theme="light"] .feed-vibe-content,
+:root[data-theme="light"] .feed-moment-content p,
+:root[data-theme="light"] .feed-comment strong {
+  color: var(--byb-text);
+}
+
+:root[data-theme="light"] .feed-author-info span,
+:root[data-theme="light"] .feed-event span,
+:root[data-theme="light"] .feed-event-details,
+:root[data-theme="light"] .feed-comment p,
+:root[data-theme="light"] .feed-comment-reply p {
+  color: var(--byb-text-secondary);
+}
+
+:root[data-theme="light"] .feed-event {
+  background: var(--byb-surface-light);
+}
+
+:root[data-theme="light"] .feed-event-card {
+  background: var(--byb-surface);
+  border-color: var(--byb-plum-border);
+}
+
+:root[data-theme="light"] .feed-event-cover-fallback {
+  color: var(--byb-muted);
+  background: var(--byb-gradient-surface);
+}
+
+:root[data-theme="light"] .feed-event-hub {
+  color: var(--byb-plum);
+}
+
+:root[data-theme="light"] .feed-event-hub:hover {
+  color: var(--byb-plum-dark);
+}
+
+:root[data-theme="light"] .feed-event-link {
+  color: var(--byb-plum-dark);
+  background: var(--byb-plum-soft);
+  border-color: var(--byb-plum-border);
+}
+
+:root[data-theme="light"] .feed-event-link:hover {
+  background: var(--byb-plum-border);
+}
+
+:root[data-theme="light"] .feed-moment-image {
+  background: var(--byb-surface-light);
+  border-color: var(--byb-border);
+}
+
+:root[data-theme="light"] .feed-content-type.type-moment {
+  color: #286bc0;
+  background: rgba(40, 107, 192, 0.08);
+  border-color: rgba(40, 107, 192, 0.2);
+}
+
+:root[data-theme="light"] .feed-content-type.type-event {
+  color: var(--byb-plum-dark);
+  background: var(--byb-plum-soft);
+  border-color: var(--byb-plum-border);
+}
+
+:root[data-theme="light"] .feed-post-actions button:hover:not(:disabled),
+:root[data-theme="light"] .feed-post-actions button.active {
+  background: var(--byb-crimson-soft);
+}
+
+:root[data-theme="light"] .feed-post-actions .feed-delete-action,
+:root[data-theme="light"] .feed-action-error {
+  color: var(--byb-danger);
+}
+
+:root[data-theme="light"] .feed-comment-form input {
+  background: var(--byb-surface);
+}
+
+:root[data-theme="light"] .feed-composer-option,
+:root[data-theme="light"] .feed-composer textarea,
+:root[data-theme="light"] .feed-composer select,
+:root[data-theme="light"] .feed-composer input[type="file"] {
+  color: var(--byb-text);
+  background: var(--byb-surface);
+}
+
+:root[data-theme="light"] .feed-composer-option.selected {
+  background: var(--byb-surface-light);
+}
+
+:root[data-theme="light"] .feed-composer textarea::placeholder {
+  color: var(--byb-muted);
+}
+
+:root[data-theme="light"] .feed-skeleton i {
+  background: linear-gradient(90deg, #eee8f2, #f8f5fa, #eee8f2);
+}
+
 /* FEED HEADER */
 
 .feed-header {

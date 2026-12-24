@@ -386,3 +386,29 @@ select:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Keep all interface copy dark whenever the light theme is active. */
+:root[data-theme="light"] body :is(
+  h1, h2, h3, h4, h5, h6, p, a, button, label, span, strong, em, b, i,
+  small, li, dt, dd, blockquote, figcaption, td, th, summary, legend,
+  option, input, textarea, select
+) {
+  color: var(--byb-text) !important;
+}
+
+:root[data-theme="light"] body :is(input, textarea)::placeholder {
+  color: var(--byb-text-secondary) !important;
+  opacity: 1;
+}
+
+:root[data-theme="light"] body [class*="eyebrow"],
+:root[data-theme="light"] body .byb-brand-name span,
+:root[data-theme="light"] body .byb-footer-logo,
+:root[data-theme="light"] body .byb-nav-item.active,
+:root[data-theme="light"] body .byb-mobile-nav-item.active {
+  color: var(--byb-crimson) !important;
+}
+
+:root[data-theme="light"] ::selection {
+  color: var(--byb-text) !important;
+}

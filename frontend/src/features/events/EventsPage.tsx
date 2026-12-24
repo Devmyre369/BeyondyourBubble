@@ -77,6 +77,35 @@ function getDocumentNavigationType() {
   return navigation?.type
 }
 
+function getEventSections(events: Event[], now = Date.now()) {
+  const happening: Event[] = []
+  const upcoming: Event[] = []
+  const ended: Event[] = []
+
+  for (const event of events) {
+    const startsAt = event.starts_at ? Date.parse(event.starts_at) : NaN
+    const endsAt = event.ends_at ? Date.parse(event.ends_at) : NaN
+
+    if (Number.isFinite(startsAt) && startsAt <= now && (!Number.isFinite(endsAt) || endsAt >= now)) {
+      happening.push(event)
+    } else if (Number.isFinite(endsAt) && endsAt < now) {
+      ended.push(event)
+    } else {
+      upcoming.push(event)
+    }
+  }
+
+  happening.sort((a, b) => Date.parse(b.starts_at ?? '') - Date.parse(a.starts_at ?? ''))
+  upcoming.sort((a, b) => Date.parse(a.starts_at ?? '') - Date.parse(b.starts_at ?? ''))
+  ended.sort((a, b) => Date.parse(b.ends_at ?? '') - Date.parse(a.ends_at ?? ''))
+
+  return [
+    { title: 'Happening', events: happening },
+    { title: 'Upcoming', events: upcoming },
+    { title: 'Ended', events: ended },
+  ].filter((section) => section.events.length > 0)
+}
+
 export default function EventsPage() {
   const location = useLocation()
   const navigationType = useNavigationType()
@@ -496,6 +525,7 @@ function EventsListing({
   const hasActiveFilters = Boolean(
     category || format,
   )
+  const eventSections = getEventSections(events)
 
   return (
     <div className="events-page">
@@ -644,11 +674,16 @@ function EventsListing({
             </div>
           ) : (
             <>
-              <div className="events-grid">
-                {events.map((event) => (
-                  <EventCard key={event.id} event={event} />
-                ))}
-              </div>
+              {eventSections.map((section) => (
+                <section className="events-date-section" key={section.title} aria-label={`${section.title} events`}>
+                  <h3 className="events-date-heading">{section.title}</h3>
+                  <div className="events-grid">
+                    {section.events.map((event) => (
+                      <EventCard key={event.id} event={event} />
+                    ))}
+                  </div>
+                </section>
+              ))}
 
               {error && (
                 <p className="events-inline-error" role="alert">

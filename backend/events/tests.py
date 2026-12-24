@@ -1668,6 +1668,58 @@ class EventDiscoveryAPITests(APITestCase):
             ).exists()
         )
 
+    def test_terminal_events_cannot_be_approved_or_rejected(self):
+        terminal_statuses = [
+            Event.Status.CANCELLED,
+            Event.Status.COMPLETED,
+            Event.Status.ARCHIVED,
+        ]
+
+        decisions = ["approve", "reject"]
+
+        self.authenticate(self.staff)
+
+        for status in terminal_statuses:
+            for decision in decisions:
+                with self.subTest(status=status, decision=decision):
+                    event = self.create_event(
+                        title=f"{status.title()} Event",
+                        status=status,
+                        moderation_status=Event.ModerationStatus.PENDING,
+                    )
+
+                    payload = {"decision": decision}
+
+                    if decision == "reject":
+                        payload.update({
+                            "review_category": Event.RejectionCategory.INCOMPLETE,
+                            "review_notes": (
+                                "Event cannot be rejected through this workflow."
+                            ),
+                        })
+
+                    response = self.client.post(
+                        f"/api/events/moderation/{event.id}/review/",
+                        payload,
+                        format="json",
+                    )
+
+                    self.assertEqual(response.status_code, 400)
+
+                    event.refresh_from_db()
+
+                    self.assertEqual(event.status, status)
+                    self.assertEqual(
+                        event.moderation_status,
+                        Event.ModerationStatus.PENDING,
+                    )
+                    self.assertEqual(
+                        EventModerationReview.objects.filter(
+                            event=event
+                        ).count(),
+                        0,
+                    )
+
     def test_rejection_requires_review_reason(self):
         event = self.create_event(
             status=Event.Status.DRAFT,
@@ -2548,6 +2600,49 @@ class EventDiscoveryAPITests(APITestCase):
                 event=event,
             ).exists()
         )
+
+    def test_archived_event_cannot_be_edited(self):
+        event = self.create_event(
+            status=Event.Status.ARCHIVED,
+            moderation_status=Event.ModerationStatus.APPROVED,
+        )
+        original_title = event.title
+
+        self.authenticate(self.owner)
+        response = self.client.patch(
+            f"/api/events/manage/{event.id}/",
+            {"title": "Attempted Update"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        event.refresh_from_db()
+        self.assertEqual(event.status, Event.Status.ARCHIVED)
+        self.assertEqual(event.title, original_title)
+
+    def test_suspended_event_cannot_be_edited(self):
+        event = self.create_event(
+            status=Event.Status.PUBLISHED,
+            moderation_status=Event.ModerationStatus.SUSPENDED,
+        )
+        original_title = event.title
+
+        self.authenticate(self.owner)
+        response = self.client.patch(
+            f"/api/events/manage/{event.id}/",
+            {"title": "Attempted Update"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        event.refresh_from_db()
+        self.assertEqual(
+            event.moderation_status,
+            Event.ModerationStatus.SUSPENDED,
+        )
+        self.assertEqual(event.title, original_title)
 
     def test_cancelled_event_cannot_be_edited(self):
         event = self.create_event(

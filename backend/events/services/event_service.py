@@ -83,7 +83,8 @@ def update_event(*, event_id, user, validated_data):
     BYB moderation again.
 
     Pending events remain pending when edited.
-    Cancelled and completed events cannot be edited.
+    Cancelled, completed, and archived events cannot be edited.
+    Suspended events cannot be edited through the normal organiser workflow.
     """
 
     event = (
@@ -107,9 +108,21 @@ def update_event(*, event_id, user, validated_data):
     if event.status in [
         Event.Status.CANCELLED,
         Event.Status.COMPLETED,
+        Event.Status.ARCHIVED,
     ]:
         raise ValidationError({
-            "status": "Cancelled or completed events cannot be edited."
+            "status": (
+                "Cancelled, completed, or archived events "
+                "cannot be edited."
+            )
+        })
+
+    if event.moderation_status == Event.ModerationStatus.SUSPENDED:
+        raise ValidationError({
+            "moderation_status": (
+                "Suspended events cannot be edited through "
+                "the normal organiser workflow."
+            )
         })
 
     for field, value in validated_data.items():

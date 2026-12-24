@@ -29,11 +29,13 @@ class Event(models.Model):
         PUBLISHED = "published", "Published"
         CANCELLED = "cancelled", "Cancelled"
         COMPLETED = "completed", "Completed"
+        ARCHIVED = "archived", "Archived"
 
     class ModerationStatus(models.TextChoices):
         PENDING = "pending", "Pending Review"
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
+        SUSPENDED = "suspended", "Suspended"
 
     class RejectionCategory(models.TextChoices):
         INCOMPLETE = "incomplete", "Incomplete information"

@@ -2,7 +2,7 @@
 import uuid
 
 from django.db import transaction
-from django.db.models import BooleanField, Exists, OuterRef, Q, Value
+from django.db.models import BooleanField, Case, Exists, IntegerField, OuterRef, Q, Value, When
 from django.utils.dateparse import parse_date
 from django.utils import timezone
 
@@ -143,7 +143,24 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
         if event_format:
             queryset = queryset.filter(format=event_format)
 
-        return queryset.order_by("starts_at", "-created_at")
+        now = timezone.now()
+        return queryset.annotate(
+            date_group=Case(
+                When(
+                    starts_at__lte=now,
+                    then=Case(
+                        When(Q(ends_at__gte=now) | Q(ends_at__isnull=True), then=Value(0)),
+                        default=Value(2),
+                        output_field=IntegerField(),
+                    ),
+                ),
+                When(starts_at__gt=now, then=Value(1)),
+                When(starts_at__isnull=True, then=Value(1)),
+                When(ends_at__lt=now, then=Value(2)),
+                default=Value(3),
+                output_field=IntegerField(),
+            )
+        ).order_by("date_group", "starts_at", "-created_at")
 
     def get_serializer_class(self):
         if self.request.method == "POST":

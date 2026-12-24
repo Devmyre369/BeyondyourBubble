@@ -1,4 +1,4 @@
-﻿
+
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -8,6 +8,7 @@ import BackButton from '../navigation/BackButton'
 import { getRouteBackFallback } from '../navigation/routeBackFallback'
 import Sidebar from './Sidebar'
 import RightSidebar from './RightSidebar'
+import SiteFooter from './SiteFooter'
 import './app-layout.css'
 
 const mobileNavigation = [
@@ -398,40 +399,7 @@ export default function AppLayout() {
           </div>
         )}
         <Outlet />
-        <footer className="byb-site-footer">
-          <div className="byb-footer-main">
-            <div className="byb-footer-brand">
-              <NavLink to="/home" className="byb-footer-logo" aria-label="BYB home">BYB</NavLink>
-              <p className="byb-footer-name">Beyond Your Bubble</p>
-              <p className="byb-footer-tagline">An event-driven social identity.</p>
-            </div>
-
-            <div className="byb-footer-links">
-              <section className="byb-footer-group" aria-labelledby="footer-explore">
-                <h2 id="footer-explore">Explore</h2>
-                <NavLink to="/events">Discover Events</NavLink>
-                <NavLink to="/clubs">Explore Clubs</NavLink>
-                <NavLink to="/home">About BYB</NavLink>
-              </section>
-              <section className="byb-footer-group" aria-labelledby="footer-community">
-                <h2 id="footer-community">Community</h2>
-                <span>Community Guidelines</span>
-                <span>Safety &amp; Reporting</span>
-                <span>Help &amp; Support</span>
-              </section>
-              <section className="byb-footer-group" aria-labelledby="footer-legal">
-                <h2 id="footer-legal">Legal</h2>
-                <span>Terms of Service</span>
-                <span>Privacy Policy</span>
-                <span>Cookie Policy</span>
-              </section>
-            </div>
-          </div>
-          <div className="byb-footer-bottom">
-            <span>© 2026 Beyond Your Bubble</span>
-            <span>A product of IQTHRON</span>
-          </div>
-        </footer>
+        <SiteFooter />
       </main>
 
       <RightSidebar />

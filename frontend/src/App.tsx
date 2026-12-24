@@ -13,6 +13,16 @@ import SignupPage from './features/auth/pages/SignupPage'
 import VerifySignupPage from './features/auth/pages/VerifySignupPage'
 import ForgotPasswordPage from './features/auth/pages/ForgotPasswordPage'
 import ResetPasswordPage from './features/auth/pages/ResetPasswordPage'
+import AboutPage from './features/information/pages/AboutPage'
+import {
+  CommunityGuidelinesPage,
+  SafetyPage,
+  HelpPage,
+  TermsPage,
+  PrivacyPage,
+  CookiesPage,
+  ContactPage,
+} from './features/information/pages/InformationPages'
 
 import ProtectedRoute from './features/auth/components/ProtectedRoute'
 import ProfileRoute from './features/profile/components/ProfileRoute'
@@ -38,6 +48,7 @@ import PublicUserProfilePage from './features/search/PublicUserProfilePage'
 import NotificationsPage from './features/notifications/NotificationsPage'
 import HandshakesPage from './features/handshakes/HandshakesPage'
 
+import PublicPageLayout from './components/layout/PublicPageLayout'
 import AppLayout from './components/layout/AppLayout'
 import BackButton from './components/navigation/BackButton'
 import { getRouteBackFallback } from './components/navigation/routeBackFallback'
@@ -192,6 +203,18 @@ export default function App() {
             path="/reset-password"
             element={<ResetPasswordPage />}
           />
+
+          {/* Public informational pages */}
+          <Route element={<PublicPageLayout />}>
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/community-guidelines" element={<CommunityGuidelinesPage />} />
+            <Route path="/safety" element={<SafetyPage />} />
+            <Route path="/help" element={<HelpPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/cookies" element={<CookiesPage />} />
+          </Route>
 
           {/* Public user profiles */}
           <Route element={<PublicProfileLayout />}>

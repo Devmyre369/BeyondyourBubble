@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import BackButton from '../../../components/navigation/BackButton'
 import { getRouteBackFallback } from '../../../components/navigation/routeBackFallback'
+import SiteFooter from '../../../components/layout/SiteFooter'
 import { useAuth } from '../../../context/AuthContext'
 import '../auth.css'
 
@@ -28,11 +29,12 @@ export default function AuthLayout({
   const showBackButton = !isProfileSetup
 
   return (
-    <main
-      className={`auth-layout ${
-        isProfileSetup ? 'auth-layout--profile-setup' : ''
-      }`}
-    >
+    <div className="auth-page-shell">
+      <main
+        className={`auth-layout ${
+          isProfileSetup ? 'auth-layout--profile-setup' : ''
+        }`}
+      >
       <section className="auth-visual">
         <div className="auth-brand">
           <img
@@ -100,10 +102,9 @@ export default function AuthLayout({
           </div>
         </div>
 
-        <footer className="auth-bottom-footer">
-          Made for the world beyond your bubble.
-        </footer>
       </section>
-    </main>
+      </main>
+      <SiteFooter />
+    </div>
   )
 }

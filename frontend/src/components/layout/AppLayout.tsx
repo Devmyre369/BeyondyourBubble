@@ -399,11 +399,10 @@ export default function AppLayout() {
         )}
         <Outlet />
         <footer className="byb-signature-idea">
-          <span className="byb-signature-idea-label">BYB SIGNATURE IDEA</span>
-          <p>
-            You don't have to be physically present to be part of an
-            experience.
-          </p>
+          <span className="byb-signature-idea-label">BYB</span>
+          <h2 className="byb-signature-idea-title">
+            YOUR WORLD IS BIGGER THAN YOUR BUBBLE.
+          </h2>
         </footer>
       </main>
 

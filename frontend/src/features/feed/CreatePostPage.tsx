@@ -36,10 +36,6 @@ export default function CreatePostPage({
   const momentFileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    setContentType(initialType ?? 'vibe')
-  }, [initialType])
-
-  useEffect(() => {
     let cancelled = false
 
     const loadEvents = async () => {

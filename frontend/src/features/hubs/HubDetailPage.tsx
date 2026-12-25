@@ -40,13 +40,27 @@ function formatCreatedAt(createdAt: string): string | null {
   }).format(date)
 }
 
-function HubDetailContent({ hub }: { hub: HubDetail }) {
-  const createdDate = formatCreatedAt(hub.created_at)
+function HubLogo({ logo, name }: { logo: string; name: string }) {
   const [logoFailed, setLogoFailed] = useState(false)
 
-  useEffect(() => {
-    setLogoFailed(false)
-  }, [hub.logo])
+  return (
+    <div className="hub-detail-logo" aria-hidden="true">
+      {logo && !logoFailed ? (
+        <img
+          src={logo}
+          alt=""
+          loading="lazy"
+          onError={() => setLogoFailed(true)}
+        />
+      ) : (
+        <span>{name.trim().charAt(0).toUpperCase() || 'C'}</span>
+      )}
+    </div>
+  )
+}
+
+function HubDetailContent({ hub }: { hub: HubDetail }) {
+  const createdDate = formatCreatedAt(hub.created_at)
 
   return (
     <article className="hub-detail-card">
@@ -69,18 +83,7 @@ function HubDetailContent({ hub }: { hub: HubDetail }) {
 
       <div className="hub-detail-body">
         <header className="hub-detail-identity">
-          <div className="hub-detail-logo" aria-hidden="true">
-            {hub.logo && !logoFailed ? (
-              <img
-                src={hub.logo}
-                alt=""
-                loading="lazy"
-                onError={() => setLogoFailed(true)}
-              />
-            ) : (
-              <span>{hub.name.trim().charAt(0).toUpperCase() || 'C'}</span>
-            )}
-          </div>
+          <HubLogo key={hub.logo} logo={hub.logo} name={hub.name} />
 
           <div className="hub-detail-heading">
             <span className="hub-detail-category">

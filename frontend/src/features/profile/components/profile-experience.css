@@ -93,12 +93,6 @@
   outline-offset: 3px;
 }
 
-.follow-count {
-  color: var(--byb-muted);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-
 .follow-error {
   max-width: 175px;
   color: var(--byb-danger);

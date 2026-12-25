@@ -801,6 +801,44 @@
   font-size: 15px;
 }
 
+.byb-space-identity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 13px 0 11px;
+}
+
+.byb-space-avatar-link {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  overflow: hidden;
+  color: var(--byb-crimson);
+  background: var(--byb-crimson-soft);
+  border: 1px solid var(--byb-crimson-border);
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.byb-space-avatar-link img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.byb-space-identity-copy h3 {
+  margin: 0 0 3px;
+}
+
+.byb-space-identity-copy > span {
+  color: var(--byb-muted);
+  font-size: 11px;
+}
+
 .byb-context-card p {
   margin: 0;
   color: var(--byb-muted);

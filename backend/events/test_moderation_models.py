@@ -335,3 +335,52 @@ class EventStateBackfillMigrationTests(TransactionTestCase):
         self.assertEqual(registration.user_username_snapshot, self.username)
         self.assertEqual(registration.user_id, Event.objects.get(pk=self.event_ids[1]).created_by_id)
 
+
+class EventLegacyLifecycleConstraintMigrationTests(TransactionTestCase):
+    migrate_from = [("events", "0014_eventregistration_user_account_deletion_compatibility")]
+    migrate_to = [("events", "0015_align_event_legacy_lifecycle_constraints")]
+
+    def setUp(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_from)
+        old_apps = executor.loader.project_state(self.migrate_from).apps
+        OldHub = old_apps.get_model("hubs", "Hub")
+        OldEvent = old_apps.get_model("events", "Event")
+        user = User.objects.create_user(
+            username="legacy-lifecycle-migration-user",
+            email="legacy-lifecycle-migration@example.com",
+            password="TestPassword123!",
+            onboarding_completed=False,
+        )
+        hub = OldHub.objects.create(
+            name="Legacy Lifecycle Club",
+            slug="legacy-lifecycle-club",
+            hub_type="community",
+            created_by_id=user.pk,
+            owner_id=user.pk,
+        )
+        event = OldEvent.objects.create(
+            organising_hub_id=hub.pk,
+            created_by_id=user.pk,
+            title="Cancelled before lifecycle compatibility migration",
+            status="cancelled",
+            moderation_status="pending",
+            publication_state="submitted",
+            lifecycle_status="active",
+        )
+        self.event_id = event.pk
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_to)
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        super().tearDown()
+
+    def test_legacy_cancelled_status_is_aligned_before_constraint(self):
+        self.assertEqual(
+            Event.objects.get(pk=self.event_id).lifecycle_status,
+            Event.LifecycleStatus.CANCELLED,
+        )
+

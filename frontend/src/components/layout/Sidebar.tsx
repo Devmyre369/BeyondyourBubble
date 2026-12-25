@@ -32,6 +32,7 @@ export default function Sidebar({
   const { user, profile } = useAuth()
   const location = useLocation()
   const [clubs, setClubs] = useState<HubListItem[]>([])
+  const [clubsForUsername, setClubsForUsername] = useState('')
   const [clubsOpen, setClubsOpen] = useState(false)
   const [eventsOpen, setEventsOpen] = useState(false)
 
@@ -40,12 +41,10 @@ export default function Sidebar({
     : user?.username || 'BYB Member'
 
   const username = profile?.username || user?.username || ''
+  const visibleClubs = clubsForUsername === username ? clubs : []
 
   useEffect(() => {
-    if (!username) {
-      setClubs([])
-      return
-    }
+    if (!username) return
 
     let cancelled = false
     Promise.all([
@@ -59,9 +58,13 @@ export default function Sidebar({
           uniqueClubs.set(club.id, club)
         })
         setClubs([...uniqueClubs.values()])
+        setClubsForUsername(username)
       })
       .catch(() => {
-        if (!cancelled) setClubs([])
+        if (!cancelled) {
+          setClubs([])
+          setClubsForUsername(username)
+        }
       })
 
     return () => {
@@ -195,7 +198,7 @@ export default function Sidebar({
                       </button>
                       {clubsOpen && (
                         <div id="byb-your-clubs-list" className="byb-your-clubs-list">
-                          {clubs.length ? clubs.map((club) => (
+                          {visibleClubs.length ? visibleClubs.map((club) => (
                             <NavLink key={club.id} to={`/clubs/${encodeURIComponent(club.id)}`} className={({ isActive }) => `byb-your-club-link${isActive ? ' active' : ''}`} title={club.name} onClick={onNavigate}>
                               {club.logo ? <img src={club.logo} alt="" /> : <span className="byb-your-club-mark" aria-hidden="true">◈</span>}
                               <span>{club.name}</span>

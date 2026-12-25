@@ -1,10 +1,15 @@
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 import { hubsApi, type HubListItem } from '../../services/hubsApi'
 
 export default function RightSidebar() {
+  const { user, profile } = useAuth()
   const [clubs, setClubs] = useState<HubListItem[]>([])
+  const displayName = profile
+    ? `${profile.first_name} ${profile.last_name}`.trim() || profile.username
+    : user?.username || 'Your profile'
 
   useEffect(() => {
     let isCurrent = true
@@ -60,7 +65,23 @@ export default function RightSidebar() {
 
       <section className="byb-context-card">
         <span className="byb-context-eyebrow">YOUR BYB SPACE</span>
-        <h3>Stay connected</h3>
+        <div className="byb-space-identity">
+          <Link
+            to="/profile"
+            className="byb-space-avatar-link"
+            aria-label={`Open ${displayName}'s profile`}
+          >
+            {profile?.profile_picture ? (
+              <img src={profile.profile_picture} alt="" loading="lazy" />
+            ) : (
+              <span aria-hidden="true">{displayName.charAt(0).toUpperCase()}</span>
+            )}
+          </Link>
+          <div className="byb-space-identity-copy">
+            <h3>Stay connected</h3>
+            {user?.username && <span>@{profile?.username || user.username}</span>}
+          </div>
+        </div>
         <p>
           Your VibeSpace is where your experiences, thoughts, and event
           moments come together.

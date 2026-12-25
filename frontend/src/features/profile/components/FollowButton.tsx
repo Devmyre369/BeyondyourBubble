@@ -9,32 +9,24 @@ import { profileApi } from '../../../services/profileApi'
 interface FollowButtonProps {
   username: string
   initialFollowing: boolean
-  initialFollowersCount?: number
   className?: string
 }
 
 export default function FollowButton({
   username,
   initialFollowing,
-  initialFollowersCount,
   className = '',
 }: FollowButtonProps) {
   const { user, isAuthenticated } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const { state, applyMutation } = useFollowState(
-    username,
-    initialFollowing,
-    initialFollowersCount,
-  )
+  const { state, applyMutation } = useFollowState(username, initialFollowing)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
   if (user?.username.toLowerCase() === username.toLowerCase()) return null
 
   const isFollowing = state?.isFollowing ?? initialFollowing
-  const followersCount = state?.followersCount ?? initialFollowersCount
-
   const toggleFollow = async () => {
     if (!isAuthenticated) {
       const returnPath = `${location.pathname}${location.search}${location.hash}`
@@ -74,11 +66,6 @@ export default function FollowButton({
       >
         {submitting ? 'Saving...' : isFollowing ? 'Following' : 'Follow'}
       </button>
-      {typeof followersCount === 'number' && (
-        <span className="follow-count" aria-label={`${followersCount} followers`}>
-          {followersCount}
-        </span>
-      )}
       {error && <span className="follow-error" role="alert">{error}</span>}
     </div>
   )

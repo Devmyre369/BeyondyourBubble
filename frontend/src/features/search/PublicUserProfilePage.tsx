@@ -200,7 +200,6 @@ export default function PublicUserProfilePage({
               <FollowButton
                 username={profile.username}
                 initialFollowing={currentState.overview.is_following}
-                initialFollowersCount={statistics.followers_count}
                 className="vibespace-public-follow"
               />
               <HandshakeButton username={profile.username} />

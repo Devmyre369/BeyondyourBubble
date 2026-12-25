@@ -10,14 +10,16 @@ export default function ProfileHostEventAction({
   username: string
   hasCreatedClubs: boolean
 }) {
-  const [clubs, setClubs] = useState<HubListItem[]>([])
+  const [clubState, setClubState] = useState<{
+    username: string
+    clubs: HubListItem[]
+  }>({ username: '', clubs: [] })
   const [chooserOpen, setChooserOpen] = useState(false)
+  const clubs =
+    hasCreatedClubs && clubState.username === username ? clubState.clubs : []
 
   useEffect(() => {
-    if (!hasCreatedClubs) {
-      setClubs([])
-      return
-    }
+    if (!hasCreatedClubs) return
 
     let active = true
     const loadCreatedClubs = async () => {
@@ -30,10 +32,10 @@ export default function ProfileHostEventAction({
           results.push(...response.results)
           page = response.next
         }
-        if (active) setClubs(results)
+        if (active) setClubState({ username, clubs: results })
       } catch (error) {
         console.error('Unable to load created clubs for event hosting:', error)
-        if (active) setClubs([])
+        if (active) setClubState({ username, clubs: [] })
       }
     }
 

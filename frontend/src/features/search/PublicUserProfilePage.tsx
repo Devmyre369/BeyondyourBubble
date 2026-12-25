@@ -196,7 +196,7 @@ export default function PublicUserProfilePage({
               </Link>
             </div>
           ) : (
-            <div className="vibespace-profile-actions">
+            <div className="vibespace-profile-actions vibespace-public-profile-actions">
               <FollowButton
                 username={profile.username}
                 initialFollowing={currentState.overview.is_following}

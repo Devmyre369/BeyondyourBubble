@@ -1005,7 +1005,22 @@
 
   .vibespace-profile-actions {
     grid-column: 1 / -1;
+    min-width: 0;
     justify-content: flex-start;
+  }
+
+  .vibespace-public-profile-actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .vibespace-public-profile-actions .follow-control,
+  .vibespace-public-profile-actions .byb-handshake-control {
+    flex: 0 0 auto;
+  }
+
+  .vibespace-public-profile-actions .byb-handshake-button {
+    white-space: nowrap;
   }
 
   .vibespace-profile-summary {

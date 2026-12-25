@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -43,8 +43,13 @@ function formatDate(value: string | null): string {
   }).format(date)
 }
 
+function normalizeSearchText(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+}
+
 export default function SearchPage() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get('q')?.trim() || ''
   const categoryParam = searchParams.get('category')
@@ -101,6 +106,50 @@ export default function SearchPage() {
     state?.key === requestKey ? state : query.length >= 2 ? null : undefined
   const response =
     currentState?.status === 'success' ? currentState.response : null
+
+  useEffect(() => {
+    if (!response || category !== 'all' || page !== 1) return
+
+    const normalizedQuery = normalizeSearchText(query)
+    const usernameQuery = normalizedQuery.startsWith('@')
+      ? normalizedQuery.slice(1)
+      : normalizedQuery
+    const exactUser = response.results.users.find((resultUser) => {
+      const fullName = normalizeSearchText(
+        `${resultUser.first_name} ${resultUser.last_name}`,
+      )
+      return (
+        resultUser.username.toLocaleLowerCase() === usernameQuery ||
+        fullName === normalizedQuery
+      )
+    })
+
+    if (exactUser) {
+      const path =
+        exactUser.username.toLocaleLowerCase() ===
+        user?.username.toLocaleLowerCase()
+          ? '/profile'
+          : `/users/${encodeURIComponent(exactUser.username)}`
+      navigate(path)
+      return
+    }
+
+    const exactPost = response.results.posts.find(
+      (post) =>
+        normalizeSearchText(post.content_text) === normalizedQuery ||
+        normalizeSearchText(post.event_title ?? '') === normalizedQuery,
+    )
+    if (!exactPost) return
+
+    const isOwnPost =
+      exactPost.author_username.toLocaleLowerCase() ===
+      user?.username.toLocaleLowerCase()
+    const profilePath = isOwnPost
+      ? `/profile/${exactPost.content_type === 'vibe' ? 'vibes' : 'moments'}`
+      : `/users/${encodeURIComponent(exactPost.author_username)}/${exactPost.content_type === 'vibe' ? 'vibes' : 'moments'}`
+    navigate(`${profilePath}#${exactPost.content_type}-${exactPost.id}`)
+  }, [category, navigate, page, query, response, user?.username])
+
   const currentResults = response?.results
   const visibleCategories =
     category === 'all'

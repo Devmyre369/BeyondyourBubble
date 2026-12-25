@@ -174,7 +174,7 @@ export default function Sidebar({
                         <div id="byb-event-shortcuts-list" className="byb-your-clubs-list">
                           {[
                             { label: 'Happening', view: 'happening' },
-                            { label: 'Scheduled', view: 'scheduled' },
+                            { label: 'Coming', view: 'scheduled' },
                             { label: 'Ended', view: 'ended' },
                           ].map((section) => (
                             <NavLink key={section.view} to={`/events?view=${section.view}`} className={`byb-your-club-link${new URLSearchParams(location.search).get('view') === section.view ? ' active' : ''}`} title={section.label} onClick={onNavigate}>

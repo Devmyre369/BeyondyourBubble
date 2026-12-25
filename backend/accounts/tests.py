@@ -22,6 +22,8 @@ from rest_framework_simplejwt.token_blacklist.models import (
 )
 
 from accounts.models import EmailOTP, PendingSignup, Profile
+from events.models import Event, EventAttendance, EventRegistration
+from hubs.models import Hub
 
 from accounts.services.otp_service import (
     create_otp,
@@ -1100,3 +1102,78 @@ class AuthenticationThrottleTests(APITestCase):
                     429,
                     msg=f"Another endpoint consumed this scope: {endpoint}",
                 )
+
+
+class AccountDeletionEventHistoryTests(APITestCase):
+    def setUp(self):
+        self.password = "Test!Secure_82River"
+        self.owner = User.objects.create_user(
+            username="deletion_club_owner",
+            email="deletion_club_owner@example.com",
+            password=self.password,
+            email_verified=True,
+        )
+        self.creator = User.objects.create_user(
+            username="deletion_event_creator",
+            email="deletion_event_creator@example.com",
+            password=self.password,
+            email_verified=True,
+        )
+        self.attendee = User.objects.create_user(
+            username="deletion_event_attendee",
+            email="deletion_event_attendee@example.com",
+            password=self.password,
+            email_verified=True,
+        )
+        self.hub = Hub.objects.create(
+            name="Account Deletion Club",
+            slug="account-deletion-club",
+            hub_type=Hub.HubType.COMMUNITY,
+            created_by=self.owner,
+            owner=self.owner,
+        )
+        self.event = Event.objects.create(
+            organising_hub=self.hub,
+            created_by=self.creator,
+            title="Account Deletion Event",
+        )
+
+    def delete_account(self, user):
+        self.client.force_authenticate(user=user)
+        return self.client.post(
+            "/api/accounts/me/delete-account/",
+            {"password": self.password, "confirmation": "DELETE"},
+            format="json",
+        )
+
+    def test_account_deletion_preserves_registration_and_verified_attendance(self):
+        registration = EventRegistration.objects.create(
+            event=self.event,
+            user=self.attendee,
+        )
+        attendance = EventAttendance.objects.create(
+            registration=registration,
+            verified_by=self.owner,
+        )
+        expected_username = self.attendee.username
+
+        response = self.delete_account(self.attendee)
+
+        self.assertEqual(response.status_code, 200)
+        registration.refresh_from_db()
+        attendance.refresh_from_db()
+        self.assertIsNone(registration.user)
+        self.assertEqual(registration.user_username_snapshot, expected_username)
+        self.assertTrue(EventRegistration.objects.filter(pk=registration.pk).exists())
+        self.assertTrue(EventAttendance.objects.filter(pk=attendance.pk).exists())
+        self.assertIn(expected_username, str(attendance))
+
+    def test_club_owner_account_deletion_remains_blocked(self):
+        response = self.delete_account(self.owner)
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue(User.objects.filter(pk=self.owner.pk).exists())
+
+    def test_event_creator_account_deletion_remains_blocked(self):
+        response = self.delete_account(self.creator)
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue(User.objects.filter(pk=self.creator.pk).exists())

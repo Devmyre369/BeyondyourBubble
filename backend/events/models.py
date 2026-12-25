@@ -3,9 +3,51 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.db import router
+from django.core.exceptions import ValidationError
+
+
+class AppendOnlyEventRecord(models.Model):
+    """Prevent ordinary model instance updates or deletes on audit rows."""
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        using = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        if self.pk is not None and type(self)._base_manager.using(using).filter(pk=self.pk).exists():
+            raise ValidationError("Event audit records are append-only.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Event audit records cannot be deleted.")
 
 
 class Event(models.Model):
+
+    class PublicationState(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SUBMITTED = "submitted", "Submitted"
+        PUBLISHED = "published", "Published"
+
+    class ModerationStatus(models.TextChoices):
+        PENDING = "pending", "Pending Review"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        CHANGES_REQUESTED = "changes_requested", "Changes Requested"
+        SUSPENDED = "suspended", "Suspended"
+
+    class VerificationStatus(models.TextChoices):
+        UNVERIFIED = "unverified", "Unverified"
+        PENDING = "pending", "Pending"
+        VERIFIED = "verified", "Verified"
+        REJECTED = "rejected", "Rejected"
+        REVOKED = "revoked", "Revoked"
+
+    class LifecycleStatus(models.TextChoices):
+        ACTIVE = "active", "Active"
+        CANCELLED = "cancelled", "Cancelled"
+        ARCHIVED = "archived", "Archived"
 
     class Category(models.TextChoices):
         TECHNICAL = "technical", "Technical"
@@ -31,12 +73,6 @@ class Event(models.Model):
         COMPLETED = "completed", "Completed"
         ARCHIVED = "archived", "Archived"
 
-    class ModerationStatus(models.TextChoices):
-        PENDING = "pending", "Pending Review"
-        APPROVED = "approved", "Approved"
-        REJECTED = "rejected", "Rejected"
-        SUSPENDED = "suspended", "Suspended"
-
     class RejectionCategory(models.TextChoices):
         INCOMPLETE = "incomplete", "Incomplete information"
         UNVERIFIABLE = "unverifiable", "Invalid or unverifiable details"
@@ -61,8 +97,14 @@ class Event(models.Model):
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="created_events",
+    )
+
+    created_by_username_snapshot = models.CharField(
+        max_length=150,
+        blank=True,
+        default="",
     )
 
     # Organiser contact details
@@ -170,6 +212,48 @@ class Event(models.Model):
         default=Status.DRAFT,
     )
 
+    # New state domains. Legacy status fields remain during API compatibility.
+    publication_state = models.CharField(
+        max_length=20,
+        choices=PublicationState.choices,
+        default=PublicationState.SUBMITTED,
+    )
+
+    verification_status = models.CharField(
+        max_length=20,
+        choices=VerificationStatus.choices,
+        default=VerificationStatus.UNVERIFIED,
+    )
+
+    lifecycle_status = models.CharField(
+        max_length=20,
+        choices=LifecycleStatus.choices,
+        default=LifecycleStatus.ACTIVE,
+    )
+
+    suspended_at = models.DateTimeField(null=True, blank=True)
+    suspended_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="suspended_events",
+    )
+    suspended_by_username_snapshot = models.CharField(max_length=150, blank=True, default="")
+    suspension_reason = models.TextField(blank=True, default="")
+    suspended_from_publication_state = models.CharField(
+        max_length=20,
+        choices=PublicationState.choices,
+        blank=True,
+        default="",
+    )
+    suspended_from_moderation_status = models.CharField(
+        max_length=20,
+        choices=ModerationStatus.choices,
+        blank=True,
+        default="",
+    )
+
     # Event cancellation
     # Events are retained in the database for historical records.
     cancellation_reason = models.CharField(
@@ -234,18 +318,109 @@ class Event(models.Model):
                 fields=["city", "category"],
                 name="event_city_category_idx",
             ),
+            models.Index(
+                fields=["publication_state", "moderation_status", "lifecycle_status", "starts_at"],
+                name="evt_public_state_idx",
+            ),
+            models.Index(
+                fields=["moderation_status", "created_at"],
+                name="evt_moderation_queue_idx",
+            ),
         ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(publication_state__in=["draft", "submitted", "published"]),
+                name="evt_publication_state_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(moderation_status__in=["pending", "approved", "rejected", "changes_requested", "suspended"]),
+                name="evt_moderation_state_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(verification_status__in=["unverified", "pending", "verified", "rejected", "revoked"]),
+                name="evt_verification_state_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(lifecycle_status__in=["active", "cancelled", "archived"]),
+                name="evt_lifecycle_state_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="cancelled", lifecycle_status="cancelled")
+                    | (
+                        ~models.Q(status="cancelled")
+                        & ~models.Q(lifecycle_status="cancelled")
+                    )
+                ),
+                name="evt_cancelled_lifecycle_legacy_match",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="archived", lifecycle_status="archived")
+                    | (
+                        ~models.Q(status="archived")
+                        & ~models.Q(lifecycle_status="archived")
+                    )
+                ),
+                name="evt_archived_lifecycle_legacy_match",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    ~models.Q(publication_state="published")
+                    | models.Q(moderation_status__in=["approved", "suspended"])
+                ),
+                name="evt_published_requires_approval",
+            ),
+        ]
+
+    def clean(self):
+        errors = {}
+
+        if self.publication_state == self.PublicationState.PUBLISHED and self.moderation_status not in (
+            self.ModerationStatus.APPROVED,
+            self.ModerationStatus.SUSPENDED,
+        ):
+            errors["publication_state"] = "Only approved or suspended Events can retain published publication state."
+
+        cancellation_status_matches = (
+            self.status == self.Status.CANCELLED
+        ) == (
+            self.lifecycle_status == self.LifecycleStatus.CANCELLED
+        )
+
+        archival_status_matches = (
+            self.status == self.Status.ARCHIVED
+        ) == (
+            self.lifecycle_status == self.LifecycleStatus.ARCHIVED
+        )
+
+        if not cancellation_status_matches:
+            errors["lifecycle_status"] = (
+                "Legacy cancelled status and cancelled lifecycle status must match."
+            )
+
+        if not archival_status_matches:
+            errors["lifecycle_status"] = (
+                "Legacy archived status and archived lifecycle status must match."
+            )
+
+        if errors:
+            raise ValidationError(errors)
 
     def __str__(self):
         return self.title
 
 
-class EventModerationReview(models.Model):
+class EventModerationReview(AppendOnlyEventRecord):
     """Immutable audit entry for each BYB moderation decision."""
 
     class Decision(models.TextChoices):
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
+        CHANGES_REQUESTED = "changes_requested", "Changes requested"
+        SUSPENDED = "suspended", "Suspended"
+        RESTORED = "restored", "Restored"
+        ARCHIVED = "archived", "Archived"
 
     class RejectionCategory(models.TextChoices):
         INCOMPLETE = "incomplete", "Incomplete information"
@@ -258,7 +433,7 @@ class EventModerationReview(models.Model):
 
     event = models.ForeignKey(
         Event,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="moderation_history",
     )
 
@@ -271,7 +446,7 @@ class EventModerationReview(models.Model):
     )
 
     decision = models.CharField(
-        max_length=10,
+        max_length=20,
         choices=Decision.choices,
     )
 
@@ -283,16 +458,24 @@ class EventModerationReview(models.Model):
         blank=True,
     )
 
+    previous_publication_state = models.CharField(max_length=20, blank=True, default="")
+    new_publication_state = models.CharField(max_length=20, blank=True, default="")
+    previous_moderation_status = models.CharField(max_length=20, blank=True, default="")
+    new_moderation_status = models.CharField(max_length=20, blank=True, default="")
+    reviewer_username_snapshot = models.CharField(max_length=150, blank=True, default="")
+    metadata = models.JSONField(default=dict, blank=True)
+
     reviewed_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-reviewed_at"]
+        indexes = [models.Index(fields=["event", "reviewed_at"], name="evt_review_event_time_idx")]
 
     def __str__(self):
         return f"{self.event.title}: {self.get_decision_display()}"
 
 
-class EventContactVerification(models.Model):
+class EventContactVerification(AppendOnlyEventRecord):
     """
     Audit history of direct organiser contact and verification attempts.
     """
@@ -311,7 +494,7 @@ class EventContactVerification(models.Model):
 
     event = models.ForeignKey(
         Event,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="contact_verifications",
     )
 
@@ -322,6 +505,7 @@ class EventContactVerification(models.Model):
         blank=True,
         related_name="event_contact_verifications",
     )
+    moderator_username_snapshot = models.CharField(max_length=150, blank=True, default="")
 
     method = models.CharField(
         max_length=12,
@@ -342,6 +526,7 @@ class EventContactVerification(models.Model):
 
     class Meta:
         ordering = ["-contacted_at"]
+        indexes = [models.Index(fields=["event", "contacted_at"], name="evt_contact_event_time_idx")]
 
     def __str__(self):
         return (
@@ -358,15 +543,18 @@ class EventRegistration(models.Model):
 
     event = models.ForeignKey(
         Event,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="registrations",
     )
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="event_registrations",
     )
+    user_username_snapshot = models.CharField(max_length=150, blank=True, default="")
 
     status = models.CharField(
         max_length=12,
@@ -384,13 +572,23 @@ class EventRegistration(models.Model):
                 name="unique_event_registration",
             ),
         ]
-
         indexes = [
             models.Index(
                 fields=["user", "status"],
                 name="evt_reg_user_status_idx",
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        if self.user_id and not self.user_username_snapshot:
+            self.user_username_snapshot = self.user.username
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = set(kwargs["update_fields"]) | {"user_username_snapshot"}
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        attendee = self.user.username if self.user_id else (self.user_username_snapshot or "Deleted user")
+        return f"{attendee} - {self.event.title} ({self.get_status_display()})"
 
 
 class EventAttendance(models.Model):
@@ -400,7 +598,7 @@ class EventAttendance(models.Model):
 
     registration = models.OneToOneField(
         EventRegistration,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="attendance",
     )
 
@@ -411,6 +609,7 @@ class EventAttendance(models.Model):
         blank=True,
         related_name="verified_event_attendance",
     )
+    verified_by_username_snapshot = models.CharField(max_length=150, blank=True, default="")
 
     verified_at = models.DateTimeField(auto_now_add=True)
 
@@ -421,7 +620,189 @@ class EventAttendance(models.Model):
     )
 
     def __str__(self):
+        attendee = (
+            self.registration.user.username
+            if self.registration.user_id
+            else (self.registration.user_username_snapshot or "Deleted user")
+        )
         return (
-            f"Attendance for {self.registration.user.username} "
+            f"Attendance for {attendee} "
             f"at {self.registration.event.title}"
         )
+
+
+class EventRevision(AppendOnlyEventRecord):
+    class Classification(models.TextChoices):
+        MATERIAL = "material", "Material"
+        MINOR = "minor", "Minor"
+
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="revisions")
+    revision_number = models.PositiveIntegerField()
+    changed_fields = models.JSONField(default=list)
+    previous_values = models.JSONField(default=dict)
+    new_values = models.JSONField(default=dict)
+    classification = models.CharField(max_length=12, choices=Classification.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="event_revisions",
+    )
+    actor_username_snapshot = models.CharField(max_length=150, blank=True, default="")
+    reason = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["event_id", "revision_number"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(classification__in=["material", "minor"]),
+                name="evt_revision_class_valid",
+            ),
+            models.UniqueConstraint(fields=["event", "revision_number"], name="evt_revision_number_unique"),
+            models.CheckConstraint(condition=models.Q(revision_number__gt=0), name="evt_revision_number_positive"),
+        ]
+        indexes = [models.Index(fields=["event", "created_at"], name="evt_revision_event_time_idx")]
+
+    def __str__(self):
+        return f"{self.event_id} revision {self.revision_number}"
+
+
+class EventReport(models.Model):
+    class Category(models.TextChoices):
+        SAFETY = "safety", "Safety concern"
+        FRAUD = "fraud", "Fraud or scam"
+        MISLEADING = "misleading", "Misleading Event information"
+        IMPERSONATION = "impersonation", "Impersonation or unauthorized representation"
+        SPAM = "spam", "Spam or promotional abuse"
+        HARMFUL = "harmful", "Prohibited or harmful content"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        INVESTIGATING = "investigating", "Investigating"
+        ESCALATED = "escalated", "Escalated"
+        RESOLVED = "resolved", "Resolved"
+        DISMISSED = "dismissed", "Dismissed"
+
+    class Outcome(models.TextChoices):
+        ACTION_TAKEN = "action_taken", "Action taken"
+        NO_VIOLATION = "no_violation", "No violation found"
+        INSUFFICIENT_EVIDENCE = "insufficient_evidence", "Insufficient evidence"
+        DUPLICATE = "duplicate", "Duplicate report"
+        OTHER = "other", "Other"
+
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="reports")
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="event_reports",
+    )
+    reporter_username_snapshot = models.CharField(max_length=150, blank=True, default="")
+    category = models.CharField(max_length=20, choices=Category.choices)
+    explanation = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+    assigned_investigator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_event_reports",
+    )
+    assigned_investigator_username_snapshot = models.CharField(max_length=150, blank=True, default="")
+    resolution_outcome = models.CharField(max_length=24, choices=Outcome.choices, blank=True, default="")
+    resolution_reason = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(category__in=["safety", "fraud", "misleading", "impersonation", "spam", "harmful", "other"]),
+                name="evt_report_category_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=["open", "investigating", "escalated", "resolved", "dismissed"]),
+                name="evt_report_status_valid",
+            ),
+            models.UniqueConstraint(
+                fields=["event", "reporter"],
+                condition=models.Q(status__in=["open", "investigating", "escalated"]),
+                name="evt_one_active_report_per_user",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["status", "created_at"], name="evt_report_queue_idx"),
+            models.Index(fields=["status", "category", "created_at"], name="evt_report_filter_idx"),
+            models.Index(fields=["event", "created_at"], name="evt_report_event_time_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_category_display()} report for {self.event_id}"
+
+
+class EventReportAction(AppendOnlyEventRecord):
+    class Action(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted"
+        EVIDENCE_ADDED = "evidence_added", "Evidence added"
+        INVESTIGATING = "investigating", "Investigation started"
+        ESCALATED = "escalated", "Escalated"
+        ASSIGNED = "assigned", "Assigned"
+        RESOLVED = "resolved", "Resolved"
+        DISMISSED = "dismissed", "Dismissed"
+
+    report = models.ForeignKey(EventReport, on_delete=models.PROTECT, related_name="actions")
+    action = models.CharField(max_length=20, choices=Action.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="event_report_actions",
+    )
+    actor_username_snapshot = models.CharField(max_length=150, blank=True, default="")
+    previous_status = models.CharField(max_length=20, blank=True, default="")
+    new_status = models.CharField(max_length=20, blank=True, default="")
+    reason = models.TextField(blank=True, default="")
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [models.Index(fields=["report", "created_at"], name="evt_report_action_time_idx")]
+
+
+class EventVerificationDecision(AppendOnlyEventRecord):
+    event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="verification_decisions")
+    previous_state = models.CharField(max_length=20, choices=Event.VerificationStatus.choices)
+    new_state = models.CharField(max_length=20, choices=Event.VerificationStatus.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="event_verification_decisions",
+    )
+    actor_username_snapshot = models.CharField(max_length=150, blank=True, default="")
+    reason = models.TextField()
+    evidence_summary = models.TextField(blank=True, default="")
+    evidence_reference = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(previous_state__in=["unverified", "pending", "verified", "rejected", "revoked"]),
+                name="evt_verify_previous_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(new_state__in=["unverified", "pending", "verified", "rejected", "revoked"]),
+                name="evt_verify_new_valid",
+            ),
+        ]
+        indexes = [models.Index(fields=["event", "created_at"], name="evt_verify_event_time_idx")]

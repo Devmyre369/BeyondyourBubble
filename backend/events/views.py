@@ -245,7 +245,10 @@ class EventRegistrationView(APIView):
         with transaction.atomic():
             registration, created = EventRegistration.objects.get_or_create(
                 event=event, user=request.user,
-                defaults={"status": EventRegistration.Status.REGISTERED},
+                defaults={
+                    "status": EventRegistration.Status.REGISTERED,
+                    "user_username_snapshot": request.user.username,
+                },
             )
             if not created and registration.status != EventRegistration.Status.REGISTERED:
                 registration.status = EventRegistration.Status.REGISTERED

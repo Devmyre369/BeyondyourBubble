@@ -114,6 +114,16 @@ class EventAttendanceModelTests(TestCase):
         self.assertEqual(self.registration.attendance, attendance)
         self.assertEqual(EventAttendance.objects.count(), 1)
 
+    def test_cancelled_registration_reactivation_preserves_username_snapshot(self):
+        snapshot = self.registration.user_username_snapshot
+        self.assertEqual(snapshot, self.attendee.username)
+        self.registration.status = EventRegistration.Status.CANCELLED
+        self.registration.save(update_fields=["status", "updated_at"])
+        self.registration.status = EventRegistration.Status.REGISTERED
+        self.registration.save(update_fields=["status", "updated_at"])
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.user_username_snapshot, snapshot)
+
     def test_creating_attendance_does_not_change_registration_data(self):
         original_values = (
             self.registration.status,
@@ -771,6 +781,38 @@ class EventAttendanceAPITests(APITestCase):
             identities[profileless_registration.id],
             masked_identity,
         )
+
+    def test_deleted_attendee_is_null_and_username_snapshot_stays_private(self):
+        registration = self.create_registration()
+        username_snapshot = registration.user_username_snapshot
+        self.authenticate(self.owner)
+        response = self.post_check_in(registration)
+        self.assertEqual(response.status_code, 201)
+        attendance = EventAttendance.objects.get(registration=registration)
+
+        registration.user.delete()
+        registration.refresh_from_db()
+        attendance.refresh_from_db()
+
+        self.assertIsNone(registration.user)
+        self.assertEqual(registration.user_username_snapshot, username_snapshot)
+        self.assertIn(username_snapshot, str(attendance))
+
+        roster = self.client.get(self.attendance_url())
+        self.assertEqual(roster.status_code, 200)
+        row = next(
+            item for item in roster.data["results"]
+            if item["registration_id"] == registration.id
+        )
+        self.assertIsNone(row["attendee"])
+        self.assertNotIn("user_username_snapshot", row)
+        self.assertTrue(EventAttendance.objects.filter(pk=attendance.pk).exists())
+
+        from events.serializers import EventAttendanceDetailSerializer
+
+        detail = EventAttendanceDetailSerializer(attendance).data
+        self.assertIsNone(detail["attendee"])
+        self.assertNotIn("user_username_snapshot", detail)
 
     def test_verifier_identity_obeys_public_profile_visibility(self):
         public_registration = self.create_registration()

@@ -461,6 +461,8 @@ class AttendanceUserIdentitySerializer(serializers.Serializer):
     username = serializers.CharField(read_only=True)
 
     def _public_profile(self, user):
+        if user is None:
+            return None
         if not user.is_active or not user.email_verified:
             return None
 
@@ -470,6 +472,8 @@ class AttendanceUserIdentitySerializer(serializers.Serializer):
         return profile
 
     def to_representation(self, instance):
+        if instance is None:
+            return None
         if self._public_profile(instance) is None:
             return {
                 "id": None,
@@ -504,6 +508,7 @@ class EventAttendanceDetailSerializer(EventAttendanceMetadataSerializer):
     attendee = AttendanceUserIdentitySerializer(
         source="registration.user",
         read_only=True,
+        allow_null=True,
     )
 
     class Meta(EventAttendanceMetadataSerializer.Meta):
@@ -528,6 +533,7 @@ class EventAttendanceRosterSerializer(serializers.ModelSerializer):
     attendee = AttendanceUserIdentitySerializer(
         source="user",
         read_only=True,
+        allow_null=True,
     )
     is_verified = serializers.SerializerMethodField()
     attendance = serializers.SerializerMethodField()

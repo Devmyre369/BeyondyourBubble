@@ -101,7 +101,7 @@ function getEventSections(events: Event[], now = Date.now()) {
 
   return [
     { title: 'Happening', events: happening },
-    { title: 'Upcoming', events: upcoming },
+    { title: 'Scheduled', events: upcoming },
     { title: 'Ended', events: ended },
   ].filter((section) => section.events.length > 0)
 }
@@ -525,13 +525,20 @@ function EventsListing({
   const hasActiveFilters = Boolean(
     category || format,
   )
+  const requestedView = new URLSearchParams(location.search).get('view')
+  const selectedView = ['happening', 'scheduled', 'ended'].includes(requestedView || '')
+    ? requestedView
+    : ''
   const eventSections = getEventSections(events)
+  const visibleEventSections = selectedView
+    ? eventSections.filter((section) => section.title.toLowerCase() === selectedView)
+    : eventSections
 
   return (
     <div className="events-page">
       <header className="events-page-header">
         <span className="events-eyebrow">YOUR COMMUNITY, IN PERSON</span>
-        <h1>Discover Events</h1>
+        <h1>{selectedView ? `${selectedView[0].toUpperCase()}${selectedView.slice(1)} Events` : 'Discover Events'}</h1>
         <p>
           Find new ways to connect, discover experiences, and explore
           what is happening beyond your bubble.
@@ -631,7 +638,7 @@ function EventsListing({
                 Try again
               </button>
             </div>
-          ) : events.length === 0 ? (
+          ) : visibleEventSections.length === 0 ? (
             <div className="events-state events-empty-state" role="status">
               <svg
                 className="events-empty-icon"
@@ -664,17 +671,21 @@ function EventsListing({
               <h3>
                 {hasActiveFilters
                   ? 'No events match your filters'
-                  : 'No events to explore yet'}
+                  : selectedView
+                    ? `No ${selectedView} events right now`
+                    : 'No events to explore yet'}
               </h3>
               <p>
                 {hasActiveFilters
                   ? 'Try changing or removing some filters.'
-                  : 'Approved and published events will appear here.'}
+                  : selectedView
+                    ? 'Check another event section or come back later.'
+                    : 'Approved and published events will appear here.'}
               </p>
             </div>
           ) : (
             <>
-              {eventSections.map((section) => (
+              {visibleEventSections.map((section) => (
                 <section className="events-date-section" key={section.title} aria-label={`${section.title} events`}>
                   <h3 className="events-date-heading">{section.title}</h3>
                   <div className="events-grid">

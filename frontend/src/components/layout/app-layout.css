@@ -221,6 +221,85 @@
   font-size: 9px;
 }
 
+.byb-your-clubs {
+  width: 100%;
+}
+
+.byb-your-clubs-toggle {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.byb-your-clubs-toggle.active {
+  color: var(--byb-text);
+  background: var(--byb-surface);
+}
+
+.byb-your-clubs-chevron {
+  margin-left: auto;
+  color: var(--byb-muted-dark);
+  font-size: 15px;
+}
+
+.byb-your-clubs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 190px;
+  margin: 3px 0 6px 12px;
+  padding: 3px 5px 3px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--byb-border-light) transparent;
+  border-left: 1px solid var(--byb-border);
+}
+
+.byb-your-club-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 5px 8px;
+  overflow: hidden;
+  color: var(--byb-text-secondary);
+  border-radius: var(--byb-radius-sm);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.byb-your-club-link:hover,
+.byb-your-club-link.active {
+  color: var(--byb-text);
+  background: var(--byb-surface);
+}
+
+.byb-your-club-link img,
+.byb-your-club-mark {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  flex: 0 0 23px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--byb-surface-light);
+  color: var(--byb-crimson);
+}
+
+.byb-your-club-link > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.byb-your-clubs-empty {
+  padding: 8px;
+  color: var(--byb-muted-dark);
+  font-size: 11px;
+}
+
 /* ========================================
    SIDEBAR BOTTOM / USER
 ======================================== */
@@ -870,6 +949,9 @@
 .byb-sidebar.collapsed .byb-brand-name,
 .byb-sidebar.collapsed .byb-sidebar-label,
 .byb-sidebar.collapsed .byb-nav-text,
+.byb-sidebar.collapsed .byb-your-clubs-chevron,
+.byb-sidebar.collapsed .byb-your-clubs,
+.byb-sidebar.collapsed .byb-event-shortcuts,
 .byb-sidebar.collapsed .byb-nav-soon,
 .byb-sidebar.collapsed .byb-sidebar-user-info,
 .byb-sidebar.collapsed .byb-logout-text {
@@ -1053,6 +1135,19 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+  }
+
+  .byb-app-layout.mobile-sidebar-open .byb-sidebar.collapsed .byb-your-clubs,
+  .byb-app-layout.mobile-sidebar-open .byb-sidebar.collapsed .byb-event-shortcuts {
+    display: block;
+  }
+
+  .byb-app-layout.mobile-sidebar-open .byb-sidebar.collapsed .byb-your-clubs-list {
+    display: flex;
+  }
+
+  .byb-app-layout.mobile-sidebar-open .byb-sidebar.collapsed .byb-your-clubs-chevron {
+    display: inline;
   }
 
   .byb-sidebar-bottom,

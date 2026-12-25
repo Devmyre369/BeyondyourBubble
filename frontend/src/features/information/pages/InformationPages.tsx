@@ -250,7 +250,7 @@ export function ContactPage() {
       ]}
     >
       <section className="information-founder-grid" aria-label="Company founders">
-        {[0, 1, 2].map((slot) => (
+        {[0, 1, 2, 3].map((slot) => (
           <article className="information-founder-card" key={slot}>
             <div className="information-founder-avatar" aria-hidden="true" />
             <div className="information-founder-copy">

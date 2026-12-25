@@ -56,7 +56,7 @@ export default function SiteFooter() {
 
       <div className="byb-footer-bottom">
         <span>© 2026 Beyond Your Bubble</span>
-        <span>A product of IQTHRON</span>
+        <span>A product by IQthron</span>
       </div>
     </footer>
   )

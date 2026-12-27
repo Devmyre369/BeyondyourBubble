@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
 from events.models import Event, EventAttendance, EventRegistration
-from events.permissions import can_manage_hub_event
+from events.permissions import can_manage_event
 
 
 class AttendanceConflict(APIException):
@@ -19,20 +19,20 @@ def get_attendance_event(*, event_id, user, for_update=False):
         # Event state transitions also lock this row; do not join-lock the Hub.
         queryset = Event.objects.select_for_update()
     else:
-        queryset = Event.objects.select_related("organising_hub")
+        queryset = Event.objects.select_related("organising_hub", "organising_user")
 
     event = queryset.filter(id=event_id).first()
     if event is None:
         raise NotFound("Event not found.")
 
-    hub = event.organising_hub
-    if not hub.is_active:
+    if event.organising_hub_id and not event.organising_hub.is_active:
+        raise NotFound("Event not found.")
+    if event.organising_user_id and not event.organising_user.is_active:
         raise NotFound("Event not found.")
 
-    if not can_manage_hub_event(user=user, event=event):
+    if not can_manage_event(user=user, event=event):
         raise PermissionDenied(
-            "Only approved Hub owners, administrators and editors "
-            "can manage attendance for this Event."
+            "Only an authorised Event organiser can manage attendance."
         )
 
     return event

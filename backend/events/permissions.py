@@ -47,9 +47,41 @@ def can_manage_hub_event(*, user, event):
     if not event:
         return False
 
+    if event.organising_hub_id is None:
+        return bool(
+            user
+            and user.is_authenticated
+            and event.organising_user_id == user.pk
+        )
+
     return can_submit_hub_event(
         user=user,
         hub=event.organising_hub,
+    )
+
+
+def can_create_individual_event(*, user):
+    """Individual Event creation eligibility for an authenticated BYB user."""
+    return bool(
+        user
+        and user.is_authenticated
+        and user.is_active
+        and user.email_verified
+        and user.onboarding_completed
+    )
+
+
+def can_manage_event(*, user, event):
+    """Check manager access using the Event's primary organiser."""
+    if not event:
+        return False
+    if event.organising_hub_id:
+        return can_manage_hub_event(user=user, event=event)
+    return bool(
+        user
+        and user.is_authenticated
+        and user.is_active
+        and event.organising_user_id == user.pk
     )
 
 

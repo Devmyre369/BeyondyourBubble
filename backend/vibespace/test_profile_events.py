@@ -103,6 +103,10 @@ class ProfileEventsAPITests(APITestCase):
             "review_notes": "Internal moderation note.",
         }
         values.update(overrides)
+        if values["status"] == Event.Status.CANCELLED:
+            values["lifecycle_status"] = Event.LifecycleStatus.CANCELLED
+        elif values["status"] == Event.Status.ARCHIVED:
+            values["lifecycle_status"] = Event.LifecycleStatus.ARCHIVED
         return Event.objects.create(**values)
 
     def create_registration(
@@ -140,6 +144,11 @@ class ProfileEventsAPITests(APITestCase):
             HubMembership.Role.OWNER,
         )
         organized = self.create_event(target_club, created_by=self.manager)
+        individually_organized = self.create_event(
+            None,
+            created_by=self.target,
+            organising_user=self.target,
+        )
         joined_club = self.create_hub()
         self.add_membership(
             joined_club,
@@ -212,7 +221,7 @@ class ProfileEventsAPITests(APITestCase):
         statistics = overview.data["statistics"]
         self.assertEqual(statistics["events_registered"], 1)
         self.assertEqual(statistics["events_attended"], 1)
-        self.assertEqual(statistics["events_organized"], 1)
+        self.assertEqual(statistics["events_organized"], 2)
         self.assertEqual(statistics["clubs_joined"], 2)
         self.assertEqual(statistics["clubs_created"], 2)
 
@@ -226,7 +235,7 @@ class ProfileEventsAPITests(APITestCase):
         expected = {
             "registered": {str(registered_event.id)},
             "attended": {str(attended_event.id)},
-            "organized": {str(organized.id)},
+            "organized": {str(organized.id), str(individually_organized.id)},
         }
         count_keys = {
             "registered": "events_registered",
@@ -519,6 +528,8 @@ class ProfileEventsAPITests(APITestCase):
                 "city",
                 "status",
                 "organising_hub",
+                "organiser_type",
+                "organising_user_username",
             },
         )
         self.assertEqual(

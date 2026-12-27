@@ -43,6 +43,7 @@ def build_feed_entries(vibes, moments, events=()):
             "event_title": visible_event.title if visible_event else None,
             "event_hub_id": None,
             "event_hub_name": None,
+            "event_organiser_username": None,
             "event_cover_image_url": "",
             "event_starts_at": None,
             "event_venue": "",
@@ -78,6 +79,7 @@ def build_feed_entries(vibes, moments, events=()):
             "event_title": visible_event.title if visible_event else None,
             "event_hub_id": None,
             "event_hub_name": None,
+            "event_organiser_username": None,
             "event_cover_image_url": "",
             "event_starts_at": None,
             "event_venue": "",
@@ -104,6 +106,18 @@ def build_feed_entries(vibes, moments, events=()):
             and event.created_by.email_verified
         )
         venue = "Online event" if event.format == Event.Format.ONLINE else event.venue_name
+        organiser_profile = (
+            getattr(event.organising_user, "profile", None)
+            if event.organising_user_id
+            else None
+        )
+        public_organiser = bool(
+            event.organising_user_id
+            and event.organising_user.is_active
+            and event.organising_user.email_verified
+            and organiser_profile
+            and organiser_profile.visibility == Profile.Visibility.PUBLIC
+        )
         combined.append({
             "id": event.id,
             "content_type": "event",
@@ -120,7 +134,10 @@ def build_feed_entries(vibes, moments, events=()):
             "event_id": event.id,
             "event_title": event.title,
             "event_hub_id": event.organising_hub_id,
-            "event_hub_name": event.organising_hub.name,
+            "event_hub_name": event.organising_hub.name if event.organising_hub_id else None,
+            "event_organiser_username": (
+                event.organising_user.username if public_organiser else None
+            ),
             "event_cover_image_url": event.cover_image_url,
             "event_starts_at": event.starts_at,
             "event_venue": venue,
@@ -156,7 +173,10 @@ def _visible_event(event):
         event
         and event.status == Event.Status.PUBLISHED
         and event.moderation_status == Event.ModerationStatus.APPROVED
-        and event.organising_hub.is_active
+        and (
+            (event.organising_hub_id and event.organising_hub.is_active)
+            or (event.organising_user_id and event.organising_user.is_active)
+        )
     ):
         return event
     return None
@@ -206,9 +226,12 @@ class FeedView(APIView):
             Event.objects.filter(
                 status=Event.Status.PUBLISHED,
                 moderation_status=Event.ModerationStatus.APPROVED,
-                organising_hub__is_active=True,
+            ).filter(
+                Q(organising_hub__is_active=True)
+                | Q(organising_hub__isnull=True, organising_user__is_active=True)
             ).select_related(
                 "created_by", "created_by__profile", "organising_hub",
+                "organising_user", "organising_user__profile",
             ).annotate(
                 feed_created_at=Coalesce("reviewed_at", "created_at"),
             ),

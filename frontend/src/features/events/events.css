@@ -238,6 +238,15 @@
   gap: 18px;
 }
 
+.events-grid.events-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+
+.events-list .event-card {
+  min-height: 0;
+}
+
 .events-date-section + .events-date-section {
   margin-top: 30px;
   padding-top: 24px;

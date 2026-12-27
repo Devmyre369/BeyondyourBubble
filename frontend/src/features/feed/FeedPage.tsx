@@ -608,6 +608,11 @@ export default function FeedPage() {
                         {entry.event_hub_name}
                       </Link>
                     )}
+                    {!entry.event_hub_id && entry.event_organiser_username && (
+                      <Link className="feed-event-hub" to={`/users/${encodeURIComponent(entry.event_organiser_username)}`}>
+                        @{entry.event_organiser_username}
+                      </Link>
+                    )}
                     <h2>{entry.event_title}</h2>
                     <div className="feed-event-details">
                       <span>{formatEventDate(entry.event_starts_at)}</span>

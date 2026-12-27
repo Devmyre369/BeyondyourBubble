@@ -1,6 +1,7 @@
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 
@@ -719,7 +720,9 @@ class DeleteAccountView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        if Event.objects.filter(created_by=request.user).exists():
+        if Event.objects.filter(
+            Q(created_by=request.user) | Q(organising_user=request.user)
+        ).exists():
             return Response(
                 {
                     "success": False,

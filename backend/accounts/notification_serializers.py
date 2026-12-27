@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from .models import Notification
 from events.models import Event
-from events.permissions import can_submit_hub_event
+from events.permissions import can_manage_event
 
 
 class NotificationSerializer(serializers.ModelSerializer):
@@ -69,7 +69,11 @@ class NotificationSerializer(serializers.ModelSerializer):
             cache[notification.pk] = False
             self._event_visibility_cache = cache
             return False
-        if not event.organising_hub.is_active:
+        if (
+            event.organising_hub_id and not event.organising_hub.is_active
+        ) or (
+            event.organising_user_id and not event.organising_user.is_active
+        ):
             cache[notification.pk] = False
             self._event_visibility_cache = cache
             return False
@@ -89,7 +93,7 @@ class NotificationSerializer(serializers.ModelSerializer):
         visible = bool(
             user.is_staff
             or event.created_by_id == user.pk
-            or can_submit_hub_event(user=user, hub=event.organising_hub)
+            or can_manage_event(user=user, event=event)
         )
         cache[notification.pk] = visible
         self._event_visibility_cache = cache
@@ -112,7 +116,7 @@ class NotificationSerializer(serializers.ModelSerializer):
             return str(notification.hub_id) if notification.hub.is_active else None
         if notification.event_id:
             hub = notification.event.organising_hub
-            return str(hub.id) if hub.is_active else None
+            return str(hub.id) if hub and hub.is_active else None
         return None
 
     def get_hub_name(self, notification):
@@ -120,7 +124,7 @@ class NotificationSerializer(serializers.ModelSerializer):
             return notification.hub.name if notification.hub.is_active else None
         if notification.event_id:
             hub = notification.event.organising_hub
-            return hub.name if hub.is_active else None
+            return hub.name if hub and hub.is_active else None
         return None
 
     def get_content_author_username(self, notification):

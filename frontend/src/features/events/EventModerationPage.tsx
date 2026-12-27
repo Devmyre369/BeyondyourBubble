@@ -149,7 +149,13 @@ export default function EventModerationPage() {
               <div className="event-moderation-content">
                 <div className="event-moderation-card-meta"><span className="is-pending">Pending</span><span>{item.category}</span><span>{item.format}</span></div>
                 <h3>{item.title}</h3>
-                <p className="event-moderation-byline">By @{item.created_by_username} for <Link to={`/hubs/${item.organising_hub}`}>{item.organising_hub_name}</Link></p>
+                <p className="event-moderation-byline">Submitted by @{item.created_by_username} · Organiser: {item.organiser_type === 'club'
+                  ? (item.organising_hub
+                      ? <Link to={`/clubs/${encodeURIComponent(item.organising_hub)}`}>{item.organising_hub_name || 'Club'}</Link>
+                      : item.organising_hub_name || 'Club')
+                  : item.organising_user_username
+                    ? `@${item.organising_user_username}`
+                    : 'individual organiser'}</p>
                 <p className="event-moderation-description">{item.description || 'No description provided.'}</p>
                 <dl><div><dt>Starts</dt><dd>{formatDate(item.starts_at)}</dd></div><div><dt>Ends</dt><dd>{formatDate(item.ends_at)}</dd></div><div><dt>Location</dt><dd>{item.format === 'online' ? 'Online' : [item.venue_name, item.city].filter(Boolean).join(', ') || 'Not provided'}</dd></div><div><dt>Submitted</dt><dd>{formatDate(item.created_at)}</dd></div></dl>
                 {item.venue_address && <p className="event-moderation-address">Address: {item.venue_address}</p>}

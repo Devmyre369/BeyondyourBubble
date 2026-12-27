@@ -55,6 +55,7 @@ class EventAdmin(admin.ModelAdmin):
     list_display = (
         "title",
         "organising_hub",
+        "organising_user",
         "created_by",
         "category",
         "format",
@@ -83,6 +84,7 @@ class EventAdmin(admin.ModelAdmin):
         "description",
         "city",
         "organising_hub__name",
+        "organising_user__username",
         "created_by__username",
         "created_by_username_snapshot",
     )
@@ -92,7 +94,7 @@ class EventAdmin(admin.ModelAdmin):
         "created_at",
         "updated_at",
     )
-    list_select_related = ("organising_hub", "created_by", "reviewed_by")
+    list_select_related = ("organising_hub", "organising_user", "created_by", "reviewed_by")
     ordering = ("-created_at",)
 
     def has_delete_permission(self, request, obj=None):

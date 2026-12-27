@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
-import { eventsApi, type Event } from '../../services/eventsApi'
+import { eventsApi, type Event, type EventReportCategory } from '../../services/eventsApi'
 import './event-detail.css'
 
 function formatDateTime(value: string | null, options: Intl.DateTimeFormatOptions) {
@@ -26,6 +26,12 @@ export default function EventDetailPage() {
   const [state, setState] = useState<'ready' | 'not-found' | 'error'>('ready')
   const [registrationBusy, setRegistrationBusy] = useState(false)
   const [registrationError, setRegistrationError] = useState('')
+  const [reportOpen, setReportOpen] = useState(false)
+  const [reportCategory, setReportCategory] = useState<EventReportCategory>('other')
+  const [reportExplanation, setReportExplanation] = useState('')
+  const [reportBusy, setReportBusy] = useState(false)
+  const [reportMessage, setReportMessage] = useState('')
+  const [reportError, setReportError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -75,6 +81,27 @@ export default function EventDetailPage() {
     }
   }
 
+  async function submitReport() {
+    if (!event || reportBusy) return
+    setReportBusy(true)
+    setReportError('')
+    try {
+      await eventsApi.reportEvent(event.id, {
+        category: reportCategory,
+        explanation: reportExplanation.trim(),
+      })
+      setReportMessage('Your report was submitted to BYB for review.')
+      setReportOpen(false)
+      setReportExplanation('')
+    } catch (error) {
+      setReportError(axios.isAxiosError(error) && error.response?.status === 409
+        ? 'You already have an active report for this event.'
+        : 'Your report could not be submitted. Please try again.')
+    } finally {
+      setReportBusy(false)
+    }
+  }
+
   return (
     <main className="event-detail-page">
       <article className="event-detail-card">
@@ -88,9 +115,44 @@ export default function EventDetailPage() {
           </div>
           <h1>{event.title}</h1>
           <p className="event-detail-organiser">
-            Organised by <Link to={`/clubs/${encodeURIComponent(event.organising_hub)}`}>{event.organising_hub_name}</Link>
+            Organised by {event.organiser_type === 'club'
+              ? (event.organising_hub
+                  ? <Link to={`/clubs/${encodeURIComponent(event.organising_hub)}`}>{event.organising_hub_name || 'Club'}</Link>
+                  : event.organising_hub_name || 'Club')
+              : (event.organising_user_username
+                  ? <Link to={`/users/${encodeURIComponent(event.organising_user_username)}`}>@{event.organising_user_username}</Link>
+                  : 'a BYB member')}
             {event.created_by_username && <> · hosted by <Link to={`/users/${encodeURIComponent(event.created_by_username)}`}>@{event.created_by_username}</Link></>}
           </p>
+          <section className="event-detail-report" aria-label="Report this event">
+            {isAuthenticated ? (
+              <>
+                {!reportOpen && !reportMessage && (
+                  <button type="button" onClick={() => setReportOpen(true)}>Report this event</button>
+                )}
+                {reportMessage && <p role="status">{reportMessage}</p>}
+                {reportOpen && (
+                  <form onSubmit={(submitEvent) => { submitEvent.preventDefault(); void submitReport() }}>
+                    <label htmlFor="event-report-category">Reason</label>
+                    <select id="event-report-category" value={reportCategory} onChange={(changeEvent) => setReportCategory(changeEvent.currentTarget.value as EventReportCategory)}>
+                      <option value="safety">Safety concern</option>
+                      <option value="fraud">Fraud or scam</option>
+                      <option value="misleading">Misleading information</option>
+                      <option value="impersonation">Impersonation</option>
+                      <option value="spam">Spam</option>
+                      <option value="harmful">Harmful content</option>
+                      <option value="other">Other</option>
+                    </select>
+                    <label htmlFor="event-report-explanation">Details (optional)</label>
+                    <textarea id="event-report-explanation" value={reportExplanation} maxLength={5000} onChange={(changeEvent) => setReportExplanation(changeEvent.currentTarget.value)} />
+                    {reportError && <p role="alert">{reportError}</p>}
+                    <button type="submit" disabled={reportBusy}>{reportBusy ? 'Submitting...' : 'Submit report'}</button>
+                    <button type="button" onClick={() => setReportOpen(false)} disabled={reportBusy}>Cancel</button>
+                  </form>
+                )}
+              </>
+            ) : <Link to="/login">Sign in to report this event</Link>}
+          </section>
           {event.status === 'published' && event.starts_at && new Date(event.starts_at) > new Date() && (
             <div className="event-detail-registration">
               {isAuthenticated ? (

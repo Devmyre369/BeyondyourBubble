@@ -68,7 +68,12 @@ class GlobalSearchView(APIView):
         visible_event = Q(
             event__status=Event.Status.PUBLISHED,
             event__moderation_status=Event.ModerationStatus.APPROVED,
-            event__organising_hub__is_active=True,
+        ) & (
+            Q(event__organising_hub__is_active=True)
+            | Q(
+                event__organising_hub__isnull=True,
+                event__organising_user__is_active=True,
+            )
         )
         vibes = annotate_content_follow_state(
             Vibe.objects.filter(visible_content)
@@ -121,7 +126,9 @@ class GlobalSearchView(APIView):
             Event.objects.filter(
                 status=Event.Status.PUBLISHED,
                 moderation_status=Event.ModerationStatus.APPROVED,
-                organising_hub__is_active=True,
+            ).filter(
+                Q(organising_hub__is_active=True)
+                | Q(organising_hub__isnull=True, organising_user__is_active=True)
             )
             .filter(
                 Q(title__icontains=query)
@@ -272,7 +279,10 @@ class GlobalSearchView(APIView):
             event
             and event.status == Event.Status.PUBLISHED
             and event.moderation_status == Event.ModerationStatus.APPROVED
-            and event.organising_hub.is_active
+            and (
+                (event.organising_hub_id and event.organising_hub.is_active)
+                or (event.organising_user_id and event.organising_user.is_active)
+            )
         ):
             return event.title
         return None

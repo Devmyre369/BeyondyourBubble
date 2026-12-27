@@ -20,11 +20,23 @@ export type EventStatus =
   | 'published'
   | 'cancelled'
   | 'completed'
+  | 'archived'
 
 export type EventModerationStatus =
   | 'pending'
   | 'approved'
   | 'rejected'
+  | 'changes_requested'
+  | 'suspended'
+
+export type EventReportCategory =
+  | 'safety'
+  | 'fraud'
+  | 'misleading'
+  | 'impersonation'
+  | 'spam'
+  | 'harmful'
+  | 'other'
 
 export interface PaginatedResponse<T> {
   count: number
@@ -60,8 +72,11 @@ export interface Event {
   online_access_instructions: string
   status: EventStatus
   is_registered: boolean
-  organising_hub: string
-  organising_hub_name: string
+  organiser_type: 'club' | 'individual'
+  organising_hub: string | null
+  organising_hub_name: string | null
+  organising_user: string | null
+  organising_user_username: string | null
   created_by_username: string
   created_at: string
 }
@@ -76,7 +91,8 @@ export interface EventChoice {
 }
 
 export interface EventSubmissionRequest {
-  hub_id: string
+  hub_id?: string
+  organiser_type?: 'individual'
   title: string
   description?: string
   category: EventCategory
@@ -151,8 +167,11 @@ export interface EventModerationItem {
   city: string
   online_join_url: string
   online_access_instructions: string
-  organising_hub: string
-  organising_hub_name: string
+  organiser_type: 'club' | 'individual'
+  organising_hub: string | null
+  organising_hub_name: string | null
+  organising_user: string | null
+  organising_user_username: string | null
   created_by: string
   created_by_username: string
   created_at: string
@@ -284,6 +303,16 @@ export const eventsApi = {
     return response.data
   },
 
+  getMyIndividualEvents: async (
+    page = 1,
+  ): Promise<PaginatedResponse<ManagedEvent>> => {
+    const response = await api.get<PaginatedResponse<ManagedEvent>>(
+      '/events/manage/mine/',
+      { params: { page } },
+    )
+    return response.data
+  },
+
   getManagedEvent: async (
     eventId: string,
   ): Promise<ManagedEvent> => {
@@ -330,6 +359,17 @@ export const eventsApi = {
   ): Promise<EventModerationReviewResponse> => {
     const response = await api.post<EventModerationReviewResponse>(
       `/events/moderation/${encodeURIComponent(eventId)}/review/`,
+      data,
+    )
+    return response.data
+  },
+
+  reportEvent: async (
+    eventId: string,
+    data: { category: EventReportCategory; explanation?: string },
+  ): Promise<{ id: number; event_id: string; status: string }> => {
+    const response = await api.post<{ id: number; event_id: string; status: string }>(
+      `/events/${encodeURIComponent(eventId)}/reports/`,
       data,
     )
     return response.data

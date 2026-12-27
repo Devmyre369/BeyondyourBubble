@@ -1,4 +1,4 @@
-from django.db.models import Exists, F, OuterRef
+from django.db.models import Exists, F, OuterRef, Q
 
 from events.association import association_eligible_events
 from events.models import Event, EventAttendance, EventRegistration
@@ -35,18 +35,21 @@ def get_profile_events_queryset(*, user, category):
         )
         queryset = (
             eligible_events
-            .filter(
-                organising_hub__hub_type=Hub.HubType.COLLEGE_CLUB,
-            )
             .annotate(
                 has_current_manager_membership=Exists(manager_memberships),
             )
-            .filter(has_current_manager_membership=True)
+            .filter(
+                Q(organising_user_id=user.pk)
+                | Q(
+                    organising_hub__hub_type=Hub.HubType.COLLEGE_CLUB,
+                    has_current_manager_membership=True,
+                )
+            )
         )
     else:
         raise ValueError(f"Unsupported profile Event category: {category}")
 
-    return queryset.select_related("organising_hub").order_by(
+    return queryset.select_related("organising_hub", "organising_user").order_by(
         F("starts_at").asc(nulls_last=True),
         "pk",
     )

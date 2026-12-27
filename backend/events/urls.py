@@ -11,8 +11,10 @@ from .views import (
     EventModerationReviewView,
     EventRegistrationView,
     HubEventManagementListView,
+    IndividualEventManagementListView,
     EventManagementDetailView,
     EventManagementCancelView,
+    EventReportCreateView,
 )
 
 
@@ -33,6 +35,11 @@ urlpatterns = [
         name="event-registration",
     ),
     path(
+        "<uuid:event_id>/reports/",
+        EventReportCreateView.as_view(),
+        name="event-report-create",
+    ),
+    path(
         "moderation/",
         EventModerationQueueView.as_view(),
         name="event-moderation-queue",
@@ -51,6 +58,11 @@ urlpatterns = [
         "manage/<uuid:event_id>/",
         EventManagementDetailView.as_view(),
         name="event-management-detail",
+    ),
+    path(
+        "manage/mine/",
+        IndividualEventManagementListView.as_view(),
+        name="individual-event-management-list",
     ),
     path(
         "manage/<uuid:event_id>/attendance/",

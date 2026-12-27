@@ -103,13 +103,16 @@ def review_event(*, event_id, reviewer, decision, review_notes="", review_catego
     if decision == "approve":
         event.moderation_status = Event.ModerationStatus.APPROVED
         event.status = Event.Status.PUBLISHED
+        event.publication_state = Event.PublicationState.PUBLISHED
     else:
         event.moderation_status = Event.ModerationStatus.REJECTED
         event.status = Event.Status.DRAFT
+        event.publication_state = Event.PublicationState.SUBMITTED
 
     event.save(update_fields=[
         "moderation_status",
         "status",
+        "publication_state",
         "reviewed_by",
         "reviewed_at",
         "review_notes",
@@ -137,11 +140,15 @@ def review_event(*, event_id, reviewer, decision, review_notes="", review_catego
         else Notification.Verb.EVENT_REJECTED
     )
 
-    manager_notices = notify_hub_managers(
-        actor=reviewer,
-        hub=event.organising_hub,
-        event=event,
-        verb=verb,
+    manager_notices = (
+        notify_hub_managers(
+            actor=reviewer,
+            hub=event.organising_hub,
+            event=event,
+            verb=verb,
+        )
+        if event.organising_hub_id
+        else []
     )
 
     notified_manager_ids = {
@@ -150,13 +157,14 @@ def review_event(*, event_id, reviewer, decision, review_notes="", review_catego
         if notice is not None
     }
 
-    if event.created_by_id not in notified_manager_ids:
+    organiser_id = event.organising_user_id or event.created_by_id
+    if organiser_id not in notified_manager_ids:
         create_notification(
             actor=reviewer,
-            recipient_id=event.created_by_id,
+            recipient_id=organiser_id,
             verb=verb,
             event=event,
-            hub=event.organising_hub,
+            hub=event.organising_hub if event.organising_hub_id else None,
         )
 
     return event

@@ -39,6 +39,7 @@ import DeletePostPage from './features/vibespace/pages/DeletePostPage'
 import EventsPage from './features/events/EventsPage'
 import EventCreatePage from './features/events/EventCreatePage'
 import EventDetailPage from './features/events/EventDetailPage'
+import IndividualEventManagementPage from './features/events/IndividualEventManagementPage'
 import EventModerationPage from './features/events/EventModerationPage'
 import HubDiscoverPage from './features/hubs/HubDiscoverPage'
 import HubDetailPage from './features/hubs/HubDetailPage'
@@ -313,6 +314,13 @@ export default function App() {
                 />
 
                 <Route path="/events" element={<EventsPage />} />
+
+                <Route path="/events/create" element={<EventCreatePage />} />
+
+                <Route
+                  path="/events/manage"
+                  element={<IndividualEventManagementPage />}
+                />
 
                 <Route
                   path="/events/:eventId"

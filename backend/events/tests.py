@@ -17,6 +17,8 @@ from events.models import (
     EventAttendance,
     EventModerationReview,
     EventRegistration,
+    EventReport,
+    EventReportAction,
 )
 from events.services.attendance_service import (
     AttendanceConflict,
@@ -454,9 +456,12 @@ class EventAttendanceAPITests(APITestCase):
         for state in ineligible_states:
             with self.subTest(state=state):
                 self.event.status = Event.Status.PUBLISHED
+                self.event.lifecycle_status = Event.LifecycleStatus.ACTIVE
                 self.event.moderation_status = Event.ModerationStatus.APPROVED
                 for field, value in state.items():
                     setattr(self.event, field, value)
+                if state.get("status") == Event.Status.CANCELLED:
+                    self.event.lifecycle_status = Event.LifecycleStatus.CANCELLED
                 self.event.save()
 
                 post_response = self.post_check_in(registration)
@@ -582,7 +587,11 @@ class EventAttendanceAPITests(APITestCase):
 
                 first = self.post_check_in(registration)
                 self.event.status = event_status
-                self.event.save(update_fields=["status"])
+                update_fields = ["status"]
+                if event_status == Event.Status.CANCELLED:
+                    self.event.lifecycle_status = Event.LifecycleStatus.CANCELLED
+                    update_fields.append("lifecycle_status")
+                self.event.save(update_fields=update_fields)
                 duplicate = self.post_check_in(registration)
 
                 self.assertEqual(first.status_code, 201)
@@ -948,6 +957,10 @@ class EventDiscoveryAPITests(APITestCase):
             "moderation_status": Event.ModerationStatus.APPROVED,
         }
         defaults.update(overrides)
+        if defaults["status"] == Event.Status.CANCELLED:
+            defaults["lifecycle_status"] = Event.LifecycleStatus.CANCELLED
+        elif defaults["status"] == Event.Status.ARCHIVED:
+            defaults["lifecycle_status"] = Event.LifecycleStatus.ARCHIVED
         return Event.objects.create(**defaults)
 
     # --------------------------------------------------
@@ -976,6 +989,234 @@ class EventDiscoveryAPITests(APITestCase):
         )
         self.assertIsNone(event.reviewed_by)
         self.assertIsNone(event.reviewed_at)
+
+    def test_eligible_user_can_submit_individual_event(self):
+        organiser = self.create_user("individual_host")
+        organiser.onboarding_completed = True
+        organiser.save(update_fields=["onboarding_completed"])
+        payload = self.event_payload()
+        payload.pop("hub_id")
+        payload["organiser_type"] = "individual"
+
+        self.authenticate(organiser)
+        response = self.client.post("/api/events/", payload, format="json")
+
+        self.assertEqual(response.status_code, 201, response.data)
+        event = Event.objects.get(pk=response.data["id"])
+        self.assertIsNone(event.organising_hub_id)
+        self.assertEqual(event.organising_user_id, organiser.pk)
+        self.assertEqual(event.created_by_id, organiser.pk)
+        self.assertEqual(event.moderation_status, Event.ModerationStatus.PENDING)
+        self.assertEqual(response.data["organiser_type"], "individual")
+
+    def test_individual_submission_rejects_ineligible_accounts(self):
+        cases = (
+            ("unverified_host", {"email_verified": False}),
+            ("inactive_host", {"is_active": False}),
+            ("incomplete_host", {"onboarding_completed": False}),
+        )
+        for username, changes in cases:
+            with self.subTest(username=username):
+                organiser = self.create_user(username)
+                for field, value in changes.items():
+                    setattr(organiser, field, value)
+                if "onboarding_completed" not in changes:
+                    organiser.onboarding_completed = True
+                organiser.save()
+                payload = self.event_payload()
+                payload.pop("hub_id")
+                payload["organiser_type"] = "individual"
+                self.authenticate(organiser)
+                response = self.client.post("/api/events/", payload, format="json")
+                self.assertEqual(response.status_code, 400)
+
+    def test_submission_rejects_missing_or_conflicting_organisers(self):
+        organiser = self.create_user("organiser_choice")
+        organiser.onboarding_completed = True
+        organiser.save(update_fields=["onboarding_completed"])
+        self.authenticate(organiser)
+
+        no_organiser = self.event_payload()
+        no_organiser.pop("hub_id")
+        response = self.client.post("/api/events/", no_organiser, format="json")
+        self.assertEqual(response.status_code, 400)
+
+        both = self.event_payload(organiser_type="individual")
+        response = self.client.post("/api/events/", both, format="json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_individual_submission_cannot_assign_another_organiser(self):
+        organiser = self.create_user("self_organiser")
+        organiser.onboarding_completed = True
+        organiser.save(update_fields=["onboarding_completed"])
+        another_user = self.create_user("other_organiser")
+        payload = self.event_payload()
+        payload.pop("hub_id")
+        payload.update({
+            "organiser_type": "individual",
+            "organising_user": str(another_user.pk),
+        })
+        self.authenticate(organiser)
+
+        response = self.client.post("/api/events/", payload, format="json")
+
+        self.assertEqual(response.status_code, 201, response.data)
+        event = Event.objects.get(pk=response.data["id"])
+        self.assertEqual(event.organising_user_id, organiser.pk)
+        self.assertNotEqual(event.organising_user_id, another_user.pk)
+
+    def test_individual_submission_requires_authentication(self):
+        payload = self.event_payload()
+        payload.pop("hub_id")
+        payload["organiser_type"] = "individual"
+        response = self.client.post("/api/events/", payload, format="json")
+        self.assertEqual(response.status_code, 401)
+
+    def test_staff_can_moderate_individual_event(self):
+        organiser = self.create_user("individual_for_review")
+        event = Event.objects.create(
+            organising_hub=None,
+            organising_user=organiser,
+            created_by=organiser,
+            title="Individual review event",
+            starts_at=self.starts_at,
+            ends_at=self.ends_at,
+            venue_name="Hall",
+            venue_address="Road",
+            city="Lucknow",
+        )
+        self.authenticate(self.staff)
+        queue = self.client.get("/api/events/moderation/")
+        self.assertEqual(queue.status_code, 200)
+        self.assertIn(str(event.pk), [item["id"] for item in queue.data["results"]])
+        response = self.client.post(
+            f"/api/events/moderation/{event.pk}/review/",
+            {"decision": "approve"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        event.refresh_from_db()
+        self.assertEqual(event.status, Event.Status.PUBLISHED)
+        self.assertEqual(event.organising_user_id, organiser.pk)
+
+    def test_individual_event_registration_uses_shared_registration_model(self):
+        organiser = self.create_user("individual_registration_owner")
+        event = self.create_event(
+            organising_hub=None,
+            organising_user=organiser,
+            created_by=organiser,
+        )
+        attendee = self.create_user("individual_event_attendee")
+        self.authenticate(attendee)
+        response = self.client.post(
+            f"/api/events/{event.pk}/registration/", {}, format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(EventRegistration.objects.filter(
+            event=event, user=attendee, status=EventRegistration.Status.REGISTERED,
+        ).exists())
+
+    def test_individual_event_uses_shared_report_history(self):
+        organiser = self.create_user("individual_report_owner")
+        event = self.create_event(
+            organising_hub=None,
+            organising_user=organiser,
+            created_by=organiser,
+        )
+        reporter = self.create_user("individual_event_reporter")
+        self.authenticate(reporter)
+
+        url = f"/api/events/{event.pk}/reports/"
+        response = self.client.post(
+            url,
+            {"category": EventReport.Category.SAFETY, "explanation": "Please review."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        report = EventReport.objects.get(pk=response.data["id"])
+        self.assertEqual(report.event_id, event.pk)
+        self.assertTrue(EventReportAction.objects.filter(
+            report=report,
+            action=EventReportAction.Action.SUBMITTED,
+        ).exists())
+
+        duplicate = self.client.post(
+            url,
+            {"category": EventReport.Category.OTHER},
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertTrue(Event.objects.filter(pk=event.pk).exists())
+
+    def test_individual_organiser_can_view_attendance_roster(self):
+        organiser = self.create_user("individual_attendance_owner")
+        now = timezone.now()
+        event = self.create_event(
+            organising_hub=None,
+            organising_user=organiser,
+            created_by=organiser,
+            starts_at=now - timedelta(minutes=30),
+            ends_at=now + timedelta(minutes=30),
+        )
+        self.authenticate(organiser)
+        response = self.client.get(f"/api/events/manage/{event.pk}/attendance/")
+        self.assertEqual(response.status_code, 200, response.data)
+
+    def test_individual_organiser_can_cancel_without_deleting_history(self):
+        organiser = self.create_user("individual_cancel_owner")
+        event = self.create_event(
+            organising_hub=None,
+            organising_user=organiser,
+            created_by=organiser,
+        )
+        attendee = self.create_user("individual_cancel_attendee")
+        registration = EventRegistration.objects.create(event=event, user=attendee)
+        self.authenticate(organiser)
+        response = self.client.post(
+            f"/api/events/manage/{event.pk}/cancel/",
+            {"reason": "The organiser needs to reschedule."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        event.refresh_from_db()
+        self.assertEqual(event.status, Event.Status.CANCELLED)
+        self.assertEqual(event.lifecycle_status, Event.LifecycleStatus.CANCELLED)
+        self.assertTrue(EventRegistration.objects.filter(pk=registration.pk).exists())
+
+    def test_individual_event_owner_can_manage_and_other_user_is_denied(self):
+        organiser = self.create_user("individual_manager")
+        event = self.create_event(
+            organising_hub=None,
+            organising_user=organiser,
+            created_by=organiser,
+            title="Individual managed event",
+        )
+
+        self.authenticate(organiser)
+        response = self.client.patch(
+            f"/api/events/manage/{event.id}/", {"title": "Updated individually"}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(str(response.data["organising_user"]), str(organiser.pk))
+
+        self.authenticate(self.non_member)
+        denied = self.client.patch(
+            f"/api/events/manage/{event.id}/", {"title": "Impersonated"}, format="json",
+        )
+        self.assertEqual(denied.status_code, 403)
+
+    def test_individual_events_appear_in_owner_management_list(self):
+        organiser = self.create_user("individual_list_owner")
+        event = Event.objects.create(
+            organising_hub=None,
+            organising_user=organiser,
+            created_by=organiser,
+            title="Listed individual event",
+        )
+        self.authenticate(organiser)
+        response = self.client.get("/api/events/manage/mine/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["id"] for item in response.data["results"]], [str(event.pk)])
 
     def test_submission_notifies_staff_and_other_hub_managers_once(self):
         self.authenticate(self.editor)
@@ -1522,6 +1763,7 @@ class EventDiscoveryAPITests(APITestCase):
         )
         self.create_event(title="Other Hub upcoming", organising_hub=other_hub)
 
+        self.authenticate(self.non_member)
         response = self.client.get(
             f"/api/events/?upcoming=true&hub_id={self.hub.id}"
         )

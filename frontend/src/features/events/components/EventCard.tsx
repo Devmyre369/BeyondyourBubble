@@ -10,6 +10,7 @@ export interface EventCardProps {
   isAuthenticated?: boolean
   registrationLoading?: boolean
   onToggleRegistration?: (event: Event) => void
+  compact?: boolean
 }
 
 function getEventDateTime(startsAt: string | null, endsAt: string | null) {
@@ -50,7 +51,7 @@ function formatLabel(value: string) {
     .join(' ')
 }
 
-export default function EventCard({ event, onSelect, showRegistration = false, isAuthenticated = false, registrationLoading = false, onToggleRegistration }: EventCardProps) {
+export default function EventCard({ event, onSelect, showRegistration = false, isAuthenticated = false, registrationLoading = false, onToggleRegistration, compact = false }: EventCardProps) {
   const { date, time } = getEventDateTime(event.starts_at, event.ends_at)
 
   const location =
@@ -62,7 +63,7 @@ export default function EventCard({ event, onSelect, showRegistration = false, i
 
   return (
     <article
-      className="event-card"
+      className={`event-card${compact ? ' event-card-compact' : ''}`}
       aria-labelledby={`event-card-title-${event.id}`}
     >
       <div
@@ -146,7 +147,11 @@ export default function EventCard({ event, onSelect, showRegistration = false, i
         </p>
 
         <p className="event-card-organiser">
-          Organised by {event.organising_hub_name}
+          Organised by {event.organiser_type === 'club'
+            ? event.organising_hub_name || 'Club'
+            : event.organising_user_username
+              ? `@${event.organising_user_username}`
+              : 'a BYB member'}
         </p>
 
         {!onSelect && (

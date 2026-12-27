@@ -24,7 +24,8 @@ class NotificationListView(APIView):
             Notification.objects.filter(recipient=request.user)
             .select_related(
                 "actor", "actor__profile", "handshake",
-                "event", "event__organising_hub", "event__created_by",
+                "event", "event__organising_hub", "event__organising_user",
+                "event__created_by",
                 "hub", "vibe", "vibe__author", "moment", "moment__author",
             )
             .order_by("-created_at")

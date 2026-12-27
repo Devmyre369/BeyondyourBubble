@@ -688,9 +688,9 @@ function EventsListing({
               {visibleEventSections.map((section) => (
                 <section className="events-date-section" key={section.title} aria-label={`${section.title} events`}>
                   <h3 className="events-date-heading">{section.title}</h3>
-                  <div className="events-grid">
+                  <div className="events-grid events-list">
                     {section.events.map((event) => (
-                      <EventCard key={event.id} event={event} />
+                      <EventCard key={event.id} event={event} compact />
                     ))}
                   </div>
                 </section>

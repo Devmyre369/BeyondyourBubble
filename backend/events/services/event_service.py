@@ -6,7 +6,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from events.models import Event, EventRegistration
 from events.permissions import (
-    can_manage_hub_event,
+    can_create_individual_event,
+    can_manage_event,
     can_submit_hub_event,
 )
 from hubs.models import Hub, HubMembership
@@ -30,20 +31,26 @@ def create_event(*, hub, user, validated_data):
     - Requires BYB moderation approval.
     """
 
-    if not isinstance(hub, Hub):
-        raise PermissionDenied(
-            "A valid organising Hub is required."
-        )
-
-    if not can_submit_hub_event(user=user, hub=hub):
-        raise PermissionDenied(
-            "Only approved Hub owners, administrators, and editors "
-            "of an active Hub can submit events."
-        )
+    if hub is not None:
+        if not isinstance(hub, Hub):
+            raise PermissionDenied("A valid organising Club is required.")
+        if not can_submit_hub_event(user=user, hub=hub):
+            raise PermissionDenied(
+                "Only approved Club owners, administrators, and editors "
+                "of an active Club can submit events."
+            )
+        organiser_fields = {"organising_hub": hub, "organising_user": None}
+    else:
+        if not can_create_individual_event(user=user):
+            raise PermissionDenied(
+                "Individual Event hosting requires an active account, "
+                "verified email, and completed onboarding."
+            )
+        organiser_fields = {"organising_hub": None, "organising_user": user}
 
     event = Event.objects.create(
         **validated_data,
-        organising_hub=hub,
+        **organiser_fields,
         created_by=user,
         status=Event.Status.DRAFT,
         moderation_status=Event.ModerationStatus.PENDING,
@@ -52,11 +59,15 @@ def create_event(*, hub, user, validated_data):
         review_notes="",
     )
 
-    manager_notices = notify_hub_managers(
-        actor=user,
-        hub=hub,
-        event=event,
-        verb=Notification.Verb.EVENT_SUBMITTED,
+    manager_notices = (
+        notify_hub_managers(
+            actor=user,
+            hub=hub,
+            event=event,
+            verb=Notification.Verb.EVENT_SUBMITTED,
+        )
+        if hub is not None
+        else []
     )
 
     notify_staff(
@@ -100,7 +111,7 @@ def update_event(*, event_id, user, validated_data):
             "event": "The requested event does not exist."
         })
 
-    if not can_manage_hub_event(user=user, event=event):
+    if not can_manage_event(user=user, event=event):
         raise PermissionDenied(
             "You do not have permission to manage this Hub event."
         )
@@ -133,27 +144,30 @@ def update_event(*, event_id, user, validated_data):
         Event.ModerationStatus.REJECTED,
     ]:
         event.status = Event.Status.DRAFT
+        event.publication_state = Event.PublicationState.SUBMITTED
         event.moderation_status = Event.ModerationStatus.PENDING
 
     event.save()
 
-    notified_manager_ids = {
-        notice.recipient_id
-        for notice in notify_hub_managers(
-            actor=user,
-            hub=event.organising_hub,
-            event=event,
-            verb=Notification.Verb.EVENT_UPDATED,
-        )
-        if notice is not None
-    }
+    notified_manager_ids = set()
+    if event.organising_hub_id:
+        notified_manager_ids = {
+            notice.recipient_id
+            for notice in notify_hub_managers(
+                actor=user,
+                hub=event.organising_hub,
+                event=event,
+                verb=Notification.Verb.EVENT_UPDATED,
+            )
+            if notice is not None
+        }
 
     if event.created_by_id not in notified_manager_ids:
         create_notification(
             actor=user,
             recipient_id=event.created_by_id,
             event=event,
-            hub=event.organising_hub,
+            hub=event.organising_hub if event.organising_hub_id else None,
             verb=Notification.Verb.EVENT_UPDATED,
         )
 
@@ -186,14 +200,19 @@ def cancel_event(*, event_id, user, reason):
             "event": "The requested event does not exist."
         })
 
-    # Only the actual Hub Owner can cancel an event.
-    if (
-        not user
-        or not user.is_authenticated
-        or event.organising_hub.owner_id != user.pk
-    ):
+    # Club cancellation remains restricted to the actual owner. An
+    # individual Event can be cancelled only by its primary organiser.
+    can_cancel = bool(
+        user
+        and user.is_authenticated
+        and (
+            (event.organising_hub_id and event.organising_hub.owner_id == user.pk)
+            or (event.organising_user_id and event.organising_user_id == user.pk)
+        )
+    )
+    if not can_cancel:
         raise PermissionDenied(
-            "Only the owner of this Hub can cancel its events."
+            "Only the Club owner or individual organiser can cancel this Event."
         )
 
     # Validate cancellation reason.
@@ -236,6 +255,7 @@ def cancel_event(*, event_id, user, reason):
 
     # Preserve the event and all associated records.
     event.status = Event.Status.CANCELLED
+    event.lifecycle_status = Event.LifecycleStatus.CANCELLED
     event.cancellation_reason = reason
     event.cancelled_at = now
     event.cancelled_by = user
@@ -243,6 +263,7 @@ def cancel_event(*, event_id, user, reason):
     event.save(
         update_fields=[
             "status",
+            "lifecycle_status",
             "cancellation_reason",
             "cancelled_at",
             "cancelled_by",
@@ -254,22 +275,19 @@ def cancel_event(*, event_id, user, reason):
     recipient_ids = set()
 
     # Include approved Hub owners, administrators and editors.
-    manager_ids = event.organising_hub.memberships.filter(
-        status=HubMembership.Status.APPROVED,
-        role__in=[
-            HubMembership.Role.OWNER,
-            HubMembership.Role.ADMIN,
-            HubMembership.Role.EDITOR,
-        ],
-    ).values_list(
-        "user_id",
-        flat=True,
-    )
-
-    recipient_ids.update(manager_ids)
-
-    # Include the actual Hub Owner.
-    recipient_ids.add(event.organising_hub.owner_id)
+    if event.organising_hub_id:
+        manager_ids = event.organising_hub.memberships.filter(
+            status=HubMembership.Status.APPROVED,
+            role__in=[
+                HubMembership.Role.OWNER,
+                HubMembership.Role.ADMIN,
+                HubMembership.Role.EDITOR,
+            ],
+        ).values_list("user_id", flat=True)
+        recipient_ids.update(manager_ids)
+        recipient_ids.add(event.organising_hub.owner_id)
+    elif event.organising_user_id:
+        recipient_ids.add(event.organising_user_id)
 
     # Include the original event submitter.
     recipient_ids.add(event.created_by_id)
@@ -313,7 +331,7 @@ def cancel_event(*, event_id, user, reason):
             actor=user,
             recipient_id=recipient_id,
             event=event,
-            hub=event.organising_hub,
+            hub=event.organising_hub if event.organising_hub_id else None,
             verb=Notification.Verb.EVENT_CANCELLED,
         )
 

@@ -132,8 +132,10 @@ function toRequest(values: EditValues): EventUpdateRequest {
 
 export default function HubEventManagement({
   hubId,
+  individual = false,
 }: {
-  hubId: string
+  hubId?: string
+  individual?: boolean
 }) {
   const [events, setEvents] = useState<ManagedEvent[]>([])
   const [nextPage, setNextPage] = useState<number | null>(1)
@@ -152,7 +154,12 @@ export default function HubEventManagement({
 
   const loadEvents = useCallback(async (page = 1) => {
     try {
-      const response = await eventsApi.getHubEvents(hubId, page)
+      const response = individual
+        ? await eventsApi.getMyIndividualEvents(page)
+        : hubId
+          ? await eventsApi.getHubEvents(hubId, page)
+          : null
+      if (!response) return
 
       setEvents((previous) =>
         page === 1
@@ -175,13 +182,18 @@ export default function HubEventManagement({
     } finally {
       setLoading(false)
     }
-  }, [hubId])
+  }, [hubId, individual])
 
   useEffect(() => {
     let active = true
 
-    eventsApi.getHubEvents(hubId)
-      .then((response) => {
+    const eventRequest = individual
+      ? eventsApi.getMyIndividualEvents()
+      : hubId
+        ? eventsApi.getHubEvents(hubId)
+        : Promise.reject(new Error('Club not found.'))
+
+    eventRequest.then((response) => {
         if (!active) return
 
         setEvents(response.results)
@@ -207,7 +219,7 @@ export default function HubEventManagement({
     return () => {
       active = false
     }
-  }, [hubId])
+  }, [hubId, individual])
 
   useEffect(
     () => () => {
@@ -403,13 +415,13 @@ export default function HubEventManagement({
     >
       <header className="hub-event-management-header">
         <div>
-          <span>CLUB MANAGEMENT</span>
-          <h2 id="hub-events-title">Events</h2>
+          <span>{individual ? 'INDIVIDUAL EVENT MANAGEMENT' : 'CLUB MANAGEMENT'}</span>
+          <h2 id="hub-events-title">{individual ? 'Your Events' : 'Events'}</h2>
           <p>All event changes go through central BYB moderation.</p>
         </div>
 
-        <Link to={`/clubs/${encodeURIComponent(hubId)}/events/create`}>
-          + Host an event
+        <Link to={individual ? '/events/create' : `/clubs/${encodeURIComponent(hubId || '')}/events/create`}>
+          + {individual ? 'Host an individual event' : 'Host an event'}
         </Link>
       </header>
 
@@ -427,7 +439,9 @@ export default function HubEventManagement({
 
       {!loading && events.length === 0 && !error && (
         <p className="hub-event-state">
-          No events have been submitted for this Club yet.
+          {individual
+            ? 'You have not submitted any individual events yet.'
+            : 'No events have been submitted for this Club yet.'}
         </p>
       )}
 

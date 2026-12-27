@@ -107,8 +107,10 @@ export interface ProfileEvent {
   format: EventFormat
   venue_name: string
   city: string
-  status: 'published' | 'completed'
-  organising_hub: ProfileEventHub
+  status: 'published' | 'completed' | 'cancelled' | 'archived'
+  organiser_type: 'club' | 'individual'
+  organising_hub: ProfileEventHub | null
+  organising_user_username: string | null
 }
 
 export interface Comment {

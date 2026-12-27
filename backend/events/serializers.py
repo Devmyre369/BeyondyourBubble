@@ -8,7 +8,14 @@ from django.utils import timezone
 from accounts.models import Profile
 from hubs.models import Hub
 
-from .models import Event, EventAttendance, EventModerationReview, EventRegistration
+from .models import (
+    Event,
+    EventAttendance,
+    EventModerationReview,
+    EventRegistration,
+    EventReport,
+)
+from .permissions import can_create_individual_event
 
 
 class EventModerationHistorySerializer(serializers.ModelSerializer):
@@ -64,6 +71,8 @@ class ProfileEventHubSerializer(serializers.ModelSerializer):
 
 class ProfileEventSerializer(serializers.ModelSerializer):
     organising_hub = ProfileEventHubSerializer(read_only=True)
+    organiser_type = serializers.SerializerMethodField()
+    organising_user_username = serializers.SerializerMethodField()
 
     class Meta:
         model = Event
@@ -78,8 +87,24 @@ class ProfileEventSerializer(serializers.ModelSerializer):
             "city",
             "status",
             "organising_hub",
+            "organiser_type",
+            "organising_user_username",
         ]
         read_only_fields = fields
+
+    def get_organiser_type(self, instance):
+        return "club" if instance.organising_hub_id else "individual"
+
+    def get_organising_user_username(self, instance):
+        user = instance.organising_user
+        profile = getattr(user, "profile", None) if user else None
+        if not user or not user.is_active or not user.email_verified or not profile:
+            return None
+        if profile.visibility != Profile.Visibility.PUBLIC:
+            request = self.context.get("request")
+            if not request or not request.user.is_authenticated or request.user.pk != user.pk:
+                return None
+        return user.username
 
 
 class EventSubmissionSerializer(serializers.ModelSerializer):
@@ -90,7 +115,10 @@ class EventSubmissionSerializer(serializers.ModelSerializer):
     and are never returned in the submission response.
     """
 
-    hub_id = serializers.UUIDField(write_only=True)
+    hub_id = serializers.UUIDField(write_only=True, required=False)
+    organiser_type = serializers.ChoiceField(
+        choices=("individual",), write_only=True, required=False,
+    )
 
     organiser_contact_name = serializers.CharField(
         max_length=150,
@@ -133,6 +161,7 @@ class EventSubmissionSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "hub_id",
+            "organiser_type",
             "title",
             "description",
             "category",
@@ -212,6 +241,22 @@ class EventSubmissionSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        is_hub_event = "hub_id" in attrs
+        is_individual_event = attrs.get("organiser_type") == "individual"
+        if is_hub_event == is_individual_event:
+            raise serializers.ValidationError({
+                "organiser_type": "Choose exactly one organiser: a Club or yourself.",
+            })
+
+        user = self.context["request"].user
+        if is_individual_event and not can_create_individual_event(user=user):
+            raise serializers.ValidationError({
+                "organiser_type": (
+                    "Individual Event hosting requires an active account, "
+                    "verified email, and completed onboarding."
+                ),
+            })
+
         starts_at = attrs.get("starts_at")
         ends_at = attrs.get("ends_at")
         event_format = attrs.get("format")
@@ -306,10 +351,11 @@ class EventSubmissionSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         from events.services.event_service import create_event
 
-        validated_data.pop("hub_id")
+        validated_data.pop("hub_id", None)
+        validated_data.pop("organiser_type", None)
 
         return create_event(
-            hub=self.context["organising_hub"],
+            hub=self.context.get("organising_hub"),
             user=self.context["request"].user,
             validated_data=validated_data,
         )
@@ -327,7 +373,12 @@ class EventDiscoverySerializer(serializers.ModelSerializer):
     organising_hub_name = serializers.CharField(
         source="organising_hub.name",
         read_only=True,
+        allow_null=True,
     )
+
+    organiser_type = serializers.SerializerMethodField()
+    organising_user = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
+    organising_user_username = serializers.SerializerMethodField()
 
     created_by_username = serializers.CharField(
         source="created_by.username",
@@ -356,10 +407,25 @@ class EventDiscoverySerializer(serializers.ModelSerializer):
             "is_registered",
             "organising_hub",
             "organising_hub_name",
+            "organiser_type",
+            "organising_user",
+            "organising_user_username",
             "created_by_username",
             "created_at",
         ]
         read_only_fields = fields
+
+    def get_organiser_type(self, instance):
+        return "club" if instance.organising_hub_id else "individual"
+
+    def get_organising_user_username(self, instance):
+        user = instance.organising_user
+        if user is None or not user.is_active or not user.email_verified:
+            return None
+        profile = getattr(user, "profile", None)
+        if profile is None or profile.visibility != Profile.Visibility.PUBLIC:
+            return None
+        return user.username
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -390,6 +456,13 @@ class HubEventManagementSerializer(serializers.ModelSerializer):
     organising_hub_name = serializers.CharField(
         source="organising_hub.name",
         read_only=True,
+        allow_null=True,
+    )
+
+    organiser_type = serializers.SerializerMethodField()
+    organising_user = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
+    organising_user_username = serializers.CharField(
+        source="organising_user.username", read_only=True, allow_null=True,
     )
 
     created_by_username = serializers.CharField(
@@ -428,6 +501,9 @@ class HubEventManagementSerializer(serializers.ModelSerializer):
             "moderation_status",
             "organising_hub",
             "organising_hub_name",
+            "organiser_type",
+            "organising_user",
+            "organising_user_username",
             "created_by",
             "created_by_username",
             "reviewed_by",
@@ -440,6 +516,9 @@ class HubEventManagementSerializer(serializers.ModelSerializer):
             "moderation_history",
         ]
         read_only_fields = fields
+
+    def get_organiser_type(self, instance):
+        return "club" if instance.organising_hub_id else "individual"
 
 
 class EventAttendanceCheckInSerializer(serializers.Serializer):
@@ -704,6 +783,13 @@ class EventModerationQueueSerializer(serializers.ModelSerializer):
     organising_hub_name = serializers.CharField(
         source="organising_hub.name",
         read_only=True,
+        allow_null=True,
+    )
+
+    organiser_type = serializers.SerializerMethodField()
+    organising_user = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
+    organising_user_username = serializers.CharField(
+        source="organising_user.username", read_only=True, allow_null=True,
     )
 
     created_by_username = serializers.CharField(
@@ -734,6 +820,9 @@ class EventModerationQueueSerializer(serializers.ModelSerializer):
             "online_access_instructions",
             "organising_hub",
             "organising_hub_name",
+            "organiser_type",
+            "organising_user",
+            "organising_user_username",
             "created_by",
             "created_by_username",
             "created_at",
@@ -750,6 +839,9 @@ class EventModerationQueueSerializer(serializers.ModelSerializer):
             "organiser_contact_consent",
         ]
         read_only_fields = fields
+
+    def get_organiser_type(self, instance):
+        return "club" if instance.organising_hub_id else "individual"
 
 
 class EventModerationReviewSerializer(serializers.Serializer):
@@ -806,3 +898,12 @@ class EventModerationReviewSerializer(serializers.Serializer):
             })
 
         return attrs
+
+
+class EventReportSubmissionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EventReport
+        fields = ["category", "explanation"]
+        extra_kwargs = {
+            "explanation": {"required": False, "allow_blank": True, "max_length": 5000},
+        }

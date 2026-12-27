@@ -69,6 +69,29 @@ class EventModerationModelTests(TestCase):
                     moderation_status=Event.ModerationStatus.PENDING,
                 )
 
+    def test_database_requires_exactly_one_event_organiser(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Event.objects.filter(pk=self.event.pk).update(
+                    organising_hub=None,
+                    organising_user=None,
+                )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Event.objects.filter(pk=self.event.pk).update(
+                    organising_user=self.owner,
+                )
+
+        individual = Event.objects.create(
+            organising_hub=None,
+            organising_user=self.owner,
+            created_by=self.owner,
+            title="Individual Event",
+        )
+        self.assertIsNone(individual.organising_hub_id)
+        self.assertEqual(individual.organising_user_id, self.owner.pk)
+
     def test_revision_numbers_are_unique_per_event(self):
         revision = EventRevision.objects.create(
             event=self.event,
@@ -372,6 +395,7 @@ class EventLegacyLifecycleConstraintMigrationTests(TransactionTestCase):
 
         executor = MigrationExecutor(connection)
         executor.migrate(self.migrate_to)
+        self.apps = executor.loader.project_state(self.migrate_to).apps
 
     def tearDown(self):
         executor = MigrationExecutor(connection)
@@ -379,8 +403,9 @@ class EventLegacyLifecycleConstraintMigrationTests(TransactionTestCase):
         super().tearDown()
 
     def test_legacy_cancelled_status_is_aligned_before_constraint(self):
+        MigratedEvent = self.apps.get_model("events", "Event")
         self.assertEqual(
-            Event.objects.get(pk=self.event_id).lifecycle_status,
-            Event.LifecycleStatus.CANCELLED,
+            MigratedEvent.objects.get(pk=self.event_id).lifecycle_status,
+            "cancelled",
         )
 

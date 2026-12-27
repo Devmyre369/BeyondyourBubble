@@ -1,7 +1,7 @@
 
 import uuid
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import BooleanField, Case, Exists, IntegerField, OuterRef, Q, Value, When
 from django.utils.dateparse import parse_date
 from django.utils import timezone
@@ -17,9 +17,9 @@ from hubs.models import Hub
 from hubs.models import HubMembership
 
 from .association import association_eligible_events
-from .models import Event, EventRegistration
+from .models import Event, EventRegistration, EventReport, EventReportAction
 from .pagination import EventPagination
-from .permissions import can_submit_hub_event
+from .permissions import can_manage_event, can_submit_hub_event
 from .serializers import (
     EventChoiceSerializer,
     EventDiscoverySerializer,
@@ -31,6 +31,7 @@ from .serializers import (
     EventAttendanceRosterSerializer,
     HubEventManagementSerializer,
     EventUpdateSerializer,
+    EventReportSubmissionSerializer,
 )
 from .services.attendance_service import (
     get_attendance_event,
@@ -48,8 +49,17 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
     POST: Submit an event through an eligible Hub.
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
     pagination_class = EventPagination
+
+    def create(self, request, *args, **kwargs):
+        submission = self.get_serializer(data=request.data)
+        submission.is_valid(raise_exception=True)
+        event = submission.save()
+        return Response(
+            HubEventManagementSerializer(event).data,
+            status=status.HTTP_201_CREATED,
+        )
 
     def get_queryset(self):
         user = self.request.user
@@ -70,6 +80,10 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
                     organising_hub_id__in=member_hub_ids,
                     moderation_status=Event.ModerationStatus.PENDING,
                 )
+                | Q(
+                    organising_user=user,
+                    moderation_status=Event.ModerationStatus.PENDING,
+                )
             )
             if getattr(user, "is_staff", False):
                 visibility |= Q(
@@ -85,9 +99,12 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
             )
 
         queryset = Event.objects.filter(
-            organising_hub__is_active=True,
+            Q(organising_hub__is_active=True)
+            | Q(organising_hub__isnull=True, organising_user__is_active=True),
         ).filter(visibility).select_related(
             "organising_hub",
+            "organising_user",
+            "organising_user__profile",
             "created_by",
         )
 
@@ -97,16 +114,20 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
                     event_id=OuterRef("pk"), user=user,
                     status=EventRegistration.Status.REGISTERED,
                 )),
-                can_manage_event=Exists(HubMembership.objects.filter(
-                    hub_id=OuterRef("organising_hub_id"),
-                    user=user,
-                    status=HubMembership.Status.APPROVED,
-                    role__in=(
-                        HubMembership.Role.OWNER,
-                        HubMembership.Role.ADMIN,
-                        HubMembership.Role.EDITOR,
-                    ),
-                )),
+                can_manage_event=Case(
+                    When(organising_user=user, then=Value(True)),
+                    default=Exists(HubMembership.objects.filter(
+                        hub_id=OuterRef("organising_hub_id"),
+                        user=user,
+                        status=HubMembership.Status.APPROVED,
+                        role__in=(
+                            HubMembership.Role.OWNER,
+                            HubMembership.Role.ADMIN,
+                            HubMembership.Role.EDITOR,
+                        ),
+                    )),
+                    output_field=BooleanField(),
+                ),
             )
         else:
             queryset = queryset.annotate(
@@ -171,7 +192,7 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
     def get_permissions(self):
         if self.request.method == "POST":
             return [IsAuthenticated()]
-        return [AllowAny()]
+        return [IsAuthenticated()]
 
 
 class EventDiscoveryDetailView(generics.RetrieveAPIView):
@@ -180,16 +201,20 @@ class EventDiscoveryDetailView(generics.RetrieveAPIView):
     """
 
     serializer_class = EventDiscoverySerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
     lookup_field = "id"
 
     def get_queryset(self):
         queryset = Event.objects.filter(
             status=Event.Status.PUBLISHED,
             moderation_status=Event.ModerationStatus.APPROVED,
-            organising_hub__is_active=True,
+        ).filter(
+            Q(organising_hub__is_active=True)
+            | Q(organising_hub__isnull=True, organising_user__is_active=True),
         ).select_related(
             "organising_hub",
+            "organising_user",
+            "organising_user__profile",
             "created_by",
         )
         user = self.request.user
@@ -199,12 +224,16 @@ class EventDiscoveryDetailView(generics.RetrieveAPIView):
                     event_id=OuterRef("pk"), user=user,
                     status=EventRegistration.Status.REGISTERED,
                 )),
-                can_manage_event=Exists(HubMembership.objects.filter(
-                    hub_id=OuterRef("organising_hub_id"),
-                    user=user,
-                    status=HubMembership.Status.APPROVED,
-                    role__in=(HubMembership.Role.OWNER, HubMembership.Role.ADMIN, HubMembership.Role.EDITOR),
-                )),
+                can_manage_event=Case(
+                    When(organising_user=user, then=Value(True)),
+                    default=Exists(HubMembership.objects.filter(
+                        hub_id=OuterRef("organising_hub_id"),
+                        user=user,
+                        status=HubMembership.Status.APPROVED,
+                        role__in=(HubMembership.Role.OWNER, HubMembership.Role.ADMIN, HubMembership.Role.EDITOR),
+                    )),
+                    output_field=BooleanField(),
+                ),
             )
         return queryset.annotate(
             is_registered=Value(False, output_field=BooleanField()),
@@ -220,7 +249,9 @@ class EventRegistrationView(APIView):
             id=event_id,
             status=Event.Status.PUBLISHED,
             moderation_status=Event.ModerationStatus.APPROVED,
-            organising_hub__is_active=True,
+        ).filter(
+            Q(organising_hub__is_active=True)
+            | Q(organising_hub__isnull=True, organising_user__is_active=True),
         ).first()
         if event is None:
             raise NotFound("Event not found.")
@@ -262,6 +293,51 @@ class EventRegistrationView(APIView):
             status=EventRegistration.Status.REGISTERED,
         ).update(status=EventRegistration.Status.CANCELLED, updated_at=timezone.now())
         return Response({"event_id": str(event.id), "is_registered": False})
+
+
+class EventReportCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, event_id):
+        event = Event.objects.filter(
+            id=event_id,
+            status=Event.Status.PUBLISHED,
+            moderation_status=Event.ModerationStatus.APPROVED,
+        ).filter(
+            Q(organising_hub__is_active=True)
+            | Q(organising_hub__isnull=True, organising_user__is_active=True),
+        ).first()
+        if event is None:
+            raise NotFound("Event not found.")
+
+        serializer = EventReportSubmissionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                report = EventReport.objects.create(
+                    event=event,
+                    reporter=request.user,
+                    reporter_username_snapshot=request.user.username,
+                    category=serializer.validated_data["category"],
+                    explanation=serializer.validated_data.get("explanation", ""),
+                )
+                EventReportAction.objects.create(
+                    report=report,
+                    action=EventReportAction.Action.SUBMITTED,
+                    actor=request.user,
+                    actor_username_snapshot=request.user.username,
+                    new_status=report.status,
+                )
+        except IntegrityError:
+            return Response(
+                {"detail": "You already have an active report for this Event."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        return Response(
+            {"id": report.pk, "event_id": str(event.pk), "status": report.status},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class EventChoiceListView(generics.ListAPIView):
@@ -322,6 +398,27 @@ class HubEventManagementListView(generics.ListAPIView):
         ).order_by("-created_at")
 
 
+class IndividualEventManagementListView(generics.ListAPIView):
+    """List Events for which the authenticated user is the individual organiser."""
+
+    serializer_class = HubEventManagementSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = EventPagination
+
+    def get_queryset(self):
+        return Event.objects.filter(
+            organising_user=self.request.user,
+            organising_hub__isnull=True,
+        ).select_related(
+            "organising_user",
+            "organising_user__profile",
+            "created_by",
+            "reviewed_by",
+        ).prefetch_related(
+            "moderation_history__reviewer",
+        ).order_by("-created_at")
+
+
 class EventManagementDetailView(APIView):
     """
     Retrieve or update an event belonging to a Hub.
@@ -336,21 +433,15 @@ class EventManagementDetailView(APIView):
     def get_event(self, event_id, user):
         event = (
             Event.objects
-            .select_related("organising_hub")
-            .filter(
-                id=event_id,
-                organising_hub__is_active=True,
-            )
+            .select_related("organising_hub", "organising_user")
+            .filter(id=event_id)
             .first()
         )
 
         if event is None:
             raise NotFound("Event not found.")
 
-        if not can_submit_hub_event(
-            user=user,
-            hub=event.organising_hub,
-        ):
+        if not can_manage_event(user=user, event=event):
             raise PermissionDenied(
                 "You do not have permission to manage this Hub event."
             )
@@ -475,9 +566,13 @@ class EventModerationQueueView(generics.ListAPIView):
     def get_queryset(self):
         queryset = Event.objects.filter(
             moderation_status=Event.ModerationStatus.PENDING,
-            organising_hub__is_active=True,
+        ).filter(
+            Q(organising_hub__is_active=True)
+            | Q(organising_hub__isnull=True, organising_user__is_active=True),
         ).select_related(
             "organising_hub",
+            "organising_user",
+            "organising_user__profile",
             "created_by",
         )
         params = self.request.query_params
@@ -573,18 +668,15 @@ class EventCoverImageUploadView(APIView):
     def post(self, request, event_id):
         event = (
             Event.objects
-            .select_related("organising_hub")
-            .filter(
-                id=event_id,
-                organising_hub__is_active=True,
-            )
+            .select_related("organising_hub", "organising_user")
+            .filter(id=event_id)
             .first()
         )
 
         if event is None:
             raise NotFound("Event not found.")
 
-        if not can_submit_hub_event(user=request.user, hub=event.organising_hub):
+        if not can_manage_event(user=request.user, event=event):
             raise PermissionDenied(
                 "You do not have permission to manage this Hub event."
             )

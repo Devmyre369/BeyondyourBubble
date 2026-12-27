@@ -5,6 +5,7 @@ import {
   useState,
 } from 'react'
 import { useParams } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 
 import {
   eventsApi,
@@ -80,6 +81,8 @@ const MAX_IMAGE_SIZE = 10 * 1024 * 1024
 
 export default function EventCreatePage() {
   const { clubId: hubId } = useParams<{ clubId: string }>()
+  const isIndividual = !hubId
+  const { user } = useAuth()
 
   const [hub, setHub] = useState<HubDetail | null>(null)
   const [loading, setLoading] = useState(true)
@@ -105,7 +108,9 @@ export default function EventCreatePage() {
 
     async function load() {
       if (!hubId) {
-        setPermissionError('Club not found.')
+        if (!user?.email_verified) {
+          setPermissionError('Verify your email before hosting an individual event.')
+        }
         setLoading(false)
         return
       }
@@ -147,7 +152,7 @@ export default function EventCreatePage() {
     return () => {
       active = false
     }
-  }, [hubId])
+  }, [hubId, user])
 
   useEffect(() => {
     return () => {
@@ -316,7 +321,7 @@ export default function EventCreatePage() {
   }
 
   async function handleSubmit() {
-    if (!hubId || !hub) return
+    if (!isIndividual && (!hubId || !hub)) return
     if (isSubmitting) return
     if (!validate()) return
 
@@ -327,7 +332,7 @@ export default function EventCreatePage() {
     const endsAt = new Date(`${values.endDate}T${values.endTime}`).toISOString()
 
     const payload: EventSubmissionRequest = {
-      hub_id: hubId,
+      ...(hubId ? { hub_id: hubId } : { organiser_type: 'individual' }),
       title: values.title.trim(),
       description: values.description.trim(),
       category: values.category as EventCategory,
@@ -405,8 +410,8 @@ export default function EventCreatePage() {
       <section className="event-create-page">
         <div className="event-create-state" role="status">
           <span className="event-create-loader" aria-hidden="true" />
-          <h1>Loading Club</h1>
-          <p>Loading Club details...</p>
+          <h1>{isIndividual ? 'Preparing your event' : 'Loading Club'}</h1>
+          <p>{isIndividual ? 'Preparing the event form...' : 'Loading Club details...'}</p>
         </div>
       </section>
     )
@@ -472,12 +477,13 @@ export default function EventCreatePage() {
       <div className="event-create-layout">
         <header className="event-create-header">
           <span className="event-create-eyebrow">HOST AN EVENT</span>
-          <h1>{hub?.name}</h1>
+          <h1>{hub?.name || 'Your individual Event'}</h1>
           <p>
-            Create an event for this Club. It will be reviewed by BYB before it
-            appears publicly.
+            {isIndividual
+              ? 'Create an event as an individual BYB organiser. It will be reviewed before it appears publicly.'
+              : 'Create an event for this Club. It will be reviewed by BYB before it appears publicly.'}
           </p>
-          {hub?.logo && (
+          {!isIndividual && hub?.logo && (
             <img
               className="event-create-hub-logo"
               src={hub.logo}

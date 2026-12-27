@@ -87,6 +87,13 @@ class VibeSpaceAssociationAPITests(TestCase):
             starts_at=starts_at,
             ends_at=ends_at,
             status=status_value,
+            lifecycle_status=(
+                Event.LifecycleStatus.CANCELLED
+                if status_value == Event.Status.CANCELLED
+                else Event.LifecycleStatus.ARCHIVED
+                if status_value == Event.Status.ARCHIVED
+                else Event.LifecycleStatus.ACTIVE
+            ),
             moderation_status=moderation_status,
         )
 
@@ -240,6 +247,28 @@ class VibeSpaceAssociationAPITests(TestCase):
                 user=self.author,
             ).exists()
         )
+
+    def test_individual_event_uses_shared_vibespace_association(self):
+        starts_at = timezone.now() + timedelta(days=2)
+        event = Event.objects.create(
+            organising_hub=None,
+            organising_user=self.organizer,
+            created_by=self.organizer,
+            title="Individually organised event",
+            starts_at=starts_at,
+            ends_at=starts_at + timedelta(hours=2),
+            status=Event.Status.PUBLISHED,
+            moderation_status=Event.ModerationStatus.APPROVED,
+        )
+        self.client.force_authenticate(user=self.author)
+
+        choices = self.client.get("/api/events/choices/")
+        self.assertEqual(choices.status_code, status.HTTP_200_OK)
+        self.assertIn(str(event.pk), {item["id"] for item in choices.data})
+
+        response = self.post_vibe(event=str(event.pk))
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(Vibe.objects.get(pk=response.data["id"]).event_id, event.pk)
 
     def test_event_choices_and_association_validation_share_eligibility(self):
         now = timezone.now()

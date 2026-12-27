@@ -213,3 +213,83 @@
   font-size: 10px;
   line-height: 1.5;
 }
+
+/* Compact rows used on the event directory, where details live on the event page. */
+.event-card-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 18px;
+  padding: 14px 18px;
+  border-radius: var(--byb-radius-md);
+  box-shadow: none;
+}
+
+.event-card-compact .event-card-cover,
+.event-card-compact .event-card-location,
+.event-card-compact .event-card-detail:nth-child(n + 2) {
+  display: none;
+}
+
+.event-card-compact .event-card-content {
+  display: contents;
+}
+
+.event-card-compact .event-card-meta {
+  grid-column: 1;
+  grid-row: 1;
+  justify-content: flex-start;
+  gap: 7px;
+}
+
+.event-card-compact .event-card-status {
+  min-height: 19px;
+  padding: 2px 7px;
+  font-size: 9px;
+}
+
+.event-card-compact .event-card-title {
+  grid-column: 1;
+  grid-row: 2;
+  margin: 2px 0 0;
+  font-size: 15px;
+}
+
+.event-card-compact .event-card-details {
+  grid-column: 1;
+  grid-row: 3;
+  margin-top: 3px;
+}
+
+.event-card-compact .event-card-detail {
+  display: block;
+  font-size: 11px;
+}
+
+.event-card-compact .event-card-detail dt {
+  display: none;
+}
+
+.event-card-compact .event-card-detail dd {
+  color: var(--byb-muted);
+}
+
+.event-card-compact .event-card-action {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  margin: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .event-card-compact {
+    gap: 4px 10px;
+    padding: 12px;
+  }
+
+  .event-card-compact .event-card-action {
+    gap: 3px;
+    font-size: 10px;
+  }
+}

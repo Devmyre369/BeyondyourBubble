@@ -92,7 +92,17 @@ class Event(models.Model):
     organising_hub = models.ForeignKey(
         "hubs.Hub",
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="events",
+    )
+
+    organising_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="organised_events",
     )
 
     created_by = models.ForeignKey(
@@ -329,6 +339,13 @@ class Event(models.Model):
         ]
         constraints = [
             models.CheckConstraint(
+                condition=(
+                    models.Q(organising_hub__isnull=False, organising_user__isnull=True)
+                    | models.Q(organising_hub__isnull=True, organising_user__isnull=False)
+                ),
+                name="evt_exactly_one_organiser",
+            ),
+            models.CheckConstraint(
                 condition=models.Q(publication_state__in=["draft", "submitted", "published"]),
                 name="evt_publication_state_valid",
             ),
@@ -375,6 +392,11 @@ class Event(models.Model):
 
     def clean(self):
         errors = {}
+
+        if bool(self.organising_hub_id) == bool(self.organising_user_id):
+            errors["organising_hub"] = (
+                "An Event must have exactly one primary organiser: a Club or an individual."
+            )
 
         if self.publication_state == self.PublicationState.PUBLISHED and self.moderation_status not in (
             self.ModerationStatus.APPROVED,

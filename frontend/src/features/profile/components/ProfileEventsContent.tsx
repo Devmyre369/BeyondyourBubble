@@ -271,7 +271,10 @@ export default function ProfileEventsContent({
                     </p>
                   )}
                   <p className="profile-event-organizer">
-                    Organized by {event.organising_hub.name}
+                    Organized by {event.organising_hub?.name ||
+                      (event.organising_user_username
+                        ? `@${event.organising_user_username}`
+                        : 'a BYB member')}
                   </p>
                 </article>
               )

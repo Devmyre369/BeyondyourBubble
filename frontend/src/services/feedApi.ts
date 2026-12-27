@@ -15,6 +15,7 @@ export interface FeedEntry extends PostCounts {
   event_title: string | null
   event_hub_id: string | null
   event_hub_name: string | null
+  event_organiser_username: string | null
   event_cover_image_url: string
   event_starts_at: string | null
   event_venue: string

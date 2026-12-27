@@ -640,8 +640,8 @@
   top: calc(100% + 8px);
   right: 0;
   display: grid;
-  min-width: 220px;
-  max-width: min(320px, 80vw);
+  min-width: 250px;
+  max-width: min(340px, 84vw);
   gap: 7px;
   padding: 12px;
   color: var(--byb-text);
@@ -656,19 +656,40 @@
   font-size: 11px;
 }
 
-.vibespace-host-event-chooser a {
-  padding: 8px;
+.vibespace-host-event-section-label {
+  margin: 5px 0 0;
+  padding: 5px 8px 0;
+  color: var(--byb-text);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.vibespace-host-event-option {
+  display: grid;
+  gap: 3px;
+  padding: 9px 8px;
   color: var(--byb-text-secondary);
   border-radius: 6px;
   font-size: 11px;
   text-decoration: none;
 }
 
-.vibespace-host-event-chooser a:hover,
-.vibespace-host-event-chooser a:focus-visible {
+.vibespace-host-event-option small {
+  color: var(--byb-muted);
+  font-size: 10px;
+  font-weight: 450;
+}
+
+.vibespace-host-event-option:hover,
+.vibespace-host-event-option:focus-visible {
   color: var(--byb-text);
   background: var(--byb-crimson-soft);
   outline: none;
+}
+
+.vibespace-host-event-option:hover small,
+.vibespace-host-event-option:focus-visible small {
+  color: var(--byb-text-secondary);
 }
 
 .vibespace-action-primary:focus-visible,

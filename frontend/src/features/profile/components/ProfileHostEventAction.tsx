@@ -17,8 +17,10 @@ export default function ProfileHostEventAction({
     clubs: HubListItem[]
   }>({ username: '', clubs: [] })
   const [chooserOpen, setChooserOpen] = useState(false)
+  const canHostIndividually = Boolean(user?.email_verified)
   const clubs =
     hasCreatedClubs && clubState.username === username ? clubState.clubs : []
+  const hasHostOptions = canHostIndividually || clubs.length > 0
 
   useEffect(() => {
     if (!hasCreatedClubs) return
@@ -48,55 +50,57 @@ export default function ProfileHostEventAction({
   }, [hasCreatedClubs, username])
 
   return (
-    <div className="vibespace-host-event-action">
-      {user?.email_verified && (
-        <>
-          <Link to="/events/create" className="vibespace-action-primary">
-            Host an individual event
-          </Link>
-          <Link to="/events/manage" className="vibespace-action-secondary">
-            Manage individual events
-          </Link>
-        </>
-      )}
-      {clubs.length === 1 && (
-        <Link
-          to={`/clubs/${encodeURIComponent(clubs[0].id)}/events/create`}
-          className="vibespace-action-secondary"
-        >
-          Host with {clubs[0].name}
-        </Link>
-      )}
-      {clubs.length > 1 && <>
+    <>
+      {hasHostOptions && (
+        <div className="vibespace-host-event-action">
         <button
-          className="vibespace-action-secondary"
+          className="vibespace-action-primary"
           type="button"
           aria-expanded={chooserOpen}
+          aria-haspopup="dialog"
           aria-controls="profile-host-event-club-chooser"
           onClick={() => setChooserOpen((open) => !open)}
         >
-          Host with a Club
+          Host an Event
         </button>
         {chooserOpen && (
-        <div
-          className="vibespace-host-event-chooser"
-          id="profile-host-event-club-chooser"
-          role="dialog"
-          aria-label="Choose a Club to host the event"
-        >
-          <strong>Which Club will host this event?</strong>
-          {clubs.map((club) => (
-            <Link
-              key={club.id}
-              to={`/clubs/${encodeURIComponent(club.id)}/events/create`}
-              onClick={() => setChooserOpen(false)}
-            >
-              {club.name}
-            </Link>
-          ))}
-        </div>
+          <div
+            className="vibespace-host-event-chooser"
+            id="profile-host-event-club-chooser"
+            role="dialog"
+            aria-label="Choose how to host your event"
+          >
+            <strong>Choose an event organiser</strong>
+            {canHostIndividually && (
+              <Link
+                className="vibespace-host-event-option"
+                to="/events/create"
+                onClick={() => setChooserOpen(false)}
+              >
+                <span>Individual event</span>
+                <small>You host the event yourself</small>
+              </Link>
+            )}
+            {clubs.length > 0 && (
+              <>
+                <p className="vibespace-host-event-section-label">Club event</p>
+                {clubs.map((club) => (
+                  <Link
+                    className="vibespace-host-event-option"
+                    key={club.id}
+                    to={`/clubs/${encodeURIComponent(club.id)}/events/create`}
+                    onClick={() => setChooserOpen(false)}
+                  >
+                    <span>{club.name}</span>
+                    <small>Host on behalf of this Club</small>
+                  </Link>
+                ))}
+              </>
+            )}
+          </div>
         )}
-      </>}
-    </div>
+        </div>
+      )}
+    </>
   )
 }

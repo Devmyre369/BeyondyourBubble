@@ -83,7 +83,7 @@ export default function RightSidebar() {
           </div>
         </div>
         <p>
-          Your VibeSpace is where your experiences, thoughts, and event
+          Your BYB Space is where your experiences, thoughts, and event
           moments come together.
         </p>
         <Link to="/profile" className="byb-context-link">

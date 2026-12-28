@@ -23,6 +23,7 @@ import {
   shouldRestoreEventsListingSnapshot,
   type EventsListingLocation,
 } from './eventsListingState'
+import BackButton from '../../components/navigation/BackButton'
 import EventCard from './components/EventCard'
 import './events.css'
 
@@ -164,6 +165,7 @@ function EventsListing({
   const [format, setFormat] = useState(
     initialSnapshot?.filters.format ?? '',
   )
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState('')
@@ -522,9 +524,8 @@ function EventsListing({
     }
   }, [events.length, loading, persistSnapshot, scrollRestoreY])
 
-  const hasActiveFilters = Boolean(
-    category || format,
-  )
+  const hasActiveFilters = Boolean(category || format)
+  const activeFilterCount = Number(Boolean(category)) + Number(Boolean(format))
   const requestedView = new URLSearchParams(location.search).get('view')
   const selectedView = ['happening', 'scheduled', 'ended'].includes(requestedView || '')
     ? requestedView
@@ -537,77 +538,26 @@ function EventsListing({
   return (
     <div className="events-page">
       <header className="events-page-header">
-        <span className="events-eyebrow">YOUR COMMUNITY, IN PERSON</span>
-        <h1>{selectedView ? `${selectedView[0].toUpperCase()}${selectedView.slice(1)} Events` : 'Discover Events'}</h1>
+        <div className="events-page-title-row">
+          <BackButton fallbackTo="/home" />
+          <h1>
+            {selectedView
+              ? `${selectedView[0].toUpperCase()}${selectedView.slice(1)} Events`
+              : 'Discover Events'}
+          </h1>
+        </div>
         <p>
           Find new ways to connect, discover experiences, and explore
           what is happening beyond your bubble.
         </p>
       </header>
 
-      <div className="events-discovery-tools">
-        <section
-          className="events-tool-panel"
-          aria-labelledby="events-filters-title"
-        >
-          <h2 id="events-filters-title">Filter events</h2>
-
-          <div className="events-filter-controls">
-            <select
-              className="events-filter-select"
-              id="events-category"
-              name="category"
-              aria-label="Filter by category"
-              value={category}
-              onChange={(event) =>
-                handleCategoryChange(event.target.value)
-              }
-            >
-              <option value="">All categories</option>
-              {categories.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-
-            <select
-              className="events-filter-select"
-              id="events-format"
-              name="format"
-              aria-label="Filter by event format"
-              value={format}
-              onChange={(event) => handleFormatChange(event.target.value)}
-            >
-              <option value="">All formats</option>
-              <option value="offline">Offline</option>
-              <option value="online">Online</option>
-              <option value="hybrid">Hybrid</option>
-            </select>
-
-          </div>
-
-          {hasActiveFilters && (
-            <button
-              className="events-clear-filters"
-              type="button"
-              onClick={clearFilters}
-            >
-              Clear filters
-            </button>
-          )}
-        </section>
-      </div>
-
       <section
         className="events-results"
         aria-labelledby="events-results-title"
       >
         <div className="events-results-heading">
-          <div>
-            <span className="events-eyebrow">
-              FIND YOUR NEXT EXPERIENCE
-            </span>
+          <div className="events-results-title-group">
             <h2 id="events-results-title">Events to explore</h2>
             {!loading && (
               <p className="events-results-count">
@@ -615,7 +565,100 @@ function EventsListing({
               </p>
             )}
           </div>
+
+          <button
+            className="events-filter-toggle"
+            type="button"
+            aria-expanded={filtersOpen}
+            aria-controls="events-filter-panel"
+            onClick={() => setFiltersOpen((previous) => !previous)}
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M3 5h14M5.5 10h9M8 15h4"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span className="events-filter-count">
+                {activeFilterCount}
+              </span>
+            )}
+            <svg
+              className={`events-filter-chevron${filtersOpen ? ' is-open' : ''}`}
+              viewBox="0 0 20 20"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="m5 7.5 5 5 5-5"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
         </div>
+
+        {filtersOpen && (
+          <div
+            className="events-filter-panel"
+            id="events-filter-panel"
+            aria-label="Event filters"
+          >
+            <div className="events-filter-controls">
+              <select
+                className="events-filter-select"
+                id="events-category"
+                name="category"
+                aria-label="Filter by category"
+                value={category}
+                onChange={(event) =>
+                  handleCategoryChange(event.target.value)
+                }
+              >
+                <option value="">All categories</option>
+                {categories.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                className="events-filter-select"
+                id="events-format"
+                name="format"
+                aria-label="Filter by event format"
+                value={format}
+                onChange={(event) => handleFormatChange(event.target.value)}
+              >
+                <option value="">All formats</option>
+                <option value="offline">Offline</option>
+                <option value="online">Online</option>
+                <option value="hybrid">Hybrid</option>
+              </select>
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                className="events-clear-filters"
+                type="button"
+                onClick={clearFilters}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="events-results-content">
           {loading ? (
@@ -721,3 +764,4 @@ function EventsListing({
     </div>
   )
 }
+

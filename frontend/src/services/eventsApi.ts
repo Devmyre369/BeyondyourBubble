@@ -59,6 +59,7 @@ export interface EventDiscoveryParams {
 }
 
 export interface Event {
+
   id: string
   title: string
   description: string
@@ -78,8 +79,10 @@ export interface Event {
   organiser_kind: EventOrganiserKind
   organising_hub: string | null
   organising_hub_name: string | null
+  organising_hub_logo: string | null
   organising_user: string | null
   organising_user_username: string | null
+  organising_user_profile_picture: string | null
   created_by_username?: string
   submitted_by_username: string | null
   external_organiser_name: string
@@ -91,6 +94,8 @@ export interface Event {
   external_registration_url: string
   created_at: string
 }
+
+
 
 export interface EventChoice {
   id: string

@@ -101,10 +101,12 @@ class ProfileEventSerializer(serializers.ModelSerializer):
         profile = getattr(user, "profile", None) if user else None
         if not user or not user.is_active or not user.email_verified or not profile:
             return None
+
         if profile.visibility != Profile.Visibility.PUBLIC:
             request = self.context.get("request")
             if not request or not request.user.is_authenticated or request.user.pk != user.pk:
                 return None
+
         return user.username
 
 
@@ -244,12 +246,14 @@ class EventSubmissionSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         is_hub_event = "hub_id" in attrs
         is_individual_event = attrs.get("organiser_type") == "individual"
+
         if is_hub_event == is_individual_event:
             raise serializers.ValidationError({
                 "organiser_type": "Choose exactly one organiser: a Club or yourself.",
             })
 
         user = self.context["request"].user
+
         if is_individual_event and not can_create_individual_event(user=user):
             raise serializers.ValidationError({
                 "organiser_type": (
@@ -365,7 +369,10 @@ class EventSubmissionSerializer(serializers.ModelSerializer):
 class CommunityEventSubmissionSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=200)
     description = serializers.CharField(required=False, allow_blank=True)
-    category = serializers.ChoiceField(choices=Event.Category.choices, default=Event.Category.OTHER)
+    category = serializers.ChoiceField(
+        choices=Event.Category.choices,
+        default=Event.Category.OTHER,
+    )
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField()
     format = serializers.ChoiceField(choices=Event.Format.choices)
@@ -383,23 +390,58 @@ class CommunityEventSubmissionSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         user = self.context["request"].user
-        if not (user.is_authenticated and user.is_active and user.email_verified and user.onboarding_completed):
-            raise serializers.ValidationError("Community Event submission requires an active account, verified email, and completed onboarding.")
+
+        if not (
+            user.is_authenticated
+            and user.is_active
+            and user.email_verified
+            and user.onboarding_completed
+        ):
+            raise serializers.ValidationError(
+                "Community Event submission requires an active account, verified email, and completed onboarding."
+            )
+
         if attrs["ends_at"] <= attrs["starts_at"] or attrs["starts_at"] <= timezone.now():
-            raise serializers.ValidationError({"starts_at": "Choose a future start and an end after the start."})
+            raise serializers.ValidationError({
+                "starts_at": "Choose a future start and an end after the start."
+            })
+
         if attrs["registration_mode"] == Event.RegistrationMode.EXTERNAL:
             if not attrs.get("external_registration_url"):
-                raise serializers.ValidationError({"external_registration_url": "External registration requires an official URL."})
+                raise serializers.ValidationError({
+                    "external_registration_url": "External registration requires an official URL."
+                })
         elif attrs.get("external_registration_url"):
-            raise serializers.ValidationError({"external_registration_url": "Only external registration mode accepts this URL."})
-        for field in ("official_source_url", "external_organiser_url", "external_registration_url"):
+            raise serializers.ValidationError({
+                "external_registration_url": "Only external registration mode accepts this URL."
+            })
+
+        for field in (
+            "official_source_url",
+            "external_organiser_url",
+            "external_registration_url",
+        ):
             value = attrs.get(field)
             if value and urlparse(value).scheme.lower() not in {"http", "https"}:
-                raise serializers.ValidationError({field: "Use an HTTP or HTTPS URL."})
-        if attrs["format"] in (Event.Format.OFFLINE, Event.Format.HYBRID) and not all(attrs.get(field, "").strip() for field in ("venue_name", "venue_address", "city")):
-            raise serializers.ValidationError("Venue name, address, and city are required for offline or hybrid Events.")
-        if attrs["format"] in (Event.Format.ONLINE, Event.Format.HYBRID) and not attrs.get("online_join_url"):
-            raise serializers.ValidationError({"online_join_url": "An online joining URL is required."})
+                raise serializers.ValidationError({
+                    field: "Use an HTTP or HTTPS URL."
+                })
+
+        if attrs["format"] in (Event.Format.OFFLINE, Event.Format.HYBRID):
+            if not all(
+                attrs.get(field, "").strip()
+                for field in ("venue_name", "venue_address", "city")
+            ):
+                raise serializers.ValidationError(
+                    "Venue name, address, and city are required for offline or hybrid Events."
+                )
+
+        if attrs["format"] in (Event.Format.ONLINE, Event.Format.HYBRID):
+            if not attrs.get("online_join_url"):
+                raise serializers.ValidationError({
+                    "online_join_url": "An online joining URL is required."
+                })
+
         return attrs
 
 
@@ -417,16 +459,24 @@ class EventDiscoverySerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
+    organising_hub_logo = serializers.SerializerMethodField()
 
-    organising_user = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
+    organising_user = serializers.PrimaryKeyRelatedField(
+        read_only=True,
+        allow_null=True,
+    )
     organising_user_username = serializers.SerializerMethodField()
+    organising_user_profile_picture = serializers.SerializerMethodField()
 
     created_by_username = serializers.CharField(
         source="created_by.username",
         read_only=True,
     )
     submitted_by_username = serializers.SerializerMethodField()
-    organiser_type = serializers.CharField(source="organiser_kind", read_only=True)
+    organiser_type = serializers.CharField(
+        source="organiser_kind",
+        read_only=True,
+    )
 
     is_registered = serializers.BooleanField(read_only=True)
 
@@ -450,9 +500,11 @@ class EventDiscoverySerializer(serializers.ModelSerializer):
             "is_registered",
             "organising_hub",
             "organising_hub_name",
+            "organising_hub_logo",
             "organiser_type",
             "organising_user",
             "organising_user_username",
+            "organising_user_profile_picture",
             "created_by_username",
             "organiser_kind",
             "submission_source",
@@ -467,6 +519,12 @@ class EventDiscoverySerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    def get_organising_hub_logo(self, instance):
+        hub = instance.organising_hub
+        if hub is None or not hub.logo:
+            return None
+        return hub.logo
+
     def get_submitted_by_username(self, instance):
         if not instance.share_submitter_attribution:
             return None
@@ -474,12 +532,27 @@ class EventDiscoverySerializer(serializers.ModelSerializer):
 
     def get_organising_user_username(self, instance):
         user = instance.organising_user
+
         if user is None or not user.is_active or not user.email_verified:
             return None
+
         profile = getattr(user, "profile", None)
         if profile is None or profile.visibility != Profile.Visibility.PUBLIC:
             return None
+
         return user.username
+
+    def get_organising_user_profile_picture(self, instance):
+        user = instance.organising_user
+
+        if user is None or not user.is_active or not user.email_verified:
+            return None
+
+        profile = getattr(user, "profile", None)
+        if profile is None or profile.visibility != Profile.Visibility.PUBLIC:
+            return None
+
+        return profile.profile_picture or None
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -496,8 +569,10 @@ class EventDiscoverySerializer(serializers.ModelSerializer):
         if not private_access:
             data.pop("online_join_url", None)
             data.pop("online_access_instructions", None)
+
         if instance.registration_mode != Event.RegistrationMode.EXTERNAL:
             data.pop("external_registration_url", None)
+
         if not instance.share_submitter_attribution:
             data.pop("created_by_username", None)
 
@@ -601,6 +676,7 @@ class EventAttendanceCheckInSerializer(serializers.Serializer):
                     field: ["This field may not be modified."]
                     for field in sorted(unknown_fields)
                 })
+
         return super().to_internal_value(data)
 
 
@@ -611,22 +687,26 @@ class AttendanceUserIdentitySerializer(serializers.Serializer):
     def _public_profile(self, user):
         if user is None:
             return None
+
         if not user.is_active or not user.email_verified:
             return None
 
         profile = getattr(user, "profile", None)
         if profile is None or profile.visibility != Profile.Visibility.PUBLIC:
             return None
+
         return profile
 
     def to_representation(self, instance):
         if instance is None:
             return None
+
         if self._public_profile(instance) is None:
             return {
                 "id": None,
                 "username": None,
             }
+
         return super().to_representation(instance)
 
 
@@ -710,6 +790,7 @@ class EventAttendanceRosterSerializer(serializers.ModelSerializer):
         attendance = self._get_attendance(registration)
         if attendance is None:
             return None
+
         return EventAttendanceMetadataSerializer(attendance).data
 
 
@@ -959,7 +1040,12 @@ class EventModerationReviewSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         if (
-            attrs["decision"] in ("reject", "changes_requested", "approve_cancellation", "suspend")
+            attrs["decision"] in (
+                "reject",
+                "changes_requested",
+                "approve_cancellation",
+                "suspend",
+            )
             and not attrs.get("review_notes", "").strip()
         ):
             raise serializers.ValidationError({
@@ -994,5 +1080,9 @@ class EventReportSubmissionSerializer(serializers.ModelSerializer):
         model = EventReport
         fields = ["category", "explanation"]
         extra_kwargs = {
-            "explanation": {"required": False, "allow_blank": True, "max_length": 5000},
+            "explanation": {
+                "required": False,
+                "allow_blank": True,
+                "max_length": 5000,
+            },
         }

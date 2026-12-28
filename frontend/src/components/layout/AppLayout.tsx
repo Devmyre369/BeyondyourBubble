@@ -4,8 +4,6 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { notificationsApi } from '../../services/notificationsApi'
 import GlobalSearchBox from '../../features/search/GlobalSearchBox'
-import BackButton from '../navigation/BackButton'
-import { getRouteBackFallback } from '../navigation/routeBackFallback'
 import Sidebar from './Sidebar'
 import RightSidebar from './RightSidebar'
 import SiteFooter from './SiteFooter'
@@ -387,17 +385,7 @@ export default function AppLayout() {
             />
           </div>
         </header>
-        {location.pathname !== '/home' && (
-          <div className="byb-route-back-slot">
-            <BackButton
-              fallbackTo={getRouteBackFallback(
-                location.pathname,
-                location.state,
-                isAuthenticated,
-              )}
-            />
-          </div>
-        )}
+
         <Outlet />
         <SiteFooter />
       </main>

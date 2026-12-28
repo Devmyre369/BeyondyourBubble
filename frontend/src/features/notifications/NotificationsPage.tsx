@@ -1,7 +1,9 @@
+
 import axios from 'axios'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import BackButton from '../../components/navigation/BackButton'
 
 import {
   notificationsApi,
@@ -199,12 +201,20 @@ export default function NotificationsPage() {
     <section className="byb-notifications-page" aria-labelledby="notifications-title">
       <header className="byb-notifications-header">
         <div>
-          <span className="byb-notifications-eyebrow">YOUR UPDATES</span>
-          <h1 id="notifications-title">Notifications</h1>
+          <div className="byb-notifications-title-row">
+            <BackButton fallbackTo="/home" />
+            <h1 id="notifications-title">Notifications</h1>
+          </div>
           <p>Keep up with the people and posts around you.</p>
         </div>
+
         {unreadCount > 0 && (
-          <button type="button" disabled={markingAllRead} onClick={() => void markAllRead()}>
+          <button
+  type="button"
+  className="byb-notifications-mark-all-read"
+  disabled={markingAllRead}
+  onClick={() => void markAllRead()}
+>
             {markingAllRead ? 'Marking…' : 'Mark all as read'}
           </button>
         )}
@@ -223,7 +233,7 @@ export default function NotificationsPage() {
         <div className="byb-notifications-empty">
           <span aria-hidden="true">♡</span>
           <h2>You’re all caught up</h2>
-          <p>New updates from Events, Clubs, Handshake, VibeSpace, and Feed will show up here.</p>
+          <p>New updates from Events, Clubs, Handshake, BYB Space, and Feed will show up here.</p>
         </div>
       ) : (
         <div className="byb-notifications-list">

@@ -7,9 +7,9 @@ import profileApi, {
   type CreateProfileData,
   type UserProfile,
 } from '../../../services/profileApi'
+import BackButton from '../../../components/navigation/BackButton'
 
 import './profile.css'
-
 
 const initialForm: CreateProfileData = {
   first_name: '',
@@ -94,7 +94,9 @@ function ImagePreview({
       )}
 
       {isRemoved && !preview && (
-        <p className="vibespace-empty-note">Image will be removed when you save.</p>
+        <p className="vibespace-empty-note">
+          Image will be removed when you save.
+        </p>
       )}
 
       <input
@@ -130,9 +132,7 @@ export default function ProfileEditPage() {
   )
 
   const [profilePicture, setProfilePicture] = useState<File | null>(null)
-
   const [profilePreview, setProfilePreview] = useState('')
-
   const [removeProfilePicture, setRemoveProfilePicture] = useState(false)
 
   const [saving, setSaving] = useState(false)
@@ -149,7 +149,10 @@ export default function ProfileEditPage() {
     return <div className="profile-loading">Loading profile...</div>
   }
 
-  const updateField = (name: keyof CreateProfileData, value: string | number | null) => {
+  const updateField = (
+    name: keyof CreateProfileData,
+    value: string | number | null
+  ) => {
     setForm((previous) => ({
       ...previous,
       [name]: value,
@@ -210,7 +213,11 @@ export default function ProfileEditPage() {
     try {
       let updatedProfile = await profileApi.updateProfile(updatedData)
 
-      if (removeProfilePicture && !profilePicture && updatedProfile.profile_picture) {
+      if (
+        removeProfilePicture &&
+        !profilePicture &&
+        updatedProfile.profile_picture
+      ) {
         updatedProfile = await profileApi.deleteProfileImage('profile_picture')
       }
 
@@ -227,7 +234,9 @@ export default function ProfileEditPage() {
       navigate('/home')
     } catch (err: unknown) {
       console.error('Profile update failed:', err)
-      setError('Unable to update your profile. Please check your details and try again.')
+      setError(
+        'Unable to update your profile. Please check your details and try again.'
+      )
     } finally {
       setSaving(false)
     }
@@ -237,9 +246,12 @@ export default function ProfileEditPage() {
     <main className="profile-edit-page">
       <div className="profile-edit-container">
         <header className="profile-edit-header">
-          <div>
-            <span className="vibespace-eyebrow">BEYOND YOUR BUBBLE</span>
-            <h1>Edit your VibeSpace</h1>
+          <div className="profile-edit-heading-block">
+            <div className="profile-edit-heading-group">
+              <BackButton fallbackTo="/profile" />
+              <h1>Edit your BYB Space</h1>
+            </div>
+
             <p>Update how the BYB community sees you.</p>
           </div>
 
@@ -249,8 +261,13 @@ export default function ProfileEditPage() {
         </header>
 
         <form onSubmit={handleSubmit} className="profile-edit-form">
-          {error && <div className="profile-edit-message error">{error}</div>}
-          {success && <div className="profile-edit-message success">{success}</div>}
+          {error && (
+            <div className="profile-edit-message error">{error}</div>
+          )}
+
+          {success && (
+            <div className="profile-edit-message success">{success}</div>
+          )}
 
           <section className="profile-edit-section">
             <h2>Profile images</h2>
@@ -280,7 +297,9 @@ export default function ProfileEditPage() {
                 <input
                   required
                   value={form.first_name}
-                  onChange={(event) => updateField('first_name', event.target.value)}
+                  onChange={(event) =>
+                    updateField('first_name', event.target.value)
+                  }
                 />
               </label>
 
@@ -289,7 +308,9 @@ export default function ProfileEditPage() {
                 <input
                   required
                   value={form.last_name}
-                  onChange={(event) => updateField('last_name', event.target.value)}
+                  onChange={(event) =>
+                    updateField('last_name', event.target.value)
+                  }
                 />
               </label>
 
@@ -297,7 +318,9 @@ export default function ProfileEditPage() {
                 BYB signature
                 <input
                   value={form.byb_signature || ''}
-                  onChange={(event) => updateField('byb_signature', event.target.value)}
+                  onChange={(event) =>
+                    updateField('byb_signature', event.target.value)
+                  }
                   placeholder="A short line that represents you"
                 />
               </label>
@@ -306,7 +329,9 @@ export default function ProfileEditPage() {
                 City
                 <input
                   value={form.city}
-                  onChange={(event) => updateField('city', event.target.value)}
+                  onChange={(event) =>
+                    updateField('city', event.target.value)
+                  }
                 />
               </label>
             </div>
@@ -316,7 +341,9 @@ export default function ProfileEditPage() {
               <textarea
                 rows={4}
                 value={form.bio}
-                onChange={(event) => updateField('bio', event.target.value)}
+                onChange={(event) =>
+                  updateField('bio', event.target.value)
+                }
                 placeholder="Tell the BYB community about yourself..."
               />
             </label>
@@ -329,10 +356,12 @@ export default function ProfileEditPage() {
               I am a
               <select
                 value={form.profile_type}
-                onChange={(event) => updateField(
-                  'profile_type',
-                  event.target.value as 'student' | 'professional'
-                )}
+                onChange={(event) =>
+                  updateField(
+                    'profile_type',
+                    event.target.value as 'student' | 'professional'
+                  )
+                }
               >
                 <option value="student">Student</option>
                 <option value="professional">Professional</option>
@@ -345,7 +374,9 @@ export default function ProfileEditPage() {
                   Institution
                   <input
                     value={form.institution}
-                    onChange={(event) => updateField('institution', event.target.value)}
+                    onChange={(event) =>
+                      updateField('institution', event.target.value)
+                    }
                   />
                 </label>
 
@@ -353,7 +384,9 @@ export default function ProfileEditPage() {
                   Course
                   <input
                     value={form.course}
-                    onChange={(event) => updateField('course', event.target.value)}
+                    onChange={(event) =>
+                      updateField('course', event.target.value)
+                    }
                   />
                 </label>
 
@@ -361,7 +394,9 @@ export default function ProfileEditPage() {
                   Field of study
                   <input
                     value={form.field_of_study}
-                    onChange={(event) => updateField('field_of_study', event.target.value)}
+                    onChange={(event) =>
+                      updateField('field_of_study', event.target.value)
+                    }
                   />
                 </label>
 
@@ -369,7 +404,9 @@ export default function ProfileEditPage() {
                   Academic year
                   <input
                     value={form.academic_year}
-                    onChange={(event) => updateField('academic_year', event.target.value)}
+                    onChange={(event) =>
+                      updateField('academic_year', event.target.value)
+                    }
                   />
                 </label>
 
@@ -378,10 +415,12 @@ export default function ProfileEditPage() {
                   <input
                     type="number"
                     value={form.graduation_year ?? ''}
-                    onChange={(event) => updateField(
-                      'graduation_year',
-                      event.target.value ? Number(event.target.value) : null
-                    )}
+                    onChange={(event) =>
+                      updateField(
+                        'graduation_year',
+                        event.target.value ? Number(event.target.value) : null
+                      )
+                    }
                   />
                 </label>
               </div>
@@ -391,7 +430,9 @@ export default function ProfileEditPage() {
                   Organisation
                   <input
                     value={form.current_organization}
-                    onChange={(event) => updateField('current_organization', event.target.value)}
+                    onChange={(event) =>
+                      updateField('current_organization', event.target.value)
+                    }
                   />
                 </label>
 
@@ -399,7 +440,9 @@ export default function ProfileEditPage() {
                   Job title
                   <input
                     value={form.job_title}
-                    onChange={(event) => updateField('job_title', event.target.value)}
+                    onChange={(event) =>
+                      updateField('job_title', event.target.value)
+                    }
                   />
                 </label>
 
@@ -407,7 +450,9 @@ export default function ProfileEditPage() {
                   Industry
                   <input
                     value={form.industry}
-                    onChange={(event) => updateField('industry', event.target.value)}
+                    onChange={(event) =>
+                      updateField('industry', event.target.value)
+                    }
                   />
                 </label>
 
@@ -417,10 +462,12 @@ export default function ProfileEditPage() {
                     type="number"
                     min="0"
                     value={form.experience_years ?? ''}
-                    onChange={(event) => updateField(
-                      'experience_years',
-                      event.target.value ? Number(event.target.value) : null
-                    )}
+                    onChange={(event) =>
+                      updateField(
+                        'experience_years',
+                        event.target.value ? Number(event.target.value) : null
+                      )
+                    }
                   />
                 </label>
               </div>
@@ -462,7 +509,9 @@ export default function ProfileEditPage() {
                 <input
                   type="url"
                   value={form.linkedin_url}
-                  onChange={(event) => updateField('linkedin_url', event.target.value)}
+                  onChange={(event) =>
+                    updateField('linkedin_url', event.target.value)
+                  }
                 />
               </label>
 
@@ -471,7 +520,9 @@ export default function ProfileEditPage() {
                 <input
                   type="url"
                   value={form.github_url}
-                  onChange={(event) => updateField('github_url', event.target.value)}
+                  onChange={(event) =>
+                    updateField('github_url', event.target.value)
+                  }
                 />
               </label>
 
@@ -480,7 +531,9 @@ export default function ProfileEditPage() {
                 <input
                   type="url"
                   value={form.website_url}
-                  onChange={(event) => updateField('website_url', event.target.value)}
+                  onChange={(event) =>
+                    updateField('website_url', event.target.value)
+                  }
                 />
               </label>
             </div>
@@ -493,10 +546,12 @@ export default function ProfileEditPage() {
               Who can view your profile?
               <select
                 value={form.visibility}
-                onChange={(event) => updateField(
-                  'visibility',
-                  event.target.value as 'public' | 'private'
-                )}
+                onChange={(event) =>
+                  updateField(
+                    'visibility',
+                    event.target.value as 'public' | 'private'
+                  )
+                }
               >
                 <option value="public">Public</option>
                 <option value="private">Private</option>
@@ -518,3 +573,4 @@ export default function ProfileEditPage() {
     </main>
   )
 }
+

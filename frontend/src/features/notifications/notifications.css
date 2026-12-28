@@ -1,3 +1,4 @@
+
 .byb-notifications-page {
   width: min(100%, 820px);
   min-height: calc(100vh - 66px);
@@ -10,30 +11,36 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 20px;
-  padding-bottom: 24px;
+  padding-bottom: 22px;
   border-bottom: 1px solid var(--byb-border);
 }
 
-.byb-notifications-eyebrow {
-  color: var(--byb-crimson);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1.4px;
+.byb-notifications-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .byb-notifications-header h1 {
-  margin: 8px 0 4px;
+  margin: 0;
   font-size: clamp(26px, 4vw, 36px);
   letter-spacing: -1px;
+  overflow-wrap: anywhere;
 }
 
 .byb-notifications-header p,
 .byb-notifications-empty p {
-  margin: 0;
+  margin: 8px 0 0 56px;
   color: var(--byb-muted);
 }
 
-.byb-notifications-header button {
+.byb-notifications-empty p {
+  margin: 0;
+}
+
+.byb-notifications-mark-all-read {
+  flex: 0 0 auto;
   padding: 9px 13px;
   color: var(--byb-text);
   background: var(--byb-surface);
@@ -42,11 +49,11 @@
   cursor: pointer;
 }
 
-.byb-notifications-header button:hover {
+.byb-notifications-mark-all-read:hover {
   border-color: var(--byb-crimson-border);
 }
 
-.byb-notifications-header button:disabled,
+.byb-notifications-mark-all-read:disabled,
 .byb-notifications-load-more:disabled {
   opacity: .65;
   cursor: wait;
@@ -180,10 +187,19 @@
 
   .byb-notifications-header {
     align-items: flex-start;
+    gap: 14px;
   }
 
-  .byb-notifications-header button {
-    flex: 0 0 auto;
+  .byb-notifications-title-row {
+    gap: 10px;
+  }
+
+  .byb-notifications-header p {
+    margin-left: 54px;
+    font-size: 12px;
+  }
+
+  .byb-notifications-mark-all-read {
     padding: 8px 10px;
     font-size: 11px;
   }

@@ -405,14 +405,6 @@
   background: var(--byb-bg);
 }
 
-.byb-route-back-slot {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 16px clamp(16px, 3vw, 40px) 0;
-}
-
 .byb-site-footer {
   box-sizing: border-box;
   width: min(100% - 48px, 1180px);
@@ -534,7 +526,6 @@
     gap: 7px;
   }
 }
-
 
 .byb-create-toolbar {
   position: sticky;
@@ -1214,10 +1205,6 @@
     padding-bottom: calc(70px + env(safe-area-inset-bottom));
   }
 
-  .byb-route-back-slot {
-    padding: 12px 12px 0;
-  }
-
   .byb-mobile-navigation {
     position: fixed;
     z-index: 100;
@@ -1275,7 +1262,6 @@
     border-radius: 50%;
     object-fit: cover;
   }
-
 }
 
 :root[data-theme="light"] .byb-mobile-navigation {
@@ -1307,11 +1293,6 @@
 
   .byb-global-search-slot.is-mobile-search-open {
     display: block;
-  }
-
-  .byb-route-back-slot {
-    padding: 4px 12px 0;
-    margin-bottom: -8px;
   }
 }
 

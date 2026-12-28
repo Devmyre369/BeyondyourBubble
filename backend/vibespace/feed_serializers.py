@@ -39,10 +39,12 @@ class FeedEntrySerializer(serializers.Serializer):
         read_only=True,
         allow_null=True,
     )
+    event_relationship_kind = serializers.CharField(read_only=True, allow_null=True)
 
     event_hub_id = serializers.UUIDField(read_only=True, allow_null=True)
     event_hub_name = serializers.CharField(read_only=True, allow_null=True)
     event_organiser_username = serializers.CharField(read_only=True, allow_null=True)
+    event_external_organiser_name = serializers.CharField(read_only=True, allow_null=True)
     event_cover_image_url = serializers.CharField(read_only=True, allow_blank=True)
     event_starts_at = serializers.DateTimeField(read_only=True, allow_null=True)
     event_venue = serializers.CharField(read_only=True, allow_blank=True)

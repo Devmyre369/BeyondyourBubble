@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { hubsApi, type HubListItem } from '../../services/hubsApi'
 import vibespaceApi, { type EventChoice } from '../../services/vibespaceApi'
+import { eventsApi, type EventCategory, type EventFormat, type EventRegistrationMode } from '../../services/eventsApi'
 import './feed.css'
 
 type ContentType = 'vibe' | 'moment'
-type AssociationMode = 'event' | 'club' | 'standalone'
+type AssociationMode = 'event' | 'club' | 'standalone' | 'community_event'
 
 type CreatePostPageProps = {
   initialType?: ContentType
@@ -33,6 +34,23 @@ export default function CreatePostPage({
   const [clubError, setClubError] = useState('')
   const [success, setSuccess] = useState('')
   const [publishing, setPublishing] = useState(false)
+  const [communityTitle, setCommunityTitle] = useState('')
+  const [communityDescription, setCommunityDescription] = useState('')
+  const [externalOrganiser, setExternalOrganiser] = useState('')
+  const [externalOrganiserUrl, setExternalOrganiserUrl] = useState('')
+  const [officialSourceUrl, setOfficialSourceUrl] = useState('')
+  const [communityStartsAt, setCommunityStartsAt] = useState('')
+  const [communityEndsAt, setCommunityEndsAt] = useState('')
+  const [communityFormat, setCommunityFormat] = useState<EventFormat>('offline')
+  const [communityVenue, setCommunityVenue] = useState('')
+  const [communityAddress, setCommunityAddress] = useState('')
+  const [communityCity, setCommunityCity] = useState('')
+  const [communityJoinUrl, setCommunityJoinUrl] = useState('')
+  const [communityCategory, setCommunityCategory] = useState<EventCategory>('other')
+  const [registrationMode, setRegistrationMode] = useState<EventRegistrationMode>('internal')
+  const [externalRegistrationUrl, setExternalRegistrationUrl] = useState('')
+  const [shareSubmitter, setShareSubmitter] = useState(false)
+  const submissionToken = useRef<string | null>(null)
   const momentFileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -135,7 +153,34 @@ export default function CreatePostPage({
     setPublishing(true)
 
     try {
-      if (isVibe) {
+      if (!isVibe && associationMode === 'community_event' && momentImage) {
+        submissionToken.current ??= crypto.randomUUID()
+        await eventsApi.createCommunitySubmission({
+          title: communityTitle.trim(),
+          description: communityDescription.trim(),
+          category: communityCategory,
+          starts_at: communityStartsAt,
+          ends_at: communityEndsAt,
+          format: communityFormat,
+          venue_name: communityVenue.trim(),
+          venue_address: communityAddress.trim(),
+          city: communityCity.trim(),
+          online_join_url: communityJoinUrl.trim(),
+          external_organiser_name: externalOrganiser.trim(),
+          external_organiser_url: externalOrganiserUrl.trim(),
+          official_source_url: officialSourceUrl.trim(),
+          registration_mode: registrationMode,
+          external_registration_url: externalRegistrationUrl.trim(),
+          share_submitter_attribution: shareSubmitter,
+          caption: momentCaption.trim(),
+          image: momentImage,
+        }, submissionToken.current)
+        submissionToken.current = null
+        setMomentImage(null)
+        setMomentCaption('')
+        if (momentFileInput.current) momentFileInput.current.value = ''
+        setSuccess('Your Event and announcement Moment were submitted for BYB moderation. They will appear after approval.')
+      } else if (isVibe) {
         await vibespaceApi.createVibe({
           text: vibeText.trim(),
           event: eventAssociation,
@@ -278,7 +323,7 @@ export default function CreatePostPage({
           <fieldset className="feed-composer-selector">
             <legend>Association</legend>
             <div className="feed-composer-options feed-association-options">
-              {(['event', 'club', 'standalone'] as const).map((mode) => (
+              {(['event', 'club', 'standalone', ...(!isVibe ? ['community_event' as const] : [])] as const).map((mode) => (
                 <label
                   key={mode}
                   className={`feed-composer-option${associationMode === mode ? ' selected' : ''}`}
@@ -295,11 +340,32 @@ export default function CreatePostPage({
                       ? 'Event'
                       : mode === 'club'
                         ? 'Club'
-                        : 'Standalone'}
+                        : mode === 'community_event' ? 'Submit an Event' : 'Standalone'}
                   </span>
                 </label>
               ))}
             </div>
+
+            {associationMode === 'community_event' && !isVibe && (
+              <div className="community-event-composer">
+                <p>Submit an external-organiser Event and its announcement Moment together for BYB moderation.</p>
+                <label>Event title<input value={communityTitle} onChange={(e) => setCommunityTitle(e.target.value)} maxLength={200} required /></label>
+                <label>Event description<textarea value={communityDescription} onChange={(e) => setCommunityDescription(e.target.value)} rows={4} /></label>
+                <label>External organiser<input value={externalOrganiser} onChange={(e) => setExternalOrganiser(e.target.value)} maxLength={200} required /></label>
+                <label>Organiser website (optional)<input type="url" value={externalOrganiserUrl} onChange={(e) => setExternalOrganiserUrl(e.target.value)} /></label>
+                <label>Official Event source URL<input type="url" value={officialSourceUrl} onChange={(e) => setOfficialSourceUrl(e.target.value)} required /></label>
+                <label>Category<select value={communityCategory} onChange={(e) => setCommunityCategory(e.target.value as EventCategory)}>{['technical','cultural','academic','sports','business','entertainment','social','political','workshop','other'].map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+                <label>Format<select value={communityFormat} onChange={(e) => setCommunityFormat(e.target.value as EventFormat)}><option value="offline">Offline</option><option value="online">Online</option><option value="hybrid">Hybrid</option></select></label>
+                <label>Starts<input type="datetime-local" value={communityStartsAt} onChange={(e) => setCommunityStartsAt(e.target.value)} required /></label>
+                <label>Ends<input type="datetime-local" value={communityEndsAt} onChange={(e) => setCommunityEndsAt(e.target.value)} required /></label>
+                {communityFormat !== 'online' && <><label>Venue<input value={communityVenue} onChange={(e) => setCommunityVenue(e.target.value)} required /></label><label>Address<input value={communityAddress} onChange={(e) => setCommunityAddress(e.target.value)} required /></label><label>City<input value={communityCity} onChange={(e) => setCommunityCity(e.target.value)} required /></label></>}
+                {communityFormat !== 'offline' && <label>Online joining URL<input type="url" value={communityJoinUrl} onChange={(e) => setCommunityJoinUrl(e.target.value)} required /></label>}
+                <label>Registration<select value={registrationMode} onChange={(e) => setRegistrationMode(e.target.value as EventRegistrationMode)}><option value="internal">BYB registration</option><option value="external">External registration</option><option value="none">No registration required</option></select></label>
+                {registrationMode === 'external' && <label>External registration URL<input type="url" value={externalRegistrationUrl} onChange={(e) => setExternalRegistrationUrl(e.target.value)} required /></label>}
+                <label className="community-event-attribution"><input type="checkbox" checked={shareSubmitter} onChange={(e) => setShareSubmitter(e.target.checked)} /> Show me publicly as “Shared by”</label>
+                <p>Submitting an Event does not make you its organiser. Your account manages this BYB listing.</p>
+              </div>
+            )}
 
             {associationMode === 'event' && (
               <label className="feed-association-select" htmlFor="create-event">
@@ -370,7 +436,9 @@ export default function CreatePostPage({
                 ? isVibe
                   ? 'Publishing...'
                   : 'Uploading...'
-                : `Publish ${isVibe ? 'Text Vibe' : 'Moment'}`}
+                : associationMode === 'community_event'
+                  ? 'Submit Event and Moment'
+                  : `Publish ${isVibe ? 'Text Vibe' : 'Moment'}`}
             </button>
           </div>
         </form>

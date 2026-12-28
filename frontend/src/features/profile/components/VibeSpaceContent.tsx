@@ -217,6 +217,7 @@ export default function VibeSpaceContent({
               ...post,
               author_username: post.author_username,
               event: post.event_id,
+              event_relationship_kind: post.event_relationship_kind ?? null,
               text: post.content_text,
               updated_at: post.created_at,
             }))
@@ -227,6 +228,7 @@ export default function VibeSpaceContent({
               ...post,
               author_username: post.author_username,
               event: post.event_id,
+              event_relationship_kind: post.event_relationship_kind ?? 'contextual',
               image_url: post.image_url,
               caption: post.content_text,
               updated_at: post.created_at,
@@ -292,6 +294,7 @@ export default function VibeSpaceContent({
           .map((post) => ({
             ...post,
             event: post.event_id,
+            event_relationship_kind: post.event_relationship_kind ?? null,
             text: post.content_text,
             updated_at: post.created_at,
           }))
@@ -301,6 +304,7 @@ export default function VibeSpaceContent({
           .map((post) => ({
             ...post,
             event: post.event_id,
+            event_relationship_kind: post.event_relationship_kind ?? 'contextual',
             caption: post.content_text,
             updated_at: post.created_at,
           }))
@@ -1339,7 +1343,7 @@ export default function VibeSpaceContent({
 
                     {item.event_title && (
                       <span className="vibespace-event-tag">
-                        {item.event_title}
+                        {item.event_relationship_kind === 'announcement' ? 'Event announcement · ' : 'Related to Event · '}{item.event_title}
                       </span>
                     )}
                   </div>
@@ -1419,7 +1423,7 @@ export default function VibeSpaceContent({
 
                     {vibe.event_title && (
                       <span className="vibespace-event-tag">
-                        {vibe.event_title}
+                        Related to Event · {vibe.event_title}
                       </span>
                     )}
                   </div>
@@ -1479,7 +1483,7 @@ export default function VibeSpaceContent({
 
                     {moment.event_title && (
                       <span className="vibespace-event-tag">
-                        {moment.event_title}
+                        {moment.event_relationship_kind === 'announcement' ? 'Event announcement · ' : 'Related to Event · '}{moment.event_title}
                       </span>
                     )}
 

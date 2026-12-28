@@ -34,6 +34,7 @@ export interface Vibe extends PostCounts {
   event: string | null
   hub?: string | null
   event_title: string | null
+  event_relationship_kind: 'contextual' | 'announcement' | null
   text: string
   created_at: string
   updated_at: string
@@ -50,6 +51,7 @@ export interface Moment extends PostCounts {
   event: string | null
   hub?: string | null
   event_title: string | null
+  event_relationship_kind: 'contextual' | 'announcement'
   image_url: string
   caption: string
   created_at: string
@@ -67,6 +69,7 @@ export interface ProfilePost extends PostCounts {
   is_following: boolean
   event_id: string | null
   event_title: string | null
+  event_relationship_kind: 'contextual' | 'announcement' | null
   content_text: string
   image_url: string
   created_at: string

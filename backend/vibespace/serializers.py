@@ -165,6 +165,10 @@ class VibeSerializer(
     )
 
     event_title = serializers.SerializerMethodField()
+    event_relationship_kind = serializers.SerializerMethodField()
+
+    def get_event_relationship_kind(self, obj):
+        return None
 
     event = serializers.PrimaryKeyRelatedField(
         queryset=EventAssociationValidationMixin.eligible_event_queryset(),
@@ -197,6 +201,7 @@ class VibeSerializer(
             "event",
             "hub",
             "event_title",
+            "event_relationship_kind",
             "text",
             "like_count",
             "comment_count",
@@ -261,6 +266,7 @@ class MomentSerializer(
     )
 
     event_title = serializers.SerializerMethodField()
+    event_relationship_kind = serializers.CharField(read_only=True)
 
     event = serializers.PrimaryKeyRelatedField(
         queryset=EventAssociationValidationMixin.eligible_event_queryset(),
@@ -296,6 +302,7 @@ class MomentSerializer(
             "event",
             "hub",
             "event_title",
+            "event_relationship_kind",
             "image_url",
             "caption",
             "like_count",

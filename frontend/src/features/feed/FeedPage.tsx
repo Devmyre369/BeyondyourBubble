@@ -613,6 +613,7 @@ export default function FeedPage() {
                         @{entry.event_organiser_username}
                       </Link>
                     )}
+                    {entry.event_external_organiser_name && <p>Organised by {entry.event_external_organiser_name}</p>}
                     <h2>{entry.event_title}</h2>
                     <div className="feed-event-details">
                       <span>{formatEventDate(entry.event_starts_at)}</span>
@@ -627,7 +628,7 @@ export default function FeedPage() {
                 </div>
               ) : entry.event_title && (
                 <div className="feed-event">
-                  <span>EVENT</span>
+                  <span>{entry.event_relationship_kind === 'announcement' ? 'EVENT ANNOUNCEMENT' : 'RELATED EVENT'}</span>
                   <Link to={`/events/${encodeURIComponent(entry.event_id || '')}`}>
                     {entry.event_title}
                   </Link>

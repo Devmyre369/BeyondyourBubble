@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useAuth } from '../../context/AuthContext'
-import { eventsApi, type EventCategory, type EventFormat, type EventModerationItem, type EventModerationParams, type EventModerationReviewResponse, type EventRejectionCategory } from '../../services/eventsApi'
+import { eventsApi, type EventCategory, type EventDuplicateSuggestion, type EventFormat, type EventModerationDecision, type EventModerationItem, type EventModerationParams, type EventModerationReviewResponse, type EventRejectionCategory } from '../../services/eventsApi'
 import './event-moderation.css'
 
 const categories: EventCategory[] = ['technical', 'cultural', 'academic', 'sports', 'business', 'entertainment', 'social', 'political', 'workshop', 'other']
@@ -41,6 +41,9 @@ export default function EventModerationPage() {
   const [rejectingId, setRejectingId] = useState('')
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [rejectionCategory, setRejectionCategory] = useState<Record<string, EventRejectionCategory | ''>>({})
+  const [duplicates, setDuplicates] = useState<Record<string, EventDuplicateSuggestion[]>>({})
+  const [duplicatesLoadingId, setDuplicatesLoadingId] = useState('')
+  const [duplicateNotice, setDuplicateNotice] = useState<Record<string, string>>({})
   const [filters, setFilters] = useState({ search: '', category: '', format: '', city: '', hub: '', submitted_after: '', submitted_before: '' })
   const [activeFilters, setActiveFilters] = useState<EventModerationParams>({})
 
@@ -86,11 +89,15 @@ export default function EventModerationPage() {
     setActiveFilters({})
   }
 
-  async function review(item: EventModerationItem, decision: 'approve' | 'reject') {
+  async function review(item: EventModerationItem, decision: EventModerationDecision) {
     const reviewNotes = (notes[item.id] || '').trim()
     const category = rejectionCategory[item.id]
     if (decision === 'reject' && (!reviewNotes || !category)) {
       setError('Choose a rejection category and explain what the organiser needs to change.')
+      return
+    }
+    if ((decision === 'changes_requested' || decision === 'approve_cancellation' || decision === 'suspend') && !reviewNotes) {
+      setError('Add a moderator comment explaining this decision.')
       return
     }
     if (reviewingId) return
@@ -110,6 +117,37 @@ export default function EventModerationPage() {
       setRejectionCategory((previous) => { const next = { ...previous }; delete next[item.id]; return next })
     } catch (reviewError) {
       setError(getError(reviewError))
+    } finally {
+      setReviewingId('')
+    }
+  }
+
+  async function loadDuplicates(eventId: string) {
+    if (duplicatesLoadingId) return
+    setDuplicatesLoadingId(eventId)
+    setError('')
+    try {
+      const suggestions = await eventsApi.getDuplicateSuggestions(eventId)
+      setDuplicates((previous) => ({ ...previous, [eventId]: suggestions }))
+      if (suggestions.length === 0) {
+        setDuplicateNotice((previous) => ({ ...previous, [eventId]: 'No potential duplicate events found.' }))
+      }
+    } catch (loadError) {
+      setError(getError(loadError))
+    } finally {
+      setDuplicatesLoadingId('')
+    }
+  }
+
+  async function linkDuplicate(eventId: string, canonicalEventId: string) {
+    if (reviewingId) return
+    setReviewingId(eventId)
+    setError('')
+    try {
+      await eventsApi.linkDuplicateEvent(eventId, canonicalEventId)
+      setDuplicateNotice((previous) => ({ ...previous, [eventId]: 'Linked as duplicate of selected canonical event.' }))
+    } catch (linkError) {
+      setError(getError(linkError))
     } finally {
       setReviewingId('')
     }
@@ -147,27 +185,69 @@ export default function EventModerationPage() {
             <article className="event-moderation-card" key={item.id}>
               <div className="event-moderation-cover">{item.cover_image_url ? <img src={item.cover_image_url} alt={`${item.title} cover`} /> : <span>BYB EVENT</span>}</div>
               <div className="event-moderation-content">
-                <div className="event-moderation-card-meta"><span className="is-pending">Pending</span><span>{item.category}</span><span>{item.format}</span></div>
+                <div className="event-moderation-card-meta">
+                  <span className="is-pending">{item.cancellation_requested_at ? 'Cancellation requested' : 'Pending'}</span>
+                  <span>{item.category}</span>
+                  <span>{item.format}</span>
+                  {item.submission_source === 'community_moment' && <span>Community submission</span>}
+                </div>
                 <h3>{item.title}</h3>
-                <p className="event-moderation-byline">Submitted by @{item.created_by_username} · Organiser: {item.organiser_type === 'club'
+                <p className="event-moderation-byline">Submitted by @{item.created_by_username} · Organiser: {item.organiser_kind === 'external'
+                  ? (item.external_organiser_url
+                      ? <a href={item.external_organiser_url} target="_blank" rel="noopener noreferrer">{item.external_organiser_name || 'External organiser'}</a>
+                      : item.external_organiser_name || 'External organiser')
+                  : item.organiser_type === 'club'
                   ? (item.organising_hub
                       ? <Link to={`/clubs/${encodeURIComponent(item.organising_hub)}`}>{item.organising_hub_name || 'Club'}</Link>
                       : item.organising_hub_name || 'Club')
                   : item.organising_user_username
                     ? `@${item.organising_user_username}`
                     : 'individual organiser'}</p>
+                {item.cancellation_requested_at && (
+                  <p className="event-moderation-address">
+                    <strong>Cancellation requested ({formatDate(item.cancellation_requested_at)}):</strong>{' '}
+                    {item.cancellation_request_reason || 'No reason provided.'}
+                  </p>
+                )}
                 <p className="event-moderation-description">{item.description || 'No description provided.'}</p>
                 <dl><div><dt>Starts</dt><dd>{formatDate(item.starts_at)}</dd></div><div><dt>Ends</dt><dd>{formatDate(item.ends_at)}</dd></div><div><dt>Location</dt><dd>{item.format === 'online' ? 'Online' : [item.venue_name, item.city].filter(Boolean).join(', ') || 'Not provided'}</dd></div><div><dt>Submitted</dt><dd>{formatDate(item.created_at)}</dd></div></dl>
+                {item.official_source_url && <a className="event-moderation-link" href={item.official_source_url} target="_blank" rel="noopener noreferrer">Official source URL</a>}
+                {item.registration_mode === 'external' && item.external_registration_url && <a className="event-moderation-link" href={item.external_registration_url} target="_blank" rel="noopener noreferrer">External registration URL</a>}
                 {item.venue_address && <p className="event-moderation-address">Address: {item.venue_address}</p>}
                 {item.online_access_instructions && <p className="event-moderation-address">Private access instructions: {item.online_access_instructions}</p>}
                 {item.online_join_url && <a className="event-moderation-link" href={item.online_join_url} target="_blank" rel="noopener noreferrer">Open joining link</a>}
+                <div className="event-moderation-duplicates">
+                  <button type="button" className="quiet" disabled={duplicatesLoadingId === item.id} onClick={() => void loadDuplicates(item.id)}>
+                    {duplicatesLoadingId === item.id ? 'Checking duplicates…' : 'Check possible duplicates'}
+                  </button>
+                  {duplicateNotice[item.id] && <p role="status">{duplicateNotice[item.id]}</p>}
+                  {duplicates[item.id]?.length > 0 && (
+                    <ul>
+                      {duplicates[item.id].map((candidate) => (
+                        <li key={candidate.id}>
+                          <span>{candidate.title}{candidate.starts_at ? ` · ${formatDate(candidate.starts_at)}` : ''}{candidate.exact_source_match ? ' (same source URL)' : candidate.exact_registration_match ? ' (same registration URL)' : ''}</span>
+                          <button type="button" className="quiet" disabled={Boolean(reviewingId)} onClick={() => void linkDuplicate(item.id, candidate.id)}>Link duplicate</button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
                 {item.moderation_history.length > 0 && <details className="event-moderation-prior-history"><summary>Previous moderation ({item.moderation_history.length})</summary>{item.moderation_history.map((review) => <p key={review.id}>{review.decision}{review.review_category ? ` · ${review.review_category.replaceAll('_', ' ')}` : ''} · {formatDate(review.reviewed_at)}{review.reviewer_username ? ` by @${review.reviewer_username}` : ''}{review.review_notes ? ` — ${review.review_notes}` : ''}</p>)}</details>}
-                <label className="event-moderation-comment-label" htmlFor={`review-notes-${item.id}`}>Moderator comment {rejectingId === item.id ? '(required)' : '(optional)'}</label>
+                <label className="event-moderation-comment-label" htmlFor={`review-notes-${item.id}`}>Moderator comment {rejectingId === item.id || item.cancellation_requested_at ? '(required for reject/changes/cancellation)' : '(optional for approve)'}</label>
                 <textarea id={`review-notes-${item.id}`} value={notes[item.id] || ''} onChange={(event) => setNotes((previous) => ({ ...previous, [item.id]: event.currentTarget.value }))} maxLength={5000} rows={3} />
                 {rejectingId === item.id && <label className="event-moderation-reject-category">Rejection category<select value={rejectionCategory[item.id] || ''} onChange={(event) => setRejectionCategory((previous) => ({ ...previous, [item.id]: event.currentTarget.value as EventRejectionCategory | '' }))}><option value="">Choose a category</option>{rejectionCategories.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}</select></label>}
                 <div className="event-moderation-actions">
-                  <button type="button" className="approve" disabled={Boolean(reviewingId)} onClick={() => void review(item, 'approve')}>{reviewingId === item.id ? 'Saving…' : 'Approve and publish'}</button>
-                  {rejectingId === item.id ? <><button type="button" className="reject" disabled={Boolean(reviewingId) || !(notes[item.id] || '').trim() || !rejectionCategory[item.id]} onClick={() => void review(item, 'reject')}>Confirm rejection</button><button type="button" className="quiet" disabled={Boolean(reviewingId)} onClick={() => setRejectingId('')}>Cancel</button></> : <button type="button" className="reject" disabled={Boolean(reviewingId)} onClick={() => { setError(''); setRejectingId(item.id) }}>Reject</button>}
+                  {item.cancellation_requested_at ? (
+                    <button type="button" className="reject" disabled={Boolean(reviewingId) || !(notes[item.id] || '').trim()} onClick={() => void review(item, 'approve_cancellation')}>
+                      {reviewingId === item.id ? 'Saving…' : 'Approve cancellation'}
+                    </button>
+                  ) : (
+                    <>
+                      <button type="button" className="approve" disabled={Boolean(reviewingId)} onClick={() => void review(item, 'approve')}>{reviewingId === item.id ? 'Saving…' : 'Approve and publish'}</button>
+                      <button type="button" className="quiet" disabled={Boolean(reviewingId) || !(notes[item.id] || '').trim()} onClick={() => void review(item, 'changes_requested')}>Request changes</button>
+                      {rejectingId === item.id ? <><button type="button" className="reject" disabled={Boolean(reviewingId) || !(notes[item.id] || '').trim() || !rejectionCategory[item.id]} onClick={() => void review(item, 'reject')}>Confirm rejection</button><button type="button" className="quiet" disabled={Boolean(reviewingId)} onClick={() => setRejectingId('')}>Cancel</button></> : <button type="button" className="reject" disabled={Boolean(reviewingId)} onClick={() => { setError(''); setRejectingId(item.id) }}>Reject</button>}
+                    </>
+                  )}
                 </div>
               </div>
             </article>

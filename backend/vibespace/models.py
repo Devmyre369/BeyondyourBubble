@@ -60,6 +60,9 @@ class Vibe(models.Model):
 
 
 class Moment(models.Model):
+    class EventRelationshipKind(models.TextChoices):
+        CONTEXTUAL = "contextual", "Related to this Event"
+        ANNOUNCEMENT = "announcement", "Event announcement"
     id = models.UUIDField(
         primary_key=True,
         default=uuid.uuid4,
@@ -78,6 +81,12 @@ class Moment(models.Model):
         null=True,
         blank=True,
         related_name="moments"
+    )
+
+    event_relationship_kind = models.CharField(
+        max_length=16,
+        choices=EventRelationshipKind.choices,
+        default=EventRelationshipKind.CONTEXTUAL,
     )
 
     hub = models.ForeignKey(

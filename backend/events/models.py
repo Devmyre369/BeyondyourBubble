@@ -25,6 +25,21 @@ class AppendOnlyEventRecord(models.Model):
 
 class Event(models.Model):
 
+    class OrganiserKind(models.TextChoices):
+        CLUB = "club", "Club"
+        INDIVIDUAL = "individual", "Individual"
+        EXTERNAL = "external", "External"
+
+    class SubmissionSource(models.TextChoices):
+        CLUB = "club", "Club submission"
+        INDIVIDUAL = "individual", "Individual submission"
+        COMMUNITY_MOMENT = "community_moment", "Community Moment submission"
+
+    class RegistrationMode(models.TextChoices):
+        INTERNAL = "internal", "BYB registration"
+        EXTERNAL = "external", "External registration"
+        NONE = "none", "No registration required"
+
     class PublicationState(models.TextChoices):
         DRAFT = "draft", "Draft"
         SUBMITTED = "submitted", "Submitted"
@@ -116,6 +131,30 @@ class Event(models.Model):
         blank=True,
         default="",
     )
+
+    organiser_kind = models.CharField(max_length=12, choices=OrganiserKind.choices, default=OrganiserKind.INDIVIDUAL)
+    submission_source = models.CharField(max_length=24, choices=SubmissionSource.choices, default=SubmissionSource.INDIVIDUAL)
+    external_organiser_name = models.CharField(max_length=200, blank=True, default="")
+    external_organiser_url = models.URLField(max_length=500, blank=True, default="")
+    official_source_url = models.URLField(max_length=500, blank=True, default="")
+    community_manager = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="managed_community_events",
+    )
+    share_submitter_attribution = models.BooleanField(default=False)
+    registration_mode = models.CharField(max_length=12, choices=RegistrationMode.choices, default=RegistrationMode.INTERNAL)
+    external_registration_url = models.URLField(max_length=500, blank=True, default="")
+    submission_token = models.UUIDField(null=True, blank=True, unique=True)
+    duplicate_of = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="duplicate_events",
+    )
+    cancellation_requested_at = models.DateTimeField(null=True, blank=True)
+    cancellation_requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="requested_event_cancellations",
+    )
+    cancellation_request_reason = models.CharField(max_length=1000, blank=True, default="")
 
     # Organiser contact details
     # Private information used by authorised BYB moderators.
@@ -336,14 +375,38 @@ class Event(models.Model):
                 fields=["moderation_status", "created_at"],
                 name="evt_moderation_queue_idx",
             ),
+            models.Index(
+                fields=["submission_source", "moderation_status", "created_at"],
+                name="evt_source_moderation_idx",
+            ),
         ]
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(organising_hub__isnull=False, organising_user__isnull=True)
-                    | models.Q(organising_hub__isnull=True, organising_user__isnull=False)
+                    models.Q(organiser_kind="club", organising_hub__isnull=False, organising_user__isnull=True, external_organiser_name="")
+                    | models.Q(organiser_kind="individual", organising_hub__isnull=True, organising_user__isnull=False, external_organiser_name="")
+                    | models.Q(organiser_kind="external", organising_hub__isnull=True, organising_user__isnull=True) & ~models.Q(external_organiser_name="")
                 ),
-                name="evt_exactly_one_organiser",
+                name="evt_organiser_kind_consistent",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(organiser_kind="club", submission_source="club")
+                    | models.Q(organiser_kind="individual", submission_source="individual")
+                    | models.Q(
+                        organiser_kind="external",
+                        submission_source="community_moment",
+                        community_manager__isnull=False,
+                    ) & ~models.Q(official_source_url="")
+                ),
+                name="evt_source_matches_organiser",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(registration_mode="external") & ~models.Q(external_registration_url="")
+                    | ~models.Q(registration_mode="external") & models.Q(external_registration_url="")
+                ),
+                name="evt_registration_url_mode_consistent",
             ),
             models.CheckConstraint(
                 condition=models.Q(publication_state__in=["draft", "submitted", "published"]),
@@ -393,10 +456,20 @@ class Event(models.Model):
     def clean(self):
         errors = {}
 
-        if bool(self.organising_hub_id) == bool(self.organising_user_id):
-            errors["organising_hub"] = (
-                "An Event must have exactly one primary organiser: a Club or an individual."
-            )
+        if self.organiser_kind == self.OrganiserKind.EXTERNAL:
+            if self.organising_hub_id or self.organising_user_id or not self.external_organiser_name.strip() or not self.official_source_url or not self.community_manager_id:
+                errors["organiser_kind"] = "External Events require an external organiser name and no BYB organiser account."
+        elif self.organiser_kind == self.OrganiserKind.CLUB:
+            if not self.organising_hub_id or self.organising_user_id:
+                errors["organiser_kind"] = "Club Events require exactly one organising Club."
+        elif self.organiser_kind == self.OrganiserKind.INDIVIDUAL:
+            if not self.organising_user_id or self.organising_hub_id:
+                errors["organiser_kind"] = "Individual Events require exactly one organising user."
+
+        if self.registration_mode == self.RegistrationMode.EXTERNAL and not self.external_registration_url:
+            errors["external_registration_url"] = "External registration requires a registration URL."
+        if self.registration_mode != self.RegistrationMode.EXTERNAL and self.external_registration_url:
+            errors["external_registration_url"] = "Only external registration mode may include an external registration URL."
 
         if self.publication_state == self.PublicationState.PUBLISHED and self.moderation_status not in (
             self.ModerationStatus.APPROVED,
@@ -432,6 +505,14 @@ class Event(models.Model):
     def __str__(self):
         return self.title
 
+    def save(self, *args, **kwargs):
+        # Preserve compatibility with existing internal callers that create
+        # Club Events directly and predate organiser_kind.
+        if self.organising_hub_id and self.organiser_kind == self.OrganiserKind.INDIVIDUAL and not self.organising_user_id:
+            self.organiser_kind = self.OrganiserKind.CLUB
+            self.submission_source = self.SubmissionSource.CLUB
+        return super().save(*args, **kwargs)
+
 
 class EventModerationReview(AppendOnlyEventRecord):
     """Immutable audit entry for each BYB moderation decision."""
@@ -440,6 +521,7 @@ class EventModerationReview(AppendOnlyEventRecord):
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
         CHANGES_REQUESTED = "changes_requested", "Changes requested"
+        CANCELLATION_APPROVED = "approve_cancellation", "Community cancellation approved"
         SUSPENDED = "suspended", "Suspended"
         RESTORED = "restored", "Restored"
         ARCHIVED = "archived", "Archived"

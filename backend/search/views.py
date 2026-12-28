@@ -10,6 +10,7 @@ from accounts.services.follow_service import annotate_content_follow_state
 from events.models import Event
 from hubs.models import Hub
 from vibespace.models import Moment, Vibe
+from vibespace.visibility import publicly_visible_moments
 
 
 User = get_user_model()
@@ -74,6 +75,7 @@ class GlobalSearchView(APIView):
                 event__organising_hub__isnull=True,
                 event__organising_user__is_active=True,
             )
+            | Q(event__organiser_kind=Event.OrganiserKind.EXTERNAL)
         )
         vibes = annotate_content_follow_state(
             Vibe.objects.filter(visible_content)
@@ -87,7 +89,7 @@ class GlobalSearchView(APIView):
             request.user,
         )
         moments = annotate_content_follow_state(
-            Moment.objects.filter(visible_content)
+            publicly_visible_moments(Moment.objects.filter(visible_content))
             .filter(
                 Q(caption__icontains=query)
                 | Q(author__username__icontains=query)
@@ -129,6 +131,7 @@ class GlobalSearchView(APIView):
             ).filter(
                 Q(organising_hub__is_active=True)
                 | Q(organising_hub__isnull=True, organising_user__is_active=True)
+                | Q(organiser_kind=Event.OrganiserKind.EXTERNAL)
             )
             .filter(
                 Q(title__icontains=query)

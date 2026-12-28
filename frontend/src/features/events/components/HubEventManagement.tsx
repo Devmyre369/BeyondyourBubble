@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 
 import {
   eventsApi,
+  type EventAttendanceRosterItem,
   type EventCategory,
   type EventFormat,
   type EventUpdateRequest,
@@ -151,6 +152,10 @@ export default function HubEventManagement({
 
   const [cancelId, setCancelId] = useState('')
   const [cancelReason, setCancelReason] = useState('')
+  const [attendanceOpenId, setAttendanceOpenId] = useState('')
+  const [attendanceRows, setAttendanceRows] = useState<Record<string, EventAttendanceRosterItem[]>>({})
+  const [attendanceLoadingId, setAttendanceLoadingId] = useState('')
+  const [checkingInKey, setCheckingInKey] = useState('')
 
   const loadEvents = useCallback(async (page = 1) => {
     try {
@@ -354,7 +359,7 @@ export default function HubEventManagement({
     setError('')
   }
 
-  async function cancelEvent(eventId: string) {
+  async function cancelEvent(event: ManagedEvent) {
     if (busyId) return
 
     const reason = cancelReason.trim()
@@ -371,18 +376,25 @@ export default function HubEventManagement({
       return
     }
 
-    setBusyId(eventId)
+    setBusyId(event.id)
     setError('')
 
     try {
-      await eventsApi.cancelEvent(eventId, reason)
+      const response = await eventsApi.cancelEvent(event.id, reason)
 
       setEvents((previous) =>
-        previous.map((item) =>
-          item.id === eventId
-            ? { ...item, status: 'cancelled' }
-            : item,
-        ),
+        previous.map((item) => {
+          if (item.id !== event.id) return item
+          if (event.organiser_kind === 'external') {
+            return {
+              ...item,
+              cancellation_requested_at:
+                response.cancellation_requested_at ?? new Date().toISOString(),
+              cancellation_request_reason: reason,
+            }
+          }
+          return { ...item, status: 'cancelled' }
+        }),
       )
 
       setCancelId('')
@@ -391,6 +403,70 @@ export default function HubEventManagement({
       setError(errorLabel(cancelError))
     } finally {
       setBusyId('')
+    }
+  }
+
+  async function resubmitForReview(eventId: string) {
+    if (busyId) return
+    setBusyId(eventId)
+    setError('')
+    try {
+      const updated = await eventsApi.resubmitEvent(eventId)
+      setEvents((previous) =>
+        previous.map((item) =>
+          item.id === eventId
+            ? {
+                ...item,
+                status: updated.status,
+                moderation_status: updated.moderation_status,
+              }
+            : item,
+        ),
+      )
+    } catch (resubmitError) {
+      setError(errorLabel(resubmitError))
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  async function toggleAttendance(eventId: string) {
+    if (attendanceOpenId === eventId) {
+      setAttendanceOpenId('')
+      return
+    }
+    setAttendanceOpenId(eventId)
+    setAttendanceLoadingId(eventId)
+    setError('')
+    try {
+      const roster = await eventsApi.getEventAttendance(eventId, 1)
+      setAttendanceRows((previous) => ({ ...previous, [eventId]: roster.results }))
+    } catch (attendanceError) {
+      setError(errorLabel(attendanceError))
+    } finally {
+      setAttendanceLoadingId('')
+    }
+  }
+
+  async function checkInAttendee(eventId: string, registrationId: number) {
+    const key = `${eventId}:${registrationId}`
+    if (checkingInKey) return
+    setCheckingInKey(key)
+    setError('')
+    try {
+      const metadata = await eventsApi.checkInEventAttendee(eventId, registrationId)
+      setAttendanceRows((previous) => ({
+        ...previous,
+        [eventId]: (previous[eventId] || []).map((row) =>
+          row.registration_id === registrationId
+            ? { ...row, is_verified: true, attendance: metadata }
+            : row,
+        ),
+      }))
+    } catch (checkInError) {
+      setError(errorLabel(checkInError))
+    } finally {
+      setCheckingInKey('')
     }
   }
 
@@ -433,7 +509,7 @@ export default function HubEventManagement({
 
       {loading && events.length === 0 && (
         <p className="hub-event-state" role="status">
-          Loading Club events…
+          {individual ? 'Loading your events…' : 'Loading Club events…'}
         </p>
       )}
 
@@ -528,7 +604,8 @@ export default function HubEventManagement({
                 )}
 
                 {event.status !== 'cancelled' &&
-                  event.status !== 'completed' && (
+                  event.status !== 'completed' &&
+                  event.moderation_status !== 'suspended' && (
                     <button
                       type="button"
                       onClick={() => startEdit(event)}
@@ -538,12 +615,43 @@ export default function HubEventManagement({
                     </button>
                   )}
 
-                {event.status === 'published' &&
+                {event.moderation_status === 'changes_requested' && (
+                  <button
+                    type="button"
+                    onClick={() => void resubmitForReview(event.id)}
+                    disabled={Boolean(busyId)}
+                  >
+                    {busyId === event.id ? 'Resubmitting…' : 'Resubmit for review'}
+                  </button>
+                )}
+
+                {event.organiser_kind !== 'external' &&
+                  event.registration_mode === 'internal' &&
+                  (event.status === 'published' || event.status === 'completed') &&
                   event.moderation_status === 'approved' && (
+                    <button
+                      type="button"
+                      onClick={() => void toggleAttendance(event.id)}
+                    >
+                      {attendanceOpenId === event.id ? 'Hide attendance' : 'Attendance'}
+                    </button>
+                  )}
+
+                {event.organiser_kind === 'external' && event.cancellation_requested_at && (
+                  <span className="hub-event-status status-pending">
+                    Cancellation pending review
+                  </span>
+                )}
+
+                {event.status === 'published' &&
+                  event.moderation_status === 'approved' &&
+                  !(event.organiser_kind === 'external' && event.cancellation_requested_at) && (
                     cancelId === event.id ? (
                       <div className="hub-event-cancellation">
                         <span>
-                          Cancel this event? This action cannot be undone.
+                          {event.organiser_kind === 'external'
+                            ? 'Request BYB staff review to cancel this community event.'
+                            : 'Cancel this event? This action cannot be undone.'}
                         </span>
 
                         <label htmlFor={`cancel-reason-${event.id}`}>
@@ -577,15 +685,17 @@ export default function HubEventManagement({
                         <button
                           type="button"
                           className="danger"
-                          onClick={() => void cancelEvent(event.id)}
+                          onClick={() => void cancelEvent(event)}
                           disabled={
                             Boolean(busyId) ||
                             !cancelReason.trim()
                           }
                         >
                           {busyId === event.id
-                            ? 'Cancelling…'
-                            : 'Confirm cancellation'}
+                            ? 'Submitting…'
+                            : event.organiser_kind === 'external'
+                              ? 'Submit cancellation request'
+                              : 'Confirm cancellation'}
                         </button>
 
                         <button
@@ -603,11 +713,40 @@ export default function HubEventManagement({
                         onClick={() => startCancellation(event.id)}
                         disabled={Boolean(busyId)}
                       >
-                        Cancel event
+                        {event.organiser_kind === 'external' ? 'Request cancellation' : 'Cancel event'}
                       </button>
                     )
                   )}
               </div>
+
+              {attendanceOpenId === event.id && (
+                <div className="hub-event-history">
+                  {attendanceLoadingId === event.id ? (
+                    <p role="status">Loading attendance…</p>
+                  ) : (attendanceRows[event.id]?.length ?? 0) === 0 ? (
+                    <p>No registrations recorded for this event yet.</p>
+                  ) : (
+                    attendanceRows[event.id].map((row) => {
+                      const key = `${event.id}:${row.registration_id}`
+                      return (
+                        <p key={row.registration_id}>
+                          {row.attendee?.username ? `@${row.attendee.username}` : 'Private member'} ·{' '}
+                          {row.is_verified ? 'Checked in' : 'Registered'}{' '}
+                          {!row.is_verified && (
+                            <button
+                              type="button"
+                              disabled={Boolean(checkingInKey)}
+                              onClick={() => void checkInAttendee(event.id, row.registration_id)}
+                            >
+                              {checkingInKey === key ? 'Checking in…' : 'Check in'}
+                            </button>
+                          )}
+                        </p>
+                      )
+                    })
+                  )}
+                </div>
+              )}
             </div>
           </article>
         ))}

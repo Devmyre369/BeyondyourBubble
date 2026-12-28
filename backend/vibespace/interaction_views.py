@@ -12,6 +12,7 @@ from accounts.models import Notification, Profile
 from accounts.services.notification_service import create_notification
 
 from .models import Vibe, Moment, Comment, Revibe, SavedContent, Like, Share
+from .visibility import publicly_visible_moments
 from .serializers import (
     CommentSerializer,
     RevibeSerializer,
@@ -46,11 +47,11 @@ def get_visible_vibe(user, vibe_id):
 
 
 def get_visible_moment(user, moment_id):
-    queryset = Moment.objects.select_related(
+    queryset = publicly_visible_moments(Moment.objects.select_related(
         "author",
         "author__profile",
         "event",
-    )
+    ))
 
     if user.is_authenticated:
         queryset = queryset.filter(

@@ -25,6 +25,7 @@ def association_eligible_events():
             organising_hub__isnull=True,
             organising_user__is_active=True,
         )
+        | Q(organiser_kind=Event.OrganiserKind.EXTERNAL)
     )
 
 
@@ -44,6 +45,7 @@ def is_association_eligible_event(event):
                 and event.organising_user_id is not None
                 and event.organising_user.is_active
             )
+            or event.organiser_kind == Event.OrganiserKind.EXTERNAL
         )
     )
 

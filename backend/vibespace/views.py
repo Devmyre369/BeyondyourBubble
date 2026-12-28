@@ -19,6 +19,7 @@ from events.services.profile_events_service import get_profile_events_queryset
 from .models import Vibe, Moment
 from .serializers import VibeSerializer, MomentSerializer
 from .permissions import IsAuthorOrReadOnly
+from .visibility import publicly_visible_moments
 from .service.moment_image_service import (
     MomentImageError,
     upload_moment_image,
@@ -96,6 +97,9 @@ class VibeSpaceVisibilityMixin:
             "event",
             "event__organising_hub",
         )
+
+        if queryset.model is Moment:
+            queryset = publicly_visible_moments(queryset)
 
         if user.is_authenticated:
             queryset = queryset.filter(

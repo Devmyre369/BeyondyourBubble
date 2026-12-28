@@ -28,6 +28,8 @@ export type EventModerationStatus =
   | 'rejected'
   | 'changes_requested'
   | 'suspended'
+export type EventOrganiserKind = 'club' | 'individual' | 'external'
+export type EventRegistrationMode = 'internal' | 'external' | 'none'
 
 export type EventReportCategory =
   | 'safety'
@@ -72,12 +74,21 @@ export interface Event {
   online_access_instructions: string
   status: EventStatus
   is_registered: boolean
-  organiser_type: 'club' | 'individual'
+  organiser_type: EventOrganiserKind
+  organiser_kind: EventOrganiserKind
   organising_hub: string | null
   organising_hub_name: string | null
   organising_user: string | null
   organising_user_username: string | null
-  created_by_username: string
+  created_by_username?: string
+  submitted_by_username: string | null
+  external_organiser_name: string
+  external_organiser_url: string
+  official_source_url: string
+  submission_source: 'club' | 'individual' | 'community_moment'
+  share_submitter_attribution: boolean
+  registration_mode: EventRegistrationMode
+  external_registration_url: string
   created_at: string
 }
 
@@ -113,6 +124,27 @@ export interface EventSubmissionRequest {
   online_access_instructions?: string
 }
 
+export interface CommunityEventSubmissionRequest {
+  title: string
+  description?: string
+  category: EventCategory
+  starts_at: string
+  ends_at: string
+  format: EventFormat
+  venue_name?: string
+  venue_address?: string
+  city?: string
+  online_join_url?: string
+  external_organiser_name: string
+  external_organiser_url?: string
+  official_source_url: string
+  registration_mode: EventRegistrationMode
+  external_registration_url?: string
+  share_submitter_attribution: boolean
+  caption?: string
+  image: File
+}
+
 export interface EventUpdateRequest {
   title?: string
   description?: string
@@ -141,12 +173,22 @@ export interface ManagedEvent extends Omit<
   review_category: EventRejectionCategory | ''
   reviewed_at: string | null
   updated_at: string
+  cancellation_requested_at?: string | null
+  cancellation_request_reason?: string
   moderation_history: EventModerationHistoryItem[]
 }
 
+export type EventModerationDecision =
+  | 'approve'
+  | 'reject'
+  | 'changes_requested'
+  | 'suspend'
+  | 'approve_cancellation'
+  | 'restore'
+
 export interface EventModerationHistoryItem {
   id: number
-  decision: 'approved' | 'rejected'
+  decision: 'approved' | 'rejected' | EventModerationDecision
   review_notes: string
   review_category: EventRejectionCategory | ''
   reviewed_at: string
@@ -167,7 +209,18 @@ export interface EventModerationItem {
   city: string
   online_join_url: string
   online_access_instructions: string
-  organiser_type: 'club' | 'individual'
+  organiser_type: EventOrganiserKind
+  organiser_kind: EventOrganiserKind
+  submission_source: 'club' | 'individual' | 'community_moment'
+  external_organiser_name: string
+  external_organiser_url: string
+  official_source_url: string
+  registration_mode: EventRegistrationMode
+  external_registration_url: string
+  share_submitter_attribution: boolean
+  community_manager?: string | null
+  cancellation_requested_at?: string | null
+  cancellation_request_reason?: string
   organising_hub: string | null
   organising_hub_name: string | null
   organising_user: string | null
@@ -201,16 +254,48 @@ export interface EventModerationParams {
 }
 
 export interface EventModerationReviewRequest {
-  decision: 'approve' | 'reject'
+  decision: EventModerationDecision
   review_notes?: string
   review_category?: EventRejectionCategory
+}
+
+export interface EventAttendanceUserIdentity {
+  id: string | null
+  username: string | null
+}
+
+export interface EventAttendanceMetadata {
+  id: number
+  verification_method: string
+  verified_at: string
+  verified_by: EventAttendanceUserIdentity | null
+}
+
+export interface EventAttendanceRosterItem {
+  registration_id: number
+  registration_status: string
+  attendee: EventAttendanceUserIdentity | null
+  is_verified: boolean
+  attendance: EventAttendanceMetadata | null
+}
+
+export interface EventDuplicateSuggestion {
+  id: string
+  title: string
+  starts_at: string | null
+  venue_name: string
+  city: string
+  official_source_url: string
+  exact_source_match: boolean
+  exact_registration_match: boolean
 }
 
 export interface EventCancellationResponse {
   message: string
   event_id: string
-  status: EventStatus
+  status?: EventStatus
   moderation_status: EventModerationStatus
+  cancellation_requested_at?: string | null
 }
 
 export interface EventRegistrationResponse {
@@ -371,6 +456,73 @@ export const eventsApi = {
     const response = await api.post<{ id: number; event_id: string; status: string }>(
       `/events/${encodeURIComponent(eventId)}/reports/`,
       data,
+    )
+    return response.data
+  },
+
+  createCommunitySubmission: async (
+    data: CommunityEventSubmissionRequest,
+    idempotencyKey: string,
+  ): Promise<{
+    event: { id: string; status: EventStatus; publication_state: string; moderation_status: EventModerationStatus }
+    moment: { id: string; event_relationship_kind: 'announcement'; publicly_visible: boolean }
+    created: boolean
+    message: string
+  }> => {
+    const formData = new FormData()
+    Object.entries(data).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && key !== 'image') formData.append(key, String(value))
+    })
+    formData.append('image', data.image)
+    const response = await api.post('/events/community-submissions/', formData, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    })
+    return response.data
+  },
+
+  resubmitEvent: async (eventId: string) => {
+    const response = await api.post(`/events/manage/${encodeURIComponent(eventId)}/resubmit/`)
+    return response.data as { event_id: string; status: EventStatus; publication_state: string; moderation_status: EventModerationStatus }
+  },
+
+  getEventAttendance: async (
+    eventId: string,
+    page = 1,
+  ): Promise<PaginatedResponse<EventAttendanceRosterItem>> => {
+    const response = await api.get<PaginatedResponse<EventAttendanceRosterItem>>(
+      `/events/manage/${encodeURIComponent(eventId)}/attendance/`,
+      { params: { page } },
+    )
+    return response.data
+  },
+
+  checkInEventAttendee: async (
+    eventId: string,
+    registrationId: number,
+  ): Promise<EventAttendanceMetadata> => {
+    const response = await api.post<EventAttendanceMetadata>(
+      `/events/manage/${encodeURIComponent(eventId)}/attendance/`,
+      { registration_id: registrationId },
+    )
+    return response.data
+  },
+
+  getDuplicateSuggestions: async (
+    eventId: string,
+  ): Promise<EventDuplicateSuggestion[]> => {
+    const response = await api.get<EventDuplicateSuggestion[]>(
+      `/events/${encodeURIComponent(eventId)}/duplicates/`,
+    )
+    return response.data
+  },
+
+  linkDuplicateEvent: async (
+    eventId: string,
+    canonicalEventId: string,
+  ): Promise<{ event_id: string; canonical_event_id: string }> => {
+    const response = await api.post<{ event_id: string; canonical_event_id: string }>(
+      `/events/moderation/${encodeURIComponent(eventId)}/duplicate-link/`,
+      { canonical_event_id: canonicalEventId },
     )
     return response.data
   },

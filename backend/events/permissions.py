@@ -75,6 +75,11 @@ def can_manage_event(*, user, event):
     """Check manager access using the Event's primary organiser."""
     if not event:
         return False
+    if event.organiser_kind == event.OrganiserKind.EXTERNAL:
+        return bool(
+            user and user.is_authenticated and user.is_active
+            and event.community_manager_id == user.pk
+        )
     if event.organising_hub_id:
         return can_manage_hub_event(user=user, event=event)
     return bool(

@@ -13,9 +13,11 @@ export interface FeedEntry extends PostCounts {
   is_following: boolean
   event_id: string | null
   event_title: string | null
+  event_relationship_kind: 'contextual' | 'announcement' | null
   event_hub_id: string | null
   event_hub_name: string | null
   event_organiser_username: string | null
+  event_external_organiser_name: string | null
   event_cover_image_url: string
   event_starts_at: string | null
   event_venue: string

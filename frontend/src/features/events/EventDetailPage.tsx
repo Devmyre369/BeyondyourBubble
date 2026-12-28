@@ -115,14 +115,18 @@ export default function EventDetailPage() {
           </div>
           <h1>{event.title}</h1>
           <p className="event-detail-organiser">
-            Organised by {event.organiser_type === 'club'
+            {event.organiser_kind === 'external'
+              ? <>Organised by {event.external_organiser_url
+                  ? <a href={event.external_organiser_url} target="_blank" rel="noopener noreferrer">{event.external_organiser_name}</a>
+                  : event.external_organiser_name}</>
+              : <>Organised by {event.organiser_type === 'club'
               ? (event.organising_hub
                   ? <Link to={`/clubs/${encodeURIComponent(event.organising_hub)}`}>{event.organising_hub_name || 'Club'}</Link>
                   : event.organising_hub_name || 'Club')
               : (event.organising_user_username
                   ? <Link to={`/users/${encodeURIComponent(event.organising_user_username)}`}>@{event.organising_user_username}</Link>
-                  : 'a BYB member')}
-            {event.created_by_username && <> · hosted by <Link to={`/users/${encodeURIComponent(event.created_by_username)}`}>@{event.created_by_username}</Link></>}
+                  : 'a BYB member')}</>}
+            {event.share_submitter_attribution && event.submitted_by_username && <> · Shared by <Link to={`/users/${encodeURIComponent(event.submitted_by_username)}`}>@{event.submitted_by_username}</Link></>}
           </p>
           <section className="event-detail-report" aria-label="Report this event">
             {isAuthenticated ? (
@@ -153,7 +157,10 @@ export default function EventDetailPage() {
               </>
             ) : <Link to="/login">Sign in to report this event</Link>}
           </section>
-          {event.status === 'published' && event.starts_at && new Date(event.starts_at) > new Date() && (
+          {event.registration_mode === 'external' && event.external_registration_url && (
+            <div className="event-detail-registration"><a href={event.external_registration_url} target="_blank" rel="noopener noreferrer">Register with organiser</a></div>
+          )}
+          {event.registration_mode === 'internal' && event.status === 'published' && event.starts_at && new Date(event.starts_at) > new Date() && (
             <div className="event-detail-registration">
               {isAuthenticated ? (
                 <button type="button" onClick={() => void toggleRegistration()} disabled={registrationBusy}>
@@ -163,11 +170,18 @@ export default function EventDetailPage() {
               {registrationError && <p role="alert">{registrationError}</p>}
             </div>
           )}
+          {event.registration_mode === 'none' && <p className="event-detail-registration">No registration is required for this Event.</p>}
           <dl className="event-detail-facts">
             <div><dt>Starts</dt><dd>{formatDateTime(event.starts_at, dateOptions)}{event.starts_at && ` · ${formatDateTime(event.starts_at, timeOptions)}`}</dd></div>
             <div><dt>Ends</dt><dd>{formatDateTime(event.ends_at, dateOptions)}{event.ends_at && ` · ${formatDateTime(event.ends_at, timeOptions)}`}</dd></div>
             <div><dt>Location</dt><dd>{event.format === 'online' ? 'Online' : [event.venue_name, event.city].filter(Boolean).join(', ') || 'To be announced'}</dd></div>
             {event.venue_address && <div><dt>Address</dt><dd>{event.venue_address}</dd></div>}
+            {event.official_source_url && (
+              <div>
+                <dt>Official source</dt>
+                <dd><a href={event.official_source_url} target="_blank" rel="noopener noreferrer">{event.official_source_url}</a></dd>
+              </div>
+            )}
           </dl>
           <section className="event-detail-description">
             <h2>About this event</h2>

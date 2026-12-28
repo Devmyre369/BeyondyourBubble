@@ -15,6 +15,7 @@ from events.models import Event
 
 from .feed_serializers import FeedEntrySerializer
 from .models import Vibe, Moment, SavedContent
+from .visibility import publicly_visible_moments
 
 
 class FeedPagination(PageNumberPagination):
@@ -41,9 +42,11 @@ def build_feed_entries(vibes, moments, events=()):
             "is_following": getattr(vibe, "viewer_follows_author", False),
             "event_id": visible_event.id if visible_event else None,
             "event_title": visible_event.title if visible_event else None,
+            "event_relationship_kind": None,
             "event_hub_id": None,
             "event_hub_name": None,
             "event_organiser_username": None,
+            "event_external_organiser_name": None,
             "event_cover_image_url": "",
             "event_starts_at": None,
             "event_venue": "",
@@ -77,9 +80,11 @@ def build_feed_entries(vibes, moments, events=()):
             "is_following": getattr(moment, "viewer_follows_author", False),
             "event_id": visible_event.id if visible_event else None,
             "event_title": visible_event.title if visible_event else None,
+            "event_relationship_kind": moment.event_relationship_kind,
             "event_hub_id": None,
             "event_hub_name": None,
             "event_organiser_username": None,
+            "event_external_organiser_name": None,
             "event_cover_image_url": "",
             "event_starts_at": None,
             "event_venue": "",
@@ -104,6 +109,7 @@ def build_feed_entries(vibes, moments, events=()):
             and profile.visibility == Profile.Visibility.PUBLIC
             and event.created_by.is_active
             and event.created_by.email_verified
+            and (event.submission_source != Event.SubmissionSource.COMMUNITY_MOMENT or event.share_submitter_attribution)
         )
         venue = "Online event" if event.format == Event.Format.ONLINE else event.venue_name
         organiser_profile = (
@@ -121,7 +127,7 @@ def build_feed_entries(vibes, moments, events=()):
         combined.append({
             "id": event.id,
             "content_type": "event",
-            "author_username": event.created_by.username,
+            "author_username": event.created_by.username if public_profile else "",
             "author_first_name": event.created_by.first_name if public_profile else "",
             "author_last_name": event.created_by.last_name if public_profile else "",
             "author_profile_picture": (
@@ -133,6 +139,8 @@ def build_feed_entries(vibes, moments, events=()):
             "is_following": getattr(event, "viewer_follows_author", False),
             "event_id": event.id,
             "event_title": event.title,
+            "event_relationship_kind": None,
+            "event_external_organiser_name": event.external_organiser_name if event.organiser_kind == Event.OrganiserKind.EXTERNAL else None,
             "event_hub_id": event.organising_hub_id,
             "event_hub_name": event.organising_hub.name if event.organising_hub_id else None,
             "event_organiser_username": (
@@ -176,6 +184,7 @@ def _visible_event(event):
         and (
             (event.organising_hub_id and event.organising_hub.is_active)
             or (event.organising_user_id and event.organising_user.is_active)
+            or event.organiser_kind == Event.OrganiserKind.EXTERNAL
         )
     ):
         return event
@@ -210,7 +219,7 @@ class FeedView(APIView):
         ).order_by("-created_at", "-id")
 
         moments = annotate_content_follow_state(
-            Moment.objects
+            publicly_visible_moments(Moment.objects)
             .filter(visibility_filter)
             .select_related("author", "author__profile", "event__organising_hub"),
             user,
@@ -229,6 +238,7 @@ class FeedView(APIView):
             ).filter(
                 Q(organising_hub__is_active=True)
                 | Q(organising_hub__isnull=True, organising_user__is_active=True)
+                | Q(organiser_kind=Event.OrganiserKind.EXTERNAL)
             ).select_related(
                 "created_by", "created_by__profile", "organising_hub",
                 "organising_user", "organising_user__profile",
@@ -316,7 +326,7 @@ class ProfilePostsView(APIView):
             share_count=Count("shares", distinct=True),
         ).order_by("-created_at", "-id")
         moments = annotate_content_follow_state(
-            Moment.objects
+            publicly_visible_moments(Moment.objects)
             .filter(visibility_filter)
             .select_related("author", "author__profile", "event__organising_hub"),
             request.user,
@@ -431,7 +441,7 @@ class SavedFeedView(APIView):
         )
 
         moments = annotate_content_follow_state(
-            Moment.objects
+            publicly_visible_moments(Moment.objects)
             .filter(content_visible, id__in=moment_ids)
             .select_related("author", "author__profile", "event__organising_hub"),
             user,

@@ -24,6 +24,7 @@ from .serializers import (
     EventChoiceSerializer,
     EventDiscoverySerializer,
     EventSubmissionSerializer,
+    CommunityEventSubmissionSerializer,
     EventModerationQueueSerializer,
     EventModerationReviewSerializer,
     EventAttendanceCheckInSerializer,
@@ -38,9 +39,11 @@ from .services.attendance_service import (
     record_event_attendance,
     validate_attendance_event,
 )
-from .services.event_service import update_event, cancel_event
+from .services.event_service import update_event, cancel_event, request_community_cancellation, resubmit_event, create_community_event_submission
 from .services.moderation_service import review_event
 from .services.event_image_service import EventImageError, upload_event_cover_image
+from vibespace.models import Moment
+from vibespace.service.moment_image_service import MomentImageError, upload_moment_image, delete_moment_image
 
 
 class EventDiscoveryListCreateView(generics.ListCreateAPIView):
@@ -100,7 +103,8 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
 
         queryset = Event.objects.filter(
             Q(organising_hub__is_active=True)
-            | Q(organising_hub__isnull=True, organising_user__is_active=True),
+            | Q(organising_hub__isnull=True, organising_user__is_active=True)
+            | Q(organiser_kind=Event.OrganiserKind.EXTERNAL),
         ).filter(visibility).select_related(
             "organising_hub",
             "organising_user",
@@ -116,6 +120,7 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
                 )),
                 can_manage_event=Case(
                     When(organising_user=user, then=Value(True)),
+                    When(community_manager=user, then=Value(True)),
                     default=Exists(HubMembership.objects.filter(
                         hub_id=OuterRef("organising_hub_id"),
                         user=user,
@@ -195,6 +200,91 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
         return [IsAuthenticated()]
 
 
+class CommunityEventSubmissionView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        try:
+            submission_token = uuid.UUID(request.headers.get("Idempotency-Key", ""))
+        except (ValueError, TypeError, AttributeError):
+            raise ValidationError({"Idempotency-Key": "Provide a valid UUID idempotency key."})
+
+        existing = Event.objects.filter(submission_token=submission_token).first()
+        if existing:
+            if existing.created_by_id != request.user.pk:
+                raise PermissionDenied("This submission token belongs to another account.")
+            moment = existing.moments.filter(
+                event_relationship_kind=Moment.EventRelationshipKind.ANNOUNCEMENT
+            ).first()
+            if moment is None:
+                raise ValidationError({"submission": "The prior submission is incomplete and needs staff review."})
+            return self.response(existing, moment, created=False)
+
+        serializer = CommunityEventSubmissionSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        uploaded_file = request.FILES.get("image")
+        if not uploaded_file:
+            raise ValidationError({"image": "An announcement Moment image is required."})
+
+        try:
+            image_data = upload_moment_image(user_id=request.user.id, uploaded_file=uploaded_file)
+        except MomentImageError as error:
+            raise ValidationError({"image": str(error)}) from error
+
+        try:
+            event, moment, created = create_community_event_submission(
+                user=request.user,
+                validated_data=serializer.validated_data,
+                image_data=image_data,
+                submission_token=submission_token,
+            )
+        except IntegrityError:
+            try:
+                delete_moment_image(image_data["cloudinary_public_id"])
+            except MomentImageError:
+                pass
+            existing = Event.objects.filter(submission_token=submission_token, created_by=request.user).first()
+            if existing:
+                moment = existing.moments.filter(event_relationship_kind=Moment.EventRelationshipKind.ANNOUNCEMENT).first()
+                if moment:
+                    return self.response(existing, moment, created=False)
+            raise
+        except Exception:
+            try:
+                delete_moment_image(image_data["cloudinary_public_id"])
+            except MomentImageError:
+                pass
+            raise
+
+        if not created:
+            try:
+                delete_moment_image(image_data["cloudinary_public_id"])
+            except MomentImageError:
+                pass
+
+        return self.response(event, moment, created=created)
+
+    @staticmethod
+    def response(event, moment, *, created):
+        return Response({
+            "event": {
+                "id": str(event.id),
+                "status": event.status,
+                "publication_state": event.publication_state,
+                "moderation_status": event.moderation_status,
+            },
+            "moment": {
+                "id": str(moment.id),
+                "event_relationship_kind": moment.event_relationship_kind,
+                "publicly_visible": event.publication_state == Event.PublicationState.PUBLISHED
+                    and event.moderation_status == Event.ModerationStatus.APPROVED,
+            },
+            "created": created,
+            "message": "Event and announcement Moment submitted for BYB moderation.",
+        }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
 class EventDiscoveryDetailView(generics.RetrieveAPIView):
     """
     Retrieve an approved and published event.
@@ -210,7 +300,8 @@ class EventDiscoveryDetailView(generics.RetrieveAPIView):
             moderation_status=Event.ModerationStatus.APPROVED,
         ).filter(
             Q(organising_hub__is_active=True)
-            | Q(organising_hub__isnull=True, organising_user__is_active=True),
+            | Q(organising_hub__isnull=True, organising_user__is_active=True)
+            | Q(organiser_kind=Event.OrganiserKind.EXTERNAL),
         ).select_related(
             "organising_hub",
             "organising_user",
@@ -226,6 +317,7 @@ class EventDiscoveryDetailView(generics.RetrieveAPIView):
                 )),
                 can_manage_event=Case(
                     When(organising_user=user, then=Value(True)),
+                    When(community_manager=user, then=Value(True)),
                     default=Exists(HubMembership.objects.filter(
                         hub_id=OuterRef("organising_hub_id"),
                         user=user,
@@ -251,10 +343,13 @@ class EventRegistrationView(APIView):
             moderation_status=Event.ModerationStatus.APPROVED,
         ).filter(
             Q(organising_hub__is_active=True)
-            | Q(organising_hub__isnull=True, organising_user__is_active=True),
+            | Q(organising_hub__isnull=True, organising_user__is_active=True)
+            | Q(organiser_kind=Event.OrganiserKind.EXTERNAL),
         ).first()
         if event is None:
             raise NotFound("Event not found.")
+        if event.registration_mode != Event.RegistrationMode.INTERNAL:
+            raise ValidationError({"registration_mode": "This Event does not use BYB registration."})
         return event
 
     def get(self, request, event_id):
@@ -305,7 +400,8 @@ class EventReportCreateView(APIView):
             moderation_status=Event.ModerationStatus.APPROVED,
         ).filter(
             Q(organising_hub__is_active=True)
-            | Q(organising_hub__isnull=True, organising_user__is_active=True),
+            | Q(organising_hub__isnull=True, organising_user__is_active=True)
+            | Q(organiser_kind=Event.OrganiserKind.EXTERNAL),
         ).first()
         if event is None:
             raise NotFound("Event not found.")
@@ -407,8 +503,11 @@ class IndividualEventManagementListView(generics.ListAPIView):
 
     def get_queryset(self):
         return Event.objects.filter(
-            organising_user=self.request.user,
-            organising_hub__isnull=True,
+            Q(organising_user=self.request.user, organising_hub__isnull=True)
+            | Q(
+                organiser_kind=Event.OrganiserKind.EXTERNAL,
+                community_manager=self.request.user,
+            ),
         ).select_related(
             "organising_user",
             "organising_user__profile",
@@ -533,6 +632,22 @@ class EventManagementCancelView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, event_id):
+        event_obj = Event.objects.filter(id=event_id).first()
+        if event_obj is None:
+            raise NotFound("Event not found.")
+        if event_obj.organiser_kind == Event.OrganiserKind.EXTERNAL:
+            event_obj = request_community_cancellation(
+                event_id=event_id,
+                user=request.user,
+                reason=request.data.get("reason", ""),
+            )
+            return Response({
+                "success": True,
+                "message": "Cancellation request submitted for BYB staff review.",
+                "event_id": str(event_obj.id),
+                "cancellation_requested_at": event_obj.cancellation_requested_at,
+                "moderation_status": event_obj.moderation_status,
+            }, status=status.HTTP_202_ACCEPTED)
         event, notifications_created = cancel_event(
             event_id=event_id,
             user=request.user,
@@ -565,10 +680,21 @@ class EventModerationQueueView(generics.ListAPIView):
 
     def get_queryset(self):
         queryset = Event.objects.filter(
-            moderation_status=Event.ModerationStatus.PENDING,
+            Q(moderation_status=Event.ModerationStatus.PENDING)
+            | (
+                Q(cancellation_requested_at__isnull=False)
+                & ~Q(
+                    status__in=[
+                        Event.Status.CANCELLED,
+                        Event.Status.COMPLETED,
+                        Event.Status.ARCHIVED,
+                    ]
+                )
+            ),
         ).filter(
             Q(organising_hub__is_active=True)
-            | Q(organising_hub__isnull=True, organising_user__is_active=True),
+            | Q(organising_hub__isnull=True, organising_user__is_active=True)
+            | Q(organiser_kind=Event.OrganiserKind.EXTERNAL),
         ).select_related(
             "organising_hub",
             "organising_user",
@@ -638,12 +764,18 @@ class EventModerationReviewView(APIView):
             review_category=serializer.validated_data.get("review_category", ""),
         )
 
+        decision = serializer.validated_data["decision"]
+        messages = {
+            "approve": "Event approved and published.",
+            "reject": "Event rejected.",
+            "changes_requested": "Changes requested from the organiser.",
+            "suspend": "Event suspended.",
+            "restore": "Event restored.",
+            "approve_cancellation": "Event cancellation approved.",
+        }
+
         return Response({
-            "message": (
-                "Event approved and published."
-                if event.moderation_status == Event.ModerationStatus.APPROVED
-                else "Event rejected."
-            ),
+            "message": messages.get(decision, "Moderation decision saved."),
             "event_id": str(event.id),
             "status": event.status,
             "moderation_status": event.moderation_status,
@@ -651,6 +783,71 @@ class EventModerationReviewView(APIView):
             "review_category": event.review_category,
             "reviewed_at": event.reviewed_at,
         })
+
+
+class EventResubmissionView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, event_id):
+        event = resubmit_event(event_id=event_id, user=request.user)
+        return Response({
+            "event_id": str(event.id),
+            "status": event.status,
+            "publication_state": event.publication_state,
+            "moderation_status": event.moderation_status,
+        }, status=status.HTTP_200_OK)
+
+
+class EventDuplicateSuggestionsView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def get(self, request, event_id):
+        event = Event.objects.filter(id=event_id).first()
+        if event is None:
+            raise NotFound("Event not found.")
+        normalized_title = event.title.strip()
+        match_filter = Q()
+        if event.official_source_url:
+            match_filter |= Q(official_source_url=event.official_source_url)
+        if event.external_registration_url:
+            match_filter |= Q(external_registration_url=event.external_registration_url)
+        if normalized_title and event.starts_at:
+            match_filter |= Q(
+                title__iexact=normalized_title,
+                starts_at__date=event.starts_at.date(),
+            )
+        if not match_filter:
+            return Response([])
+        candidates = (
+            Event.objects.exclude(id=event.id)
+            .filter(match_filter)
+            .order_by("-created_at")[:20]
+        )
+        return Response([{
+            "id": str(item.id),
+            "title": item.title,
+            "starts_at": item.starts_at,
+            "venue_name": item.venue_name,
+            "city": item.city,
+            "official_source_url": item.official_source_url,
+            "exact_source_match": bool(event.official_source_url and event.official_source_url == item.official_source_url),
+            "exact_registration_match": bool(event.external_registration_url and event.external_registration_url == item.external_registration_url),
+        } for item in candidates])
+
+
+class EventDuplicateLinkView(APIView):
+    permission_classes = [IsAdminUser]
+
+    def post(self, request, event_id):
+        event = Event.objects.filter(id=event_id).first()
+        canonical = Event.objects.filter(id=request.data.get("canonical_event_id")).first()
+        if event is None or canonical is None:
+            raise NotFound("Event or canonical Event not found.")
+        if event.id == canonical.id or canonical.duplicate_of_id == event.id:
+            raise ValidationError({"canonical_event_id": "Duplicate links cannot point to themselves or create a direct cycle."})
+        event.duplicate_of = canonical
+        event.save(update_fields=["duplicate_of", "updated_at"])
+        return Response({"event_id": str(event.id), "canonical_event_id": str(canonical.id)})
 
 
 class EventCoverImageUploadView(APIView):

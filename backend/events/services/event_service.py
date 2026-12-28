@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from events.models import Event, EventRegistration
+from events.models import Event, EventRegistration, EventRevision, EventModerationReview
 from events.permissions import (
     can_create_individual_event,
     can_manage_event,
@@ -17,6 +17,48 @@ from accounts.services.notification_service import (
     notify_hub_managers,
     notify_staff,
 )
+from vibespace.models import Moment
+
+
+@transaction.atomic
+def create_community_event_submission(*, user, validated_data, image_data, submission_token):
+    existing = Event.objects.filter(submission_token=submission_token).first()
+    if existing:
+        if existing.created_by_id != user.pk:
+            raise PermissionDenied("This submission token belongs to another account.")
+        moment = existing.moments.filter(
+            event_relationship_kind=Moment.EventRelationshipKind.ANNOUNCEMENT
+        ).first()
+        return existing, moment, False
+
+    event_fields = {
+        key: value for key, value in validated_data.items()
+        if key not in {"caption"}
+    }
+    event = Event.objects.create(
+        **event_fields,
+        organising_hub=None,
+        organising_user=None,
+        organiser_kind=Event.OrganiserKind.EXTERNAL,
+        submission_source=Event.SubmissionSource.COMMUNITY_MOMENT,
+        created_by=user,
+        community_manager=user,
+        submission_token=submission_token,
+        status=Event.Status.DRAFT,
+        publication_state=Event.PublicationState.SUBMITTED,
+        moderation_status=Event.ModerationStatus.PENDING,
+        verification_status=Event.VerificationStatus.PENDING,
+    )
+    moment = Moment.objects.create(
+        author=user,
+        event=event,
+        event_relationship_kind=Moment.EventRelationshipKind.ANNOUNCEMENT,
+        image_url=image_data["image_url"],
+        cloudinary_public_id=image_data["cloudinary_public_id"],
+        caption=validated_data.get("caption", ""),
+    )
+    notify_staff(actor=user, event=event, hub=None, verb=Notification.Verb.EVENT_SUBMITTED)
+    return event, moment, True
 
 
 @transaction.atomic
@@ -52,6 +94,8 @@ def create_event(*, hub, user, validated_data):
         **validated_data,
         **organiser_fields,
         created_by=user,
+        organiser_kind=(Event.OrganiserKind.CLUB if hub is not None else Event.OrganiserKind.INDIVIDUAL),
+        submission_source=(Event.SubmissionSource.CLUB if hub is not None else Event.SubmissionSource.INDIVIDUAL),
         status=Event.Status.DRAFT,
         moderation_status=Event.ModerationStatus.PENDING,
         reviewed_by=None,
@@ -136,18 +180,50 @@ def update_event(*, event_id, user, validated_data):
             )
         })
 
+    previous_values = {}
+    new_values = {}
+    material_fields = {
+        "organiser_kind", "external_organiser_name", "external_organiser_url",
+        "starts_at", "ends_at", "venue_name", "venue_address", "city",
+        "registration_mode", "external_registration_url", "online_join_url",
+    }
     for field, value in validated_data.items():
+        old = getattr(event, field)
+        old_value = old.isoformat() if hasattr(old, "isoformat") else old
+        new_value = value.isoformat() if hasattr(value, "isoformat") else value
+        if old_value != new_value:
+            previous_values[field] = old_value
+            new_values[field] = new_value
         setattr(event, field, value)
 
-    if event.moderation_status in [
-        Event.ModerationStatus.APPROVED,
-        Event.ModerationStatus.REJECTED,
-    ]:
+    classification = (
+        EventRevision.Classification.MATERIAL
+        if material_fields.intersection(previous_values)
+        else EventRevision.Classification.MINOR
+    )
+    if event.moderation_status == Event.ModerationStatus.APPROVED and classification == EventRevision.Classification.MATERIAL:
         event.status = Event.Status.DRAFT
         event.publication_state = Event.PublicationState.SUBMITTED
         event.moderation_status = Event.ModerationStatus.PENDING
+    elif event.moderation_status == Event.ModerationStatus.REJECTED:
+        event.status = Event.Status.DRAFT
+        event.publication_state = Event.PublicationState.SUBMITTED
+        event.moderation_status = Event.ModerationStatus.CHANGES_REQUESTED
 
-    event.save()
+    if previous_values:
+        event.save()
+        EventRevision.objects.create(
+            event=event,
+            revision_number=(event.revisions.order_by("-revision_number").values_list("revision_number", flat=True).first() or 0) + 1,
+            changed_fields=sorted(previous_values),
+            previous_values=previous_values,
+            new_values=new_values,
+            classification=classification,
+            actor=user,
+            actor_username_snapshot=user.username,
+        )
+    else:
+        event.save()
 
     notified_manager_ids = set()
     if event.organising_hub_id:
@@ -202,6 +278,9 @@ def cancel_event(*, event_id, user, reason):
 
     # Club cancellation remains restricted to the actual owner. An
     # individual Event can be cancelled only by its primary organiser.
+    if event.organiser_kind == Event.OrganiserKind.EXTERNAL:
+        raise PermissionDenied("Community managers must request cancellation for staff review.")
+
     can_cancel = bool(
         user
         and user.is_authenticated
@@ -271,6 +350,11 @@ def cancel_event(*, event_id, user, reason):
         ]
     )
 
+    notifications_created = notify_cancellation_recipients(event=event, actor=user)
+    return event, notifications_created
+
+
+def notify_cancellation_recipients(*, event, actor):
     # Collect all eligible recipients in one set.
     recipient_ids = set()
 
@@ -320,7 +404,7 @@ def cancel_event(*, event_id, user, reason):
     recipient_ids.update(moment_author_ids)
 
     # Never notify the cancelling Hub Owner.
-    recipient_ids.discard(user.pk)
+    recipient_ids.discard(actor.pk)
 
     # Create one cancellation notification per eligible recipient.
     # create_notification() applies the recipient's notification settings.
@@ -328,7 +412,7 @@ def cancel_event(*, event_id, user, reason):
 
     for recipient_id in recipient_ids:
         notification = create_notification(
-            actor=user,
+            actor=actor,
             recipient_id=recipient_id,
             event=event,
             hub=event.organising_hub if event.organising_hub_id else None,
@@ -338,4 +422,38 @@ def cancel_event(*, event_id, user, reason):
         if notification is not None:
             notifications_created += 1
 
-    return event, notifications_created
+    return notifications_created
+
+
+@transaction.atomic
+def request_community_cancellation(*, event_id, user, reason):
+    event = Event.objects.select_for_update().get(id=event_id)
+    if event.organiser_kind != Event.OrganiserKind.EXTERNAL or not can_manage_event(user=user, event=event):
+        raise PermissionDenied("Only the community manager may request cancellation for this Event.")
+    reason = (reason or "").strip()
+    if not reason or len(reason) > 1000:
+        raise ValidationError({"reason": "Provide a cancellation reason of 1 to 1000 characters."})
+    if event.status in (Event.Status.CANCELLED, Event.Status.COMPLETED, Event.Status.ARCHIVED):
+        raise ValidationError({"status": "This Event cannot accept a cancellation request."})
+    event.cancellation_requested_at = timezone.now()
+    event.cancellation_requested_by = user
+    event.cancellation_request_reason = reason
+    event.save(update_fields=["cancellation_requested_at", "cancellation_requested_by", "cancellation_request_reason", "updated_at"])
+    notify_staff(actor=user, event=event, hub=None, verb=Notification.Verb.EVENT_UPDATED)
+    return event
+
+
+@transaction.atomic
+def resubmit_event(*, event_id, user):
+    event = Event.objects.select_for_update().get(id=event_id)
+    if not can_manage_event(user=user, event=event):
+        raise PermissionDenied("You cannot resubmit this Event.")
+    if event.moderation_status != Event.ModerationStatus.CHANGES_REQUESTED:
+        raise ValidationError({"moderation_status": "Only Events with requested changes can be resubmitted."})
+    event.moderation_status = Event.ModerationStatus.PENDING
+    event.publication_state = Event.PublicationState.SUBMITTED
+    event.status = Event.Status.DRAFT
+    event.reviewed_by = None
+    event.reviewed_at = None
+    event.save(update_fields=["moderation_status", "publication_state", "status", "reviewed_by", "reviewed_at", "updated_at"])
+    return event

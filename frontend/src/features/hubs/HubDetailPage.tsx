@@ -1,7 +1,10 @@
+
 import axios from 'axios'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 
+import BackButton from '../../components/navigation/BackButton'
+import { getRouteBackFallback } from '../../components/navigation/routeBackFallback'
 import {
   hubsApi,
   type HubDetail,
@@ -181,6 +184,13 @@ function HubDetailContent({ hub }: { hub: HubDetail }) {
 
 export default function HubDetailPage() {
   const { clubId: hubId } = useParams<{ clubId: string }>()
+  const location = useLocation()
+  const backFallback = getRouteBackFallback(
+    location.pathname,
+    location.state,
+    true,
+  )
+
   const pendingRequests = useRef(new Map<string, Promise<HubDetail>>())
   const [retryCount, setRetryCount] = useState(0)
   const [isEditOpen, setIsEditOpen] = useState(false)
@@ -301,6 +311,11 @@ export default function HubDetailPage() {
       aria-busy={!isCurrentState || state.status === 'loading'}
     >
       <div className="hub-detail-toolbar">
+        <BackButton
+          fallbackTo={backFallback}
+          className="hub-detail-back-button"
+        />
+
         {isCurrentState &&
           state.status === 'success' &&
           state.hub.can_edit && (

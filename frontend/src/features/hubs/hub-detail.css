@@ -1,3 +1,4 @@
+
 .hub-detail-page {
   width: 100%;
   max-width: 1120px;
@@ -11,9 +12,18 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 14px;
   margin-bottom: 16px;
+}
+
+.hub-detail-back-button {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  margin-right: auto;
 }
 
 .hub-detail-edit-button {
@@ -387,6 +397,7 @@
 
   .hub-detail-toolbar {
     gap: 10px;
+    justify-content: space-between;
   }
 
   .hub-detail-cover {

@@ -745,20 +745,25 @@
 .byb-right-sidebar {
   position: sticky;
   top: 0;
+  align-self: start;
   display: flex;
   flex-direction: column;
   gap: 16px;
   width: 100%;
   height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
   min-height: 0;
   padding: 30px 18px 20px;
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--byb-bg);
   border-left: 1px solid var(--byb-border);
 }
 
 .byb-context-card {
+  flex-shrink: 0;
   padding: 19px 16px;
   background: var(--byb-surface);
   border: 1px solid var(--byb-border);
@@ -933,6 +938,7 @@
 }
 
 .byb-context-footer {
+  flex-shrink: 0;
   margin-top: auto;
   padding: 14px 5px;
 }

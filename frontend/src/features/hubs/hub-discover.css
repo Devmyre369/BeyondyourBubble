@@ -3,7 +3,7 @@
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 38px 28px 56px;
+  padding: 24px 24px 48px;
   color: var(--byb-text);
 }
 
@@ -11,12 +11,29 @@
 
 .hub-discover-header {
   display: flex;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 0 0 20px;
-  margin-bottom: 22px;
+  gap: 14px;
+  padding: 0 0 16px;
+  margin-bottom: 18px;
   border-bottom: 1px solid var(--byb-border);
+}
+
+.hub-discover-header-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 13px;
+}
+
+.hub-discover-back-button {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
 }
 
 .hub-discover-header-copy {
@@ -26,17 +43,18 @@
 .hub-discover-header h1 {
   margin: 0;
   color: var(--byb-text);
-  font-size: 25px;
-  font-weight: 800;
-  letter-spacing: -0.8px;
+  font-size: 24px;
+  font-weight: 850;
+  letter-spacing: -0.7px;
   line-height: 1.2;
 }
 
 .hub-discover-header-copy p {
-  margin: 5px 0 0;
-  color: var(--byb-muted);
+  margin: 4px 0 0;
+  color: var(--byb-text-secondary);
   font-size: 12px;
-  line-height: 1.5;
+  font-weight: 500;
+  line-height: 1.45;
 }
 
 /* Create Club action */
@@ -91,34 +109,34 @@
 
 .hub-results-heading {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 23px 26px;
+  gap: 12px;
+  padding: 15px 18px;
   border-bottom: 1px solid var(--byb-border);
 }
 
 .hub-results-heading h2 {
-  margin: 5px 0 0;
-  font-size: 20px;
-  font-weight: 750;
-  letter-spacing: -0.45px;
+  margin: 3px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.35px;
 }
 
 .hub-results-count {
-  padding: 6px 10px;
-  color: var(--byb-text-secondary);
+  padding: 5px 10px;
+  color: var(--byb-text);
   background: var(--byb-surface);
   border: 1px solid var(--byb-border);
   border-radius: var(--byb-radius-full);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
 }
 
 .hub-results-content {
-  min-height: 300px;
-  padding: 24px;
+  min-height: 240px;
+  padding: 16px;
 }
 
 /* Club card grid */
@@ -126,7 +144,7 @@
 .hub-card-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px;
 }
 
 .hub-card-link {
@@ -165,13 +183,13 @@
 
 .hub-card-cover {
   position: relative;
+  z-index: 0;
   display: flex;
-  aspect-ratio: 16 / 6;
-  min-height: 132px;
+  height: 76px;
   align-items: flex-start;
   justify-content: space-between;
   overflow: hidden;
-  padding: 14px;
+  padding: 9px 10px;
   background:
     radial-gradient(ellipse at 82% 26%, rgba(229, 57, 79, 0.3), transparent 38%),
     linear-gradient(125deg, #1d1b24, #30202a 60%, #17171e);
@@ -198,13 +216,13 @@
   display: grid;
   place-items: center;
   color: rgba(255, 255, 255, 0.22);
-  font-size: clamp(44px, 6vw, 68px);
+  font-size: 36px;
   font-weight: 850;
-  letter-spacing: -2px;
+  letter-spacing: -1.5px;
 }
 
 .hub-card-cover-shade {
-  background: linear-gradient(180deg, transparent 62%, rgba(13, 13, 18, 0.45));
+  background: linear-gradient(180deg, transparent 48%, rgba(13, 13, 18, 0.55));
   pointer-events: none;
 }
 
@@ -213,56 +231,60 @@
   z-index: 1;
   display: inline-flex;
   align-items: center;
-  min-height: 25px;
-  padding: 4px 9px;
+  min-height: 20px;
+  padding: 2px 8px;
   color: #ffd5da;
-  background: rgba(17, 17, 23, 0.82);
+  background: rgba(17, 17, 23, 0.85);
   border: 1px solid var(--byb-crimson-border);
   border-radius: var(--byb-radius-full);
   font-size: 9px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.2px;
 }
 
 .hub-card-cover-mark {
   position: absolute;
-  right: 14px;
-  bottom: 8px;
-  color: rgba(255, 255, 255, 0.16);
-  font-size: 20px;
+  right: 10px;
+  bottom: 5px;
+  color: rgba(255, 255, 255, 0.2);
+  font-size: 13px;
   font-weight: 850;
-  letter-spacing: -1px;
+  letter-spacing: -0.5px;
 }
 
 /* Club card content */
 
 .hub-card-content {
-  padding: 0 15px 16px;
+  position: relative;
+  z-index: 2;
+  padding: 0 12px 12px;
 }
 
 .hub-card-heading {
   display: flex;
   min-width: 0;
-  align-items: flex-end;
-  gap: 12px;
-  margin-top: -16px;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 0;
 }
 
 .hub-card-logo {
   position: relative;
+  z-index: 2;
   display: grid;
-  width: 58px;
-  height: 58px;
-  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
   place-items: center;
+  margin-top: -18px;
   overflow: hidden;
   color: #fff;
   background: linear-gradient(145deg, var(--byb-crimson-dark), var(--byb-surface-elevated));
-  border: 3px solid var(--byb-surface);
-  border-radius: 17px;
+  border: 2.5px solid var(--byb-surface);
+  border-radius: 12px;
   box-shadow: var(--byb-shadow-sm);
-  font-size: 21px;
-  font-weight: 800;
+  font-size: 17px;
+  font-weight: 850;
 }
 
 .hub-card-logo img {
@@ -281,33 +303,36 @@
 .hub-card-title-group {
   min-width: 0;
   flex: 1;
-  padding-bottom: 2px;
+  padding-top: 7px;
 }
 
 .hub-card-title-line {
   display: flex;
   min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
 }
 
 .hub-card-title-line h3 {
+  display: -webkit-box;
   min-width: 0;
   overflow: hidden;
   margin: 0;
   color: var(--byb-text);
-  font-size: 15px;
-  font-weight: 750;
-  letter-spacing: -0.2px;
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.25px;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .hub-card-verified {
   display: inline-grid;
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
   flex: 0 0 auto;
   place-items: center;
   color: #fff;
@@ -316,18 +341,18 @@
 }
 
 .hub-card-verified svg {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
 }
 
 .hub-card-verification-pending {
-  flex: 0 1 auto;
-  padding: 3px 7px;
+  flex: 0 0 auto;
+  padding: 2px 6px;
   border: 1px solid var(--byb-border);
   border-radius: var(--byb-radius-full);
   color: var(--byb-text-secondary);
   font-size: 8px;
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.2;
 }
 
@@ -346,16 +371,17 @@
 .hub-card-location {
   display: flex;
   align-items: center;
-  gap: 5px;
-  margin: 5px 0 0;
-  color: var(--byb-muted);
-  font-size: 10px;
-  line-height: 1.4;
+  gap: 4px;
+  margin: 4px 0 0;
+  color: var(--byb-text-secondary);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .hub-card-location svg {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   flex: 0 0 auto;
   color: var(--byb-crimson);
 }
@@ -363,34 +389,36 @@
 .hub-card-parent {
   display: flex;
   align-items: center;
-  gap: 5px;
-  margin: 5px 0 0;
-  color: var(--byb-muted);
-  font-size: 10px;
-  line-height: 1.4;
+  gap: 4px;
+  margin: 3px 0 0;
+  color: var(--byb-text-secondary);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .hub-card-parent svg {
   display: block;
-  width: 14px;
-  height: 14px;
-  min-width: 14px;
-  max-width: 14px;
-  flex: 0 0 14px;
+  width: 12px;
+  height: 12px;
+  min-width: 12px;
+  max-width: 12px;
+  flex: 0 0 12px;
   color: var(--byb-crimson);
 }
 
 .hub-card-description {
   display: -webkit-box;
-  min-height: 54px;
+  min-height: 0;
   overflow: hidden;
-  margin: 15px 0 0;
+  margin: 8px 0 0;
   color: var(--byb-text-secondary);
   font-size: 11px;
-  line-height: 1.7;
+  font-weight: 500;
+  line-height: 1.45;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
 }
 
 /* Loading, error and empty states */
@@ -552,6 +580,16 @@
     margin-bottom: 18px;
   }
 
+  .hub-discover-header-main {
+    gap: 9px;
+  }
+
+  .hub-discover-back-button {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+
   .hub-discover-header h1 {
     font-size: 23px;
   }
@@ -587,11 +625,11 @@
 
   .hub-card-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
+    gap: 10px;
   }
 
   .hub-card-cover {
-    min-height: 120px;
+    height: 70px;
   }
 
   .hub-discover-state {

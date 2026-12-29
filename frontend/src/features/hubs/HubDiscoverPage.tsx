@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
+import BackButton from '../../components/navigation/BackButton'
 import HubCreateModal from './HubCreateModal'
 import {
   hubsApi,
@@ -237,11 +238,18 @@ export default function HubDiscoverPage() {
       aria-labelledby="hub-discover-page-title"
     >
       <header className="hub-discover-header">
-        <div className="hub-discover-header-copy">
-          <h1 id="hub-discover-page-title">Clubs</h1>
-          <p>
-            Discover communities, connect with people, and find your space.
-          </p>
+        <div className="hub-discover-header-main">
+          <BackButton
+            fallbackTo="/home"
+            className="hub-discover-back-button"
+          />
+
+          <div className="hub-discover-header-copy">
+            <h1 id="hub-discover-page-title">Clubs</h1>
+            <p>
+              Discover communities, connect with people, and find your space.
+            </p>
+          </div>
         </div>
 
         <button

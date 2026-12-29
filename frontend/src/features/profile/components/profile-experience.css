@@ -1,4 +1,6 @@
 
+/* Profile section tabs */
+
 .profile-section-tabs {
   display: flex;
   gap: 7px;
@@ -45,6 +47,8 @@
   font-size: 9px;
   text-align: center;
 }
+
+/* Follow controls */
 
 .follow-control {
   display: inline-flex;
@@ -136,6 +140,8 @@
   margin-left: auto;
   padding-bottom: 5px;
 }
+
+/* Profile connections */
 
 .profile-connection-list {
   display: grid;
@@ -246,6 +252,8 @@
   cursor: wait;
 }
 
+/* Profile moments */
+
 .vibespace-profile-moment img {
   display: block;
   width: min(100%, 560px);
@@ -262,45 +270,8 @@
   line-height: 1.65;
 }
 
-@media (max-width: 620px) {
-  .profile-section-tabs {
-    margin-top: 19px;
-  }
-
-  .profile-connection-card {
-    padding: 11px;
-  }
-
-  .profile-connection-identity img,
-  .profile-connection-avatar {
-    width: 38px;
-    height: 38px;
-  }
-
-  .follow-error {
-    max-width: 120px;
-  }
-
-  .public-profile-follow {
-    padding-bottom: 0;
-  }
-}
-
-@media (max-width: 460px) {
-  .search-post-heading {
-    flex-wrap: wrap;
-  }
-
-  .search-post-heading time {
-    margin-left: 0;
-  }
-
-  .feed-content-type {
-    display: none;
-  }
-}
-
 /* Compact profile navigation */
+
 .profile-navigation {
   display: flex;
   flex-direction: column;
@@ -348,6 +319,8 @@
   outline-offset: 4px;
   border-radius: 3px;
 }
+
+/* Profile events */
 
 .profile-events-content {
   min-width: 0;
@@ -471,32 +444,14 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 620px) {
-  .profile-navigation {
-    gap: 10px;
-    margin-top: 19px;
-  }
-
-  .profile-section-connections {
-    gap: 16px;
-  }
-
-  .profile-sub-navigation {
-    gap: 6px;
-  }
-
-  .profile-sub-navigation a {
-    min-height: 42px;
-    padding-inline: 13px;
-  }
-}
+/* Profile page */
 
 .vibespace-profile-page {
   box-sizing: border-box;
   width: min(100%, 980px);
   min-width: 0;
   margin: 0 auto;
-  padding: 24px clamp(16px, 3vw, 32px) 48px;
+  padding: 20px clamp(16px, 3vw, 32px) 40px;
   overflow-x: clip;
   color: var(--byb-text);
 }
@@ -506,12 +461,18 @@
   min-width: 0;
 }
 
+.vibespace-profile-back {
+  margin-bottom: 12px;
+}
+
+/* Profile header */
+
 .vibespace-profile-header {
   display: grid;
   grid-template-columns: 80px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px 18px;
-  padding: 5px 0 19px;
+  gap: 12px 18px;
+  padding: 4px 0 18px;
   border-bottom: 1px solid var(--byb-border);
 }
 
@@ -569,8 +530,11 @@
   font-weight: 650;
 }
 
+/* Profile actions */
+
 .vibespace-profile-actions {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
@@ -594,6 +558,9 @@
 }
 
 .vibespace-action-secondary {
+  color: var(--byb-text-secondary);
+  background: transparent;
+  border-color: var(--byb-border-light);
   font-family: inherit;
   cursor: pointer;
 }
@@ -601,6 +568,16 @@
 .vibespace-action-secondary:disabled {
   cursor: wait;
   opacity: 0.65;
+}
+
+.vibespace-action-primary:hover {
+  background: var(--byb-crimson-hover);
+  border-color: var(--byb-crimson-hover);
+}
+
+.vibespace-action-secondary:hover {
+  color: var(--byb-text);
+  background: var(--byb-surface);
 }
 
 .vibespace-share-feedback {
@@ -614,20 +591,8 @@
   color: var(--byb-danger);
 }
 
-.vibespace-action-secondary {
-  color: var(--byb-text-secondary);
-  background: transparent;
-  border-color: var(--byb-border-light);
-}
-
-.vibespace-action-primary:hover {
-  background: var(--byb-crimson-hover);
-  border-color: var(--byb-crimson-hover);
-}
-
-.vibespace-action-secondary:hover {
-  color: var(--byb-text);
-  background: var(--byb-surface);
+.vibespace-public-follow {
+  margin-left: 0;
 }
 
 .vibespace-host-event-action {
@@ -700,23 +665,22 @@
   outline-offset: 3px;
 }
 
-.vibespace-public-follow {
-  margin-left: 0;
-}
+/* Bio and location */
 
 .vibespace-profile-summary {
   grid-column: 2 / -1;
   min-width: 0;
   display: grid;
-  gap: 8px;
+  gap: 7px;
+  padding-top: 2px;
 }
 
 .vibespace-profile-bio {
-  max-width: 760px;
+  max-width: 680px;
   margin: 0;
   color: var(--byb-text-secondary);
   font-size: 12px;
-  line-height: 1.65;
+  line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -735,21 +699,23 @@
   font-size: 15px;
 }
 
+/* About */
+
 .vibespace-about {
-  margin-top: 15px;
+  margin-top: 13px;
+  background: var(--byb-surface);
   border: 1px solid var(--byb-border);
   border-radius: var(--byb-radius-md);
-  background: var(--byb-surface);
 }
 
 .vibespace-about-toggle {
   display: flex;
   width: 100%;
-  min-height: 55px;
+  min-height: 52px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 14px;
+  padding: 9px 13px;
   color: var(--byb-text);
   background: transparent;
   border: 0;
@@ -783,8 +749,8 @@
 .vibespace-about-details {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 15px;
-  padding: 0 14px 14px;
+  gap: 14px;
+  padding: 0 13px 13px;
 }
 
 .vibespace-about-details[hidden] {
@@ -851,11 +817,13 @@
   color: var(--byb-crimson);
 }
 
+/* Statistics */
+
 .vibespace-statistics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 16px;
+  margin-top: 14px;
 }
 
 .vibespace-statistics-group {
@@ -882,9 +850,9 @@
 }
 
 .vibespace-statistic {
+  display: grid;
   min-width: 0;
   min-height: 40px;
-  display: grid;
   gap: 2px;
   padding: 5px 6px;
   color: var(--byb-text);
@@ -909,8 +877,10 @@
   overflow-wrap: anywhere;
 }
 
+/* Profile content navigation */
+
 .vibespace-profile .profile-navigation {
-  margin: 17px 0 15px;
+  margin: 15px 0 13px;
 }
 
 .vibespace-profile .profile-section-tabs {
@@ -930,6 +900,8 @@
 .vibespace-profile-content {
   margin-top: 0;
 }
+
+/* Profile clubs */
 
 .profile-club-list {
   display: grid;
@@ -1003,15 +975,91 @@
   font-weight: 750;
 }
 
+/* Tablet */
+
+@media (max-width: 760px) {
+  .vibespace-profile-header {
+    grid-template-columns: 70px minmax(0, 1fr);
+    align-items: start;
+    gap: 11px 13px;
+  }
+
+  .vibespace-profile-avatar {
+    width: 70px;
+    height: 70px;
+    font-size: 21px;
+  }
+
+  .vibespace-profile-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .vibespace-profile-summary {
+    grid-column: 1 / -1;
+  }
+
+  .vibespace-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vibespace-statistics-group:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Mobile */
+
 @media (max-width: 620px) {
+  .profile-section-tabs {
+    margin-top: 19px;
+  }
+
+  .profile-connection-card {
+    padding: 11px;
+  }
+
+  .profile-connection-identity img,
+  .profile-connection-avatar {
+    width: 38px;
+    height: 38px;
+  }
+
+  .follow-error {
+    max-width: 120px;
+  }
+
+  .public-profile-follow {
+    padding-bottom: 0;
+  }
+
+  .profile-navigation {
+    gap: 10px;
+    margin-top: 19px;
+  }
+
+  .profile-section-connections {
+    gap: 16px;
+  }
+
+  .profile-sub-navigation {
+    gap: 6px;
+  }
+
+  .profile-sub-navigation a {
+    min-height: 42px;
+    padding-inline: 13px;
+  }
+
   .vibespace-profile-page {
-    padding: 18px 14px 36px;
+    padding: 16px 14px 30px;
   }
 
   .vibespace-profile-header {
     grid-template-columns: 60px minmax(0, 1fr);
-    gap: 11px 12px;
-    padding-bottom: 15px;
+    align-items: start;
+    gap: 10px 12px;
+    padding-bottom: 14px;
   }
 
   .vibespace-profile-avatar {
@@ -1028,11 +1076,12 @@
     grid-column: 1 / -1;
     min-width: 0;
     justify-content: flex-start;
+    gap: 7px;
   }
 
   .vibespace-public-profile-actions {
-    flex-wrap: nowrap;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 7px;
   }
 
   .vibespace-public-profile-actions .follow-control,
@@ -1046,29 +1095,54 @@
 
   .vibespace-profile-summary {
     grid-column: 1 / -1;
+    gap: 6px;
+  }
+
+  .vibespace-about {
+    margin-top: 11px;
+  }
+
+  .vibespace-about-toggle {
+    min-height: 49px;
+    padding: 8px 11px;
   }
 
   .vibespace-about-details {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+    padding: 0 11px 11px;
   }
 
   .vibespace-statistics {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    margin-top: 12px;
+    margin-top: 11px;
   }
 
   .vibespace-statistics-group {
-    padding: 9px 10px;
+    padding: 9px;
+  }
+
+  .vibespace-statistics-group:last-child {
+    grid-column: 1 / -1;
   }
 
   .vibespace-statistics-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .vibespace-statistic {
+    min-height: 36px;
+    padding: 4px;
+  }
+
+  .vibespace-statistic strong {
+    font-size: 13px;
   }
 
   .vibespace-profile .profile-navigation {
-    margin-top: 13px;
+    margin-top: 11px;
   }
 
   .vibespace-profile .profile-section-tabs {
@@ -1077,11 +1151,55 @@
   }
 
   .vibespace-profile .profile-section-tabs a {
-    min-height: 40px;
+    min-height: 38px;
   }
 
   .profile-club-card {
     align-items: flex-start;
     padding: 10px;
+  }
+}
+
+/* Small phones */
+
+@media (max-width: 460px) {
+  .search-post-heading {
+    flex-wrap: wrap;
+  }
+
+  .search-post-heading time {
+    margin-left: 0;
+  }
+
+  .feed-content-type {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .vibespace-profile-page {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .vibespace-profile-header {
+    grid-template-columns: 54px minmax(0, 1fr);
+    gap: 9px 10px;
+  }
+
+  .vibespace-profile-avatar {
+    width: 54px;
+    height: 54px;
+  }
+
+  .vibespace-profile-identity h1 {
+    font-size: 17px;
+  }
+
+  .vibespace-action-primary,
+  .vibespace-action-secondary {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 9px;
   }
 }

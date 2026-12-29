@@ -1,7 +1,10 @@
+
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
 import { useAuth } from '../../../context/AuthContext'
+import BackButton from '../../../components/navigation/BackButton'
+import { getRouteBackFallback } from '../../../components/navigation/routeBackFallback'
 import {
   profileApi,
   type ProfileStatistics,
@@ -23,6 +26,7 @@ export default function ProfilePage({
   isClubsRoute?: boolean
 }) {
   const { profile } = useAuth()
+  const location = useLocation()
   const { section: sectionParam, category: categoryParam } = useParams()
   const section = isEventsRoute
     ? 'events'
@@ -71,6 +75,16 @@ export default function ProfilePage({
 
   return (
     <main className="vibespace-profile-page">
+      <div className="vibespace-profile-back">
+        <BackButton
+          fallbackTo={getRouteBackFallback(
+            location.pathname,
+            location.state,
+            true,
+          )}
+        />
+      </div>
+
       <VibeSpaceProfile
         profile={profile}
         statistics={statistics}

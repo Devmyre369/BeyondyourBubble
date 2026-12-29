@@ -17,7 +17,6 @@ import vibespaceApi, {
 import PostActionIcon from '../vibespace/components/PostActionIcon'
 import FollowButton from '../profile/components/FollowButton'
 import UpcomingEventsSection from '../events/components/UpcomingEventsSection'
-import FeedClubsSection from './FeedClubsSection'
 import './feed.css'
 
 const getKey = (entry: FeedEntry) =>
@@ -498,8 +497,6 @@ export default function FeedPage() {
           </div>
         </div>
       </section>
-
-      <FeedClubsSection />
 
       <UpcomingEventsSection />
 

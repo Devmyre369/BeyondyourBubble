@@ -10,10 +10,8 @@ import {
   type HubDetail,
   type HubType,
 } from '../../services/hubsApi'
-import HubEditModal from './HubEditModal'
 import HubMembershipPanel from './HubMembershipPanel'
 import HubEventManagement from '../events/components/HubEventManagement'
-import HubVerificationPanel from './HubVerificationPanel'
 import UpcomingEventsSection from '../events/components/UpcomingEventsSection'
 import './hub-detail.css'
 
@@ -193,7 +191,6 @@ export default function HubDetailPage() {
 
   const pendingRequests = useRef(new Map<string, Promise<HubDetail>>())
   const [retryCount, setRetryCount] = useState(0)
-  const [isEditOpen, setIsEditOpen] = useState(false)
   const [canHostEvent, setCanHostEvent] = useState(false)
   const [state, setState] = useState<HubDetailState>({
     status: 'loading',
@@ -226,7 +223,10 @@ export default function HubDetailPage() {
       } catch (requestError) {
         if (!isCurrentRequest) return
 
-        if (axios.isAxiosError(requestError) && requestError.response?.status === 404) {
+        if (
+          axios.isAxiosError(requestError) &&
+          requestError.response?.status === 404
+        ) {
           setState({ status: 'notFound', hubId })
         } else {
           console.error('Club detail loading failed:', requestError)
@@ -281,29 +281,6 @@ export default function HubDetailPage() {
 
   const isCurrentState = state.hubId === hubId
 
-  const refreshHubAfterPermissionError = async () => {
-    if (!hubId) return
-    try {
-      const hub = await hubsApi.getHub(hubId)
-      setState((current) =>
-        current.hubId === hubId && current.status === 'success'
-          ? { status: 'success', hubId, hub }
-          : current,
-      )
-    } catch (requestError) {
-      if (axios.isAxiosError(requestError) && requestError.response?.status === 404) {
-        setState({ status: 'notFound', hubId })
-      } else {
-        console.error('Club detail refresh failed:', requestError)
-      }
-    }
-  }
-
-  const handleHubUpdated = (hub: HubDetail) => {
-    setState({ status: 'success', hubId: hub.id, hub })
-    setIsEditOpen(false)
-  }
-
   return (
     <section
       className="hub-detail-page"
@@ -319,14 +296,14 @@ export default function HubDetailPage() {
         {isCurrentState &&
           state.status === 'success' &&
           state.hub.can_edit && (
-            <button
+            <Link
               className="hub-detail-edit-button"
-              type="button"
-              onClick={() => setIsEditOpen(true)}
+              to={`/clubs/${state.hub.id}/settings`}
             >
-              Edit Club
-            </button>
+              Settings
+            </Link>
           )}
+
         {isCurrentState &&
           state.status === 'success' &&
           canHostEvent && (
@@ -369,35 +346,37 @@ export default function HubDetailPage() {
             C
           </span>
           <h1 id="hub-detail-title">Club not found</h1>
-          <p>This Club may no longer be available or the link may be incorrect.</p>
+          <p>
+            This Club may no longer be available or the link may be incorrect.
+          </p>
         </div>
       )}
 
       {isCurrentState && state.status === 'success' && (
         <>
           <HubDetailContent hub={state.hub} />
+
           <UpcomingEventsSection
             key={`public-events-${state.hub.id}`}
             hubId={state.hub.id}
             title={`${state.hub.name} events`}
             description={`Upcoming events hosted by ${state.hub.name}.`}
           />
-          <HubVerificationPanel key={`verification-${state.hub.id}`} hub={state.hub} />
-          <HubMembershipPanel key={state.hub.id} hubId={state.hub.id} />
-          {canHostEvent && <HubEventManagement key={`events-${state.hub.id}`} hubId={state.hub.id} />}
+
+          <HubMembershipPanel
+            key={state.hub.id}
+            hubId={state.hub.id}
+            mode="public"
+          />
+
+          {canHostEvent && (
+            <HubEventManagement
+              key={`events-${state.hub.id}`}
+              hubId={state.hub.id}
+            />
+          )}
         </>
       )}
-      {isCurrentState &&
-        state.status === 'success' &&
-        isEditOpen && (
-          <HubEditModal
-            hub={state.hub}
-            canEdit={state.hub.can_edit}
-            onClose={() => setIsEditOpen(false)}
-            onUpdated={handleHubUpdated}
-            onPermissionError={() => void refreshHubAfterPermissionError()}
-          />
-        )}
     </section>
   )
 }

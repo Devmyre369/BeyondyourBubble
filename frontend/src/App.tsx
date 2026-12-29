@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from 'react'
 import {
   Navigate,
@@ -43,6 +44,7 @@ import IndividualEventManagementPage from './features/events/IndividualEventMana
 import EventModerationPage from './features/events/EventModerationPage'
 import HubDiscoverPage from './features/hubs/HubDiscoverPage'
 import HubDetailPage from './features/hubs/HubDetailPage'
+import HubSettingsPage from './features/hubs/HubSettingsPage'
 import HubReviewPage from './features/hubs/HubReviewPage'
 import SearchPage from './features/search/SearchPage'
 import PublicUserProfilePage from './features/search/PublicUserProfilePage'
@@ -255,6 +257,12 @@ export default function App() {
               />
 
               <Route path="/clubs" element={<HubDiscoverPage />} />
+
+              {/* Dedicated Club Settings */}
+              <Route
+                path="/clubs/:clubId/settings"
+                element={<HubSettingsPage />}
+              />
 
               <Route
                 path="/clubs/:clubId"

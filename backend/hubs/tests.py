@@ -2942,3 +2942,421 @@ class HubMembershipAPITests(APITestCase):
             self.client.post(self.membership_url(), {}, format="json"),
         ]
         self.assertEqual([response.status_code for response in responses], [401] * 3)
+
+
+
+class HubImageUploadAPITests(APITestCase):
+    def setUp(self):
+        self.owner = self.create_user("image_owner")
+        self.admin = self.create_user("image_admin")
+        self.member = self.create_user("image_member")
+
+        self.hub = Hub.objects.create(
+            name="Image Test Club",
+            slug="image-test-club",
+            hub_type=Hub.HubType.COLLEGE_CLUB,
+            membership_policy=Hub.MembershipPolicy.OPEN,
+            visibility=Hub.Visibility.PUBLIC,
+            created_by=self.owner,
+            owner=self.owner,
+            is_active=True,
+        )
+
+        self.add_membership(
+            self.owner,
+            role=HubMembership.Role.OWNER,
+        )
+        self.add_membership(
+            self.admin,
+            role=HubMembership.Role.ADMIN,
+        )
+        self.add_membership(
+            self.member,
+            role=HubMembership.Role.MEMBER,
+        )
+
+        self.authenticate_as(self.owner)
+
+    def create_user(self, username):
+        return User.objects.create_user(
+            username=username,
+            email=f"{username}@example.com",
+            password="TestPassword123!",
+            email_verified=True,
+        )
+
+    def authenticate_as(self, user):
+        refresh = RefreshToken.for_user(user)
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}"
+        )
+
+    def add_membership(self, user, *, role):
+        return HubMembership.objects.create(
+            hub=self.hub,
+            user=user,
+            role=role,
+            status=HubMembership.Status.APPROVED,
+            joined_at=timezone.now(),
+        )
+
+    def upload_url(self, image_type="logo"):
+        return f"/api/hubs/{self.hub.id}/images/{image_type}/"
+
+    def test_owner_can_upload_logo(self):
+        with patch(
+            "hubs.views.upload_hub_image",
+            return_value="https://res.cloudinary.com/example/logo.png",
+        ) as upload_mock:
+            response = self.client.post(
+                self.upload_url("logo"),
+                {"image": self.make_image()},
+                format="multipart",
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.hub.refresh_from_db()
+        self.assertEqual(
+            self.hub.logo,
+            "https://res.cloudinary.com/example/logo.png",
+        )
+        upload_mock.assert_called_once()
+
+    def test_approved_admin_can_upload_cover_image(self):
+        self.authenticate_as(self.admin)
+
+        with patch(
+            "hubs.views.upload_hub_image",
+            return_value="https://res.cloudinary.com/example/cover.png",
+        ):
+            response = self.client.post(
+                self.upload_url("cover_image"),
+                {"image": self.make_image()},
+                format="multipart",
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.hub.refresh_from_db()
+        self.assertEqual(
+            self.hub.cover_image,
+            "https://res.cloudinary.com/example/cover.png",
+        )
+
+    def test_ordinary_member_cannot_upload_image(self):
+        self.authenticate_as(self.member)
+
+        with patch("hubs.views.upload_hub_image") as upload_mock:
+            response = self.client.post(
+                self.upload_url(),
+                {"image": self.make_image()},
+                format="multipart",
+            )
+
+        self.assertEqual(response.status_code, 403)
+        upload_mock.assert_not_called()
+
+    def test_unauthenticated_user_cannot_upload_image(self):
+        self.client.credentials()
+
+        with patch("hubs.views.upload_hub_image") as upload_mock:
+            response = self.client.post(
+                self.upload_url(),
+                {"image": self.make_image()},
+                format="multipart",
+            )
+
+        self.assertEqual(response.status_code, 401)
+        upload_mock.assert_not_called()
+
+    def test_invalid_image_type_is_rejected(self):
+        response = self.client.post(
+            self.upload_url("unknown"),
+            {"image": self.make_image()},
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_missing_image_is_rejected(self):
+        with patch("hubs.views.upload_hub_image") as upload_mock:
+            response = self.client.post(
+                self.upload_url(),
+                {},
+                format="multipart",
+            )
+
+        self.assertEqual(response.status_code, 400)
+        upload_mock.assert_not_called()
+
+    def test_cloudinary_failure_returns_bad_request(self):
+        from hubs.services.hub_image_service import HubImageError
+
+        with patch(
+            "hubs.views.upload_hub_image",
+            side_effect=HubImageError("Image upload failed. Please try again."),
+        ):
+            response = self.client.post(
+                self.upload_url(),
+                {"image": self.make_image()},
+                format="multipart",
+            )
+
+        self.assertEqual(response.status_code, 400)
+
+    @staticmethod
+    def make_image():
+        from io import BytesIO
+
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        buffer = BytesIO()
+        Image.new("RGB", (20, 20), color="red").save(
+            buffer,
+            format="JPEG",
+        )
+
+        return SimpleUploadedFile(
+            "test.jpg",
+            buffer.getvalue(),
+            content_type="image/jpeg",
+        )
+
+
+
+class HubImageServiceTests(TestCase):
+    @staticmethod
+    def make_image(
+        image_format="JPEG",
+        content_type="image/jpeg",
+        size=(20, 20),
+    ):
+        from io import BytesIO
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        buffer = BytesIO()
+        Image.new("RGB", size, color="red").save(
+            buffer,
+            format=image_format,
+        )
+
+        extension = {
+            "JPEG": "jpg",
+            "PNG": "png",
+            "WEBP": "webp",
+            "GIF": "gif",
+        }.get(image_format, "img")
+
+        return SimpleUploadedFile(
+            f"test.{extension}",
+            buffer.getvalue(),
+            content_type=content_type,
+        )
+
+    def test_valid_jpeg_png_and_webp_images_are_accepted(self):
+        from hubs.services.hub_image_service import validate_hub_image
+
+        formats = [
+            ("JPEG", "image/jpeg"),
+            ("PNG", "image/png"),
+            ("WEBP", "image/webp"),
+        ]
+
+        for image_format, content_type in formats:
+            with self.subTest(image_format=image_format):
+                uploaded_file = self.make_image(
+                    image_format,
+                    content_type,
+                )
+
+                validate_hub_image(uploaded_file, "logo")
+
+                self.assertEqual(uploaded_file.tell(), 0)
+
+    def test_unsupported_mime_type_is_rejected(self):
+        from hubs.services.hub_image_service import (
+            HubImageError,
+            validate_hub_image,
+        )
+
+        uploaded_file = self.make_image(
+            "JPEG",
+            "image/gif",
+        )
+
+        with self.assertRaises(HubImageError):
+            validate_hub_image(uploaded_file, "logo")
+
+    def test_invalid_image_contents_are_rejected(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from hubs.services.hub_image_service import (
+            HubImageError,
+            validate_hub_image,
+        )
+
+        uploaded_file = SimpleUploadedFile(
+            "fake.jpg",
+            b"This is not an image",
+            content_type="image/jpeg",
+        )
+
+        with self.assertRaises(HubImageError):
+            validate_hub_image(uploaded_file, "logo")
+
+    def test_disallowed_actual_image_format_is_rejected(self):
+        from hubs.services.hub_image_service import (
+            HubImageError,
+            validate_hub_image,
+        )
+
+        uploaded_file = self.make_image(
+            "GIF",
+            "image/jpeg",
+        )
+
+        with self.assertRaises(HubImageError):
+            validate_hub_image(uploaded_file, "logo")
+
+    def test_logo_size_limit_is_enforced(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from hubs.services.hub_image_service import (
+            HubImageError,
+            validate_hub_image,
+        )
+
+        uploaded_file = SimpleUploadedFile(
+            "large.jpg",
+            b"x" * (5 * 1024 * 1024 + 1),
+            content_type="image/jpeg",
+        )
+
+        with self.assertRaises(HubImageError):
+            validate_hub_image(uploaded_file, "logo")
+
+    def test_cover_image_size_limit_is_enforced(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from hubs.services.hub_image_service import (
+            HubImageError,
+            validate_hub_image,
+        )
+
+        uploaded_file = SimpleUploadedFile(
+            "large.jpg",
+            b"x" * (10 * 1024 * 1024 + 1),
+            content_type="image/jpeg",
+        )
+
+        with self.assertRaises(HubImageError):
+            validate_hub_image(uploaded_file, "cover_image")
+
+    def test_excessive_image_dimensions_are_rejected(self):
+        from hubs.services.hub_image_service import (
+            HubImageError,
+            validate_hub_image,
+        )
+
+        uploaded_file = self.make_image(size=(11, 10))
+
+        with patch(
+            "hubs.services.hub_image_service.MAX_IMAGE_PIXELS",
+            100,
+        ):
+            with self.assertRaises(HubImageError):
+                validate_hub_image(uploaded_file, "logo")
+
+    def test_invalid_image_type_is_rejected(self):
+        from hubs.services.hub_image_service import (
+            HubImageError,
+            validate_hub_image,
+        )
+
+        uploaded_file = self.make_image()
+
+        with self.assertRaises(HubImageError):
+            validate_hub_image(uploaded_file, "unknown")
+
+    def test_empty_upload_is_rejected(self):
+        from hubs.services.hub_image_service import (
+            HubImageError,
+            validate_hub_image,
+        )
+
+        with self.assertRaises(HubImageError):
+            validate_hub_image(None, "logo")
+
+    def test_public_ids_are_stable(self):
+        from hubs.services.hub_image_service import get_hub_image_public_id
+
+        self.assertEqual(
+            get_hub_image_public_id(123, "logo"),
+            "byb/hubs/123/logo",
+        )
+        self.assertEqual(
+            get_hub_image_public_id(123, "cover_image"),
+            "byb/hubs/123/cover_image",
+        )
+
+    def test_upload_returns_cloudinary_secure_url(self):
+        from hubs.services.hub_image_service import upload_hub_image
+
+        uploaded_file = self.make_image()
+
+        with (
+            patch("hubs.services.hub_image_service.configure_cloudinary"),
+            patch(
+                "hubs.services.hub_image_service.uploader.upload",
+                return_value={
+                    "secure_url": "https://res.cloudinary.com/example/logo.jpg"
+                },
+            ) as upload_mock,
+        ):
+            result = upload_hub_image(123, "logo", uploaded_file)
+
+        self.assertEqual(
+            result,
+            "https://res.cloudinary.com/example/logo.jpg",
+        )
+        upload_mock.assert_called_once()
+
+        upload_kwargs = upload_mock.call_args.kwargs
+        self.assertEqual(upload_kwargs["public_id"], "byb/hubs/123/logo")
+        self.assertTrue(upload_kwargs["overwrite"])
+        self.assertTrue(upload_kwargs["invalidate"])
+        self.assertEqual(upload_kwargs["resource_type"], "image")
+
+    def test_upload_rejects_missing_cloudinary_secure_url(self):
+        from hubs.services.hub_image_service import (
+            HubImageError,
+            upload_hub_image,
+        )
+
+        uploaded_file = self.make_image()
+
+        with (
+            patch("hubs.services.hub_image_service.configure_cloudinary"),
+            patch(
+                "hubs.services.hub_image_service.uploader.upload",
+                return_value={},
+            ),
+        ):
+            with self.assertRaises(HubImageError):
+                upload_hub_image(123, "logo", uploaded_file)
+
+    def test_upload_wraps_cloudinary_exceptions(self):
+        from hubs.services.hub_image_service import (
+            HubImageError,
+            upload_hub_image,
+        )
+
+        uploaded_file = self.make_image()
+
+        with (
+            patch("hubs.services.hub_image_service.configure_cloudinary"),
+            patch(
+                "hubs.services.hub_image_service.uploader.upload",
+                side_effect=Exception("Cloudinary connection failed"),
+            ),
+        ):
+            with self.assertRaises(HubImageError):
+                upload_hub_image(123, "logo", uploaded_file)

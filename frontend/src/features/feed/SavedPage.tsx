@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import BackButton from '../../components/navigation/BackButton'
 import { feedApi, type FeedEntry } from '../../services/feedApi'
 import vibespaceApi from '../../services/vibespaceApi'
 import PostActionIcon from '../vibespace/components/PostActionIcon'
@@ -110,11 +111,18 @@ export default function SavedPage() {
 
   return (
     <div className="saved-page">
-      <header className="feed-header">
-        <div className="feed-search-intro">
-          <span className="feed-search-eyebrow">SAVED</span>
-          <h1>Your saved posts.</h1>
-          <p>Every Vibe and Moment you save lands here.</p>
+      <header className="feed-header saved-page-header">
+        <div className="saved-page-header-main">
+          <BackButton
+            fallbackTo="/home"
+            className="saved-page-back-button"
+          />
+
+          <div className="feed-search-intro">
+            <span className="feed-search-eyebrow">SAVED</span>
+            <h1>Your saved posts.</h1>
+            <p>Every Vibe and Moment you save lands here.</p>
+          </div>
         </div>
       </header>
 

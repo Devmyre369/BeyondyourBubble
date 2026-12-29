@@ -92,6 +92,7 @@
 .global-search-submit:focus-visible,
 .global-search-clear:focus-visible,
 .global-search-option:focus-visible,
+.global-search-fill-button:focus-visible,
 .global-search-group-heading button:focus-visible {
   outline: 2px solid var(--byb-crimson);
   outline-offset: 2px;
@@ -157,8 +158,21 @@
   color: #fff;
 }
 
+.global-search-option-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--byb-radius-sm);
+}
+
+.global-search-option-row:hover {
+  background: var(--byb-surface);
+}
+
 .global-search-option {
   display: flex;
+  flex: 1;
   width: 100%;
   min-width: 0;
   min-height: 38px;
@@ -178,6 +192,38 @@
 .global-search-option:hover {
   color: var(--byb-text);
   background: var(--byb-surface);
+}
+
+.global-search-fill-button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  padding: 0;
+  color: var(--byb-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--byb-radius-sm);
+  cursor: pointer;
+  transition:
+    color var(--byb-transition-fast),
+    background var(--byb-transition-fast);
+}
+
+.global-search-fill-button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.global-search-fill-button:hover {
+  color: var(--byb-text);
+  background: var(--byb-surface-light);
 }
 
 .global-search-option-icon {

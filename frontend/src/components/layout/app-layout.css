@@ -55,15 +55,17 @@
   width: 38px;
   height: 38px;
   flex-shrink: 0;
+  padding: 3px;
   object-fit: contain;
-  mix-blend-mode: screen;
+  background: #15141b;
+  border: 1px solid var(--byb-border);
+  border-radius: 50%;
+  mix-blend-mode: normal;
 }
 
 :root[data-theme="light"] .byb-brand-mark {
-  padding: 2px;
   background: #15141b;
-  border-radius: 50%;
-  mix-blend-mode: normal;
+  border-color: transparent;
 }
 
 .byb-brand-name {
@@ -674,7 +676,9 @@
 .byb-header-brand .byb-brand-mark {
   width: 34px;
   height: 34px;
+  padding: 3px;
   object-fit: contain;
+  border-radius: 50%;
 }
 
 .byb-header-brand .byb-brand-name {
@@ -1091,30 +1095,25 @@
     grid-column: 1;
     grid-row: 1;
     display: flex;
-    width: 40px;
-    height: 40px;
-    flex-direction: column;
+    width: 38px;
+    height: 38px;
     align-items: center;
     justify-content: center;
-    gap: 5px;
     padding: 0;
     color: var(--byb-text-secondary);
-    background: var(--byb-surface);
+    background: var(--byb-surface-light);
     border: 1px solid var(--byb-border);
-    border-radius: var(--byb-radius-md);
+    border-radius: var(--byb-radius-sm);
+    font-size: 20px;
+    line-height: 1;
     cursor: pointer;
-  }
-
-  .byb-mobile-menu-button span {
-    width: 17px;
-    height: 2px;
-    background: currentColor;
-    border-radius: 2px;
+    transition: background var(--byb-transition-fast), color var(--byb-transition-fast);
   }
 
   .byb-mobile-menu-button:hover {
     color: #fff;
-    border-color: var(--byb-crimson-border);
+    background: var(--byb-crimson);
+    border-color: var(--byb-crimson);
   }
 
   .byb-mobile-menu-button:focus-visible {

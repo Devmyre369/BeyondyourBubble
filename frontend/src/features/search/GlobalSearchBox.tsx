@@ -6,6 +6,7 @@ import {
   useState,
   type FormEvent,
 } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import {
   searchApi,
@@ -24,6 +25,7 @@ interface SearchSuggestion {
   label: string
   query: string
   category: string
+  to: string
 }
 
 function readSearchHistory(storageKey: string | null): string[] {
@@ -48,6 +50,7 @@ function readSearchHistory(storageKey: string | null): string[] {
 function suggestionsFromResults(
   response: SearchResponse | null,
   query: string,
+  currentUsername?: string,
 ): SearchSuggestion[] {
   if (!response) return []
 
@@ -58,6 +61,10 @@ function suggestionsFromResults(
       label: name ? `${name} · @${user.username}` : `@${user.username}`,
       query: user.username,
       category: 'Person',
+      to:
+        user.username === currentUsername
+          ? '/profile'
+          : `/users/${encodeURIComponent(user.username)}`,
     })
   })
   response.results.hubs.forEach((hub) => {
@@ -65,6 +72,7 @@ function suggestionsFromResults(
       label: hub.name,
       query: hub.name,
       category: 'Club',
+      to: `/clubs/${encodeURIComponent(hub.id)}`,
     })
   })
   response.results.events.forEach((event) => {
@@ -72,14 +80,20 @@ function suggestionsFromResults(
       label: event.title,
       query: event.title,
       category: 'Event',
+      to: `/events/${encodeURIComponent(event.id)}`,
     })
   })
   response.results.posts.forEach((post) => {
     const excerpt = post.content_text.trim() || post.event_title || query
+    const authorPath =
+      post.author_username === currentUsername
+        ? '/profile/posts'
+        : `/users/${encodeURIComponent(post.author_username)}/posts`
     suggestions.push({
       label: `@${post.author_username} · ${excerpt}`,
       query: query,
       category: post.content_type === 'vibe' ? 'Vibe' : 'Moment',
+      to: `${authorPath}#${post.content_type}-${post.id}`,
     })
   })
 
@@ -93,6 +107,7 @@ export default function GlobalSearchBox({
   onMobileClose,
 }: GlobalSearchBoxProps) {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const storageKey = user?.id
     ? `byb_search_history:${user.id}`
     : user?.username
@@ -173,9 +188,13 @@ export default function GlobalSearchBox({
   const liveSuggestions = useMemo(
     () =>
       suggestionData?.query === normalizedQuery
-        ? suggestionsFromResults(suggestionData.response, normalizedQuery)
+        ? suggestionsFromResults(
+            suggestionData.response,
+            normalizedQuery,
+            user?.username,
+          )
         : [],
-    [normalizedQuery, suggestionData],
+    [normalizedQuery, suggestionData, user?.username],
   )
 
   const saveSearch = (term: string) => {
@@ -196,6 +215,27 @@ export default function GlobalSearchBox({
       console.error('Unable to save search history:', error)
       setHistoryError('Search history could not be saved on this device.')
     }
+  }
+
+  const fillSearchInput = (value: string) => {
+    setQuery(value)
+    setIsOpen(true)
+    setSuggestionError('')
+    window.requestAnimationFrame(() => {
+      const input = inputRef.current
+      if (!input) return
+      input.focus()
+      input.setSelectionRange(value.length, value.length)
+    })
+  }
+
+  const openSuggestion = (suggestion: SearchSuggestion) => {
+    const term = suggestion.query.trim()
+    if (term.length >= 2) saveSearch(term)
+    setQuery(term)
+    setIsOpen(false)
+    onMobileClose?.()
+    navigate(suggestion.to)
   }
 
   const submitSearch = (value: string) => {
@@ -334,20 +374,33 @@ export default function GlobalSearchBox({
                 </button>
               </div>
               {matchingHistory.map((item) => (
-                <button
-                  className="global-search-option"
-                  type="button"
-                  role="option"
-                  aria-selected="false"
-                  key={item}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => submitSearch(item)}
-                >
-                  <span className="global-search-option-icon" aria-hidden="true">
-                    ↻
-                  </span>
-                  <span>{item}</span>
-                </button>
+                <div className="global-search-option-row" key={item}>
+                  <button
+                    className="global-search-option"
+                    type="button"
+                    role="option"
+                    aria-selected="false"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => submitSearch(item)}
+                  >
+                    <span className="global-search-option-icon" aria-hidden="true">
+                      ↻
+                    </span>
+                    <span className="global-search-suggestion-label">{item}</span>
+                  </button>
+                  <button
+                    className="global-search-fill-button"
+                    type="button"
+                    aria-label={`Insert “${item}” into search box`}
+                    title="Insert into search box"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => fillSearchInput(item)}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M17 17 7 7m0 0h8m-8 0v8" />
+                    </svg>
+                  </button>
+                </div>
               ))}
             </section>
           )}
@@ -372,22 +425,38 @@ export default function GlobalSearchBox({
                 <span>Search all for “{normalizedQuery}”</span>
               </button>
               {liveSuggestions.map((suggestion, index) => (
-                <button
-                  className="global-search-option"
-                  type="button"
-                  role="option"
-                  aria-selected="false"
+                <div
+                  className="global-search-option-row"
                   key={`${suggestion.category}:${suggestion.label}:${index}`}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => submitSearch(suggestion.query)}
                 >
-                  <span className="global-search-suggestion-type">
-                    {suggestion.category}
-                  </span>
-                  <span className="global-search-suggestion-label">
-                    {suggestion.label}
-                  </span>
-                </button>
+                  <button
+                    className="global-search-option"
+                    type="button"
+                    role="option"
+                    aria-selected="false"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => openSuggestion(suggestion)}
+                  >
+                    <span className="global-search-suggestion-type">
+                      {suggestion.category}
+                    </span>
+                    <span className="global-search-suggestion-label">
+                      {suggestion.label}
+                    </span>
+                  </button>
+                  <button
+                    className="global-search-fill-button"
+                    type="button"
+                    aria-label={`Insert “${suggestion.query}” into search box`}
+                    title="Insert into search box"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => fillSearchInput(suggestion.query)}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M17 17 7 7m0 0h8m-8 0v8" />
+                    </svg>
+                  </button>
+                </div>
               ))}
               {suggestionError && (
                 <p className="global-search-message" role="status">

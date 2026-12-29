@@ -298,13 +298,12 @@ export default function AppLayout() {
               aria-label={mobileSidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-controls="byb-main-sidebar"
               aria-expanded={mobileSidebarOpen}
+              title={mobileSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
               onClick={() => {
                 setMobileSidebarOpen((previous) => !previous)
               }}
             >
-              <span aria-hidden="true" />
-              <span aria-hidden="true" />
-              <span aria-hidden="true" />
+              {mobileSidebarOpen ? '\u00AB' : '\u00BB'}
             </button>
           ) : (
             <span
@@ -318,6 +317,11 @@ export default function AppLayout() {
             className="byb-header-brand"
             aria-label="BYB Home"
           >
+            <img
+              className="byb-brand-mark"
+              src="/images/byb-splash-logo.png"
+              alt=""
+            />
             <span className="byb-brand-name">
               BYB<span>.</span>
             </span>

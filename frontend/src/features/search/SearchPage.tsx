@@ -182,12 +182,6 @@ export default function SearchPage() {
 
   return (
     <div className="search-page">
-      <header className="search-page-header">
-        <span className="search-page-eyebrow">DISCOVER BEYOND YOUR BUBBLE</span>
-        <h1>Search BYB</h1>
-        <p>Find posts, people, Vibes, events, and Clubs across the community. Use the search bar above to search again.</p>
-      </header>
-
       {query.length >= 2 && (
         <section className="search-results" aria-labelledby="search-results-title">
           <div className="search-results-heading">
@@ -366,8 +360,9 @@ export default function SearchPage() {
 
                         {item.id === 'events' &&
                           currentResults.events.map((event) => (
-                            <article
+                            <Link
                               className="search-result-card search-event-card"
+                              to={`/events/${encodeURIComponent(event.id)}`}
                               key={event.id}
                             >
                               <span className="search-result-badge">Event</span>
@@ -383,7 +378,7 @@ export default function SearchPage() {
                                   </span>
                                 )}
                               </div>
-                            </article>
+                            </Link>
                           ))}
 
                         {item.id === 'hubs' &&

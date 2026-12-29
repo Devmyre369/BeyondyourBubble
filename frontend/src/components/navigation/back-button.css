@@ -5,25 +5,24 @@
   flex: 0 0 44px;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--byb-border);
+  border: none;
   border-radius: var(--byb-radius-md);
-  background: var(--byb-surface);
-  color: var(--byb-text-secondary);
+  background: transparent;
+  color: #ffffff;
   cursor: pointer;
   transition:
-    background var(--byb-transition-fast),
-    border-color var(--byb-transition-fast),
-    color var(--byb-transition-fast);
+    color var(--byb-transition-fast),
+    transform var(--byb-transition-fast);
 }
 
 .byb-back-button svg {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
 }
 
 .byb-back-button:hover {
-  border-color: var(--byb-crimson-border);
-  background: var(--byb-crimson-soft);
+  border: none;
+  background: transparent;
   color: var(--byb-crimson);
 }
 

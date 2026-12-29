@@ -1,3 +1,4 @@
+
 import {
   type FormEvent,
   useEffect,
@@ -6,6 +7,7 @@ import {
 } from 'react'
 import { useParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import BackButton from '../../components/navigation/BackButton'
 
 import {
   eventsApi,
@@ -197,6 +199,7 @@ export default function EventCreatePage() {
     setCoverFile(file)
     setCoverPreview(URL.createObjectURL(file))
   }
+
   function validate(): boolean {
     const errors: Record<string, string> = {}
 
@@ -408,6 +411,7 @@ export default function EventCreatePage() {
   if (loading) {
     return (
       <section className="event-create-page">
+        <BackButton fallbackTo="/home" />
         <div className="event-create-state" role="status">
           <span className="event-create-loader" aria-hidden="true" />
           <h1>{isIndividual ? 'Preparing your event' : 'Loading Club'}</h1>
@@ -420,6 +424,7 @@ export default function EventCreatePage() {
   if (permissionError) {
     return (
       <section className="event-create-page">
+        <BackButton fallbackTo="/home" />
         <div className="event-create-state" role="alert">
           <h1>Unable to host an event</h1>
           <p>{permissionError}</p>
@@ -431,6 +436,7 @@ export default function EventCreatePage() {
   if (submitted) {
     return (
       <section className="event-create-page">
+        <BackButton fallbackTo="/home" />
         <div className="event-create-success">
           <h1>Event submitted</h1>
           <p>
@@ -472,17 +478,28 @@ export default function EventCreatePage() {
       </section>
     )
   }
+
   return (
     <section className="event-create-page">
       <div className="event-create-layout">
         <header className="event-create-header">
-          <span className="event-create-eyebrow">HOST AN EVENT</span>
-          <h1>{hub?.name || 'Your individual Event'}</h1>
-          <p>
-            {isIndividual
-              ? 'Create an event as an individual BYB organiser. It will be reviewed before it appears publicly.'
-              : 'Create an event for this Club. It will be reviewed by BYB before it appears publicly.'}
-          </p>
+          <div className="event-create-heading-row">
+            <BackButton
+              fallbackTo="/home"
+              className="event-create-back-button"
+            />
+
+            <div className="event-create-heading-content">
+              <span className="event-create-eyebrow">HOST AN EVENT</span>
+              <h1>{hub?.name || 'Your individual Event'}</h1>
+              <p>
+                {isIndividual
+                  ? 'Create an event as an individual BYB organiser. It will be reviewed before it appears publicly.'
+                  : 'Create an event for this Club. It will be reviewed by BYB before it appears publicly.'}
+              </p>
+            </div>
+          </div>
+
           {!isIndividual && hub?.logo && (
             <img
               className="event-create-hub-logo"
@@ -614,6 +631,7 @@ export default function EventCreatePage() {
                   <span className="event-create-error">{fieldErrors.endTime}</span>
                 )}
               </div>
+
               {(values.format === 'offline' || values.format === 'hybrid') && (
                 <>
                   <div className="event-create-field">
@@ -687,12 +705,14 @@ export default function EventCreatePage() {
                   </div>
                 </>
               )}
+
               <div className="event-create-field event-create-field-full">
                 <h2>Organiser contact</h2>
                 <p className="event-create-help">
                   BYB uses these details privately to verify your event.
                 </p>
               </div>
+
               <div className="event-create-field">
                 <label htmlFor="organiser-contact-name">Contact name</label>
                 <input
@@ -706,6 +726,7 @@ export default function EventCreatePage() {
                   <span className="event-create-error">{fieldErrors.organiser_contact_name}</span>
                 )}
               </div>
+
               <div className="event-create-field">
                 <label htmlFor="organiser-designation">Designation</label>
                 <input
@@ -719,6 +740,7 @@ export default function EventCreatePage() {
                   <span className="event-create-error">{fieldErrors.organiser_designation}</span>
                 )}
               </div>
+
               <div className="event-create-field">
                 <label htmlFor="organiser-phone">Phone number</label>
                 <input
@@ -733,6 +755,7 @@ export default function EventCreatePage() {
                   <span className="event-create-error">{fieldErrors.organiser_phone}</span>
                 )}
               </div>
+
               <div className="event-create-field">
                 <label htmlFor="organiser-whatsapp">WhatsApp number (optional)</label>
                 <input
@@ -747,6 +770,7 @@ export default function EventCreatePage() {
                   <span className="event-create-error">{fieldErrors.organiser_whatsapp}</span>
                 )}
               </div>
+
               <div className="event-create-field event-create-field-full">
                 <label htmlFor="organiser-email">Email (optional)</label>
                 <input
@@ -760,6 +784,7 @@ export default function EventCreatePage() {
                   <span className="event-create-error">{fieldErrors.organiser_email}</span>
                 )}
               </div>
+
               <div className="event-create-field event-create-field-full">
                 <label className="event-create-radio">
                   <input
@@ -774,6 +799,7 @@ export default function EventCreatePage() {
                   <span className="event-create-error">{fieldErrors.organiser_contact_consent}</span>
                 )}
               </div>
+
               <div className="event-create-field event-create-field-full">
                 <label htmlFor="event-cover">Cover image</label>
                 <input

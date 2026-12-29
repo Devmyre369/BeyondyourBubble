@@ -1,3 +1,4 @@
+
 .event-create-page {
   max-width: 980px;
   margin: 0 auto;
@@ -15,6 +16,23 @@
   margin-bottom: 20px;
 }
 
+.event-create-heading-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.event-create-back-button {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.event-create-heading-content {
+  flex: 1;
+  min-width: 0;
+}
+
 .event-create-eyebrow {
   font-size: 12px;
   letter-spacing: 0.12em;
@@ -25,6 +43,10 @@
 .event-create-header h1 {
   margin: 8px 0;
   font-size: 28px;
+}
+
+.event-create-header p {
+  margin: 0;
 }
 
 .event-create-hub-logo {
@@ -153,5 +175,23 @@
 @media (max-width: 720px) {
   .event-create-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .event-create-page {
+    padding: 16px 12px 32px;
+  }
+
+  .event-create-layout {
+    padding: 18px 14px;
+  }
+
+  .event-create-heading-row {
+    gap: 10px;
+  }
+
+  .event-create-header h1 {
+    font-size: 23px;
   }
 }

@@ -1,4 +1,5 @@
-﻿import { Link } from 'react-router-dom'
+﻿
+import { Link } from 'react-router-dom'
 
 import '../information.css'
 
@@ -11,9 +12,9 @@ export default function AboutPage() {
           Your identity, beyond the bubble.
         </h1>
         <p className="information-lead">
-          Beyond Your Bubble is an event-driven social identity built around
-          the experiences you take part in, the communities you connect with,
-          and the moments you choose to share.
+          Beyond Your Bubble is an event-driven social platform where
+          real-world experiences, communities, and personal expression
+          come together to shape your social identity.
         </p>
 
         <div className="information-actions">
@@ -28,84 +29,113 @@ export default function AboutPage() {
 
       <div className="information-content">
         <section className="information-section">
-          <h2>Social identity starts with real experiences.</h2>
+          <h2>Social identity is more than a feed.</h2>
           <p>
-            Social platforms often make the post the centre of the experience.
-            BYB takes a different direction: the experiences you participate
-            in and the communities around them matter just as much as what you
-            share online.
+            Much of social media revolves around what people post.
+            But there is more to a person than their content. Their
+            interests, experiences, communities, connections, and
+            participation are equally important parts of who they are.
           </p>
           <p>
-            Events give people something real to discover and experience
-            together. Your activity, connections, Vibes, and Moments contribute
-            to a social identity shaped by participation rather than just
-            posting.
+            BYB is built around a different approach to social networking.
+            We put events and communities at the centre, while giving
+            people meaningful ways to express themselves and connect
+            with others.
           </p>
         </section>
 
         <section className="information-section">
-          <h2>What makes BYB different?</h2>
+          <h2>One platform. Four connected experiences.</h2>
+          <p>
+            BYB brings together four core elements that work alongside
+            each other to create a more complete social experience.
+          </p>
 
           <div className="information-card-grid">
             <div className="information-card">
               <h3>Events</h3>
               <p>
-                Discover experiences, find events worth attending, and keep
-                track of the activities that become part of your story.
+                Discover what's happening around you, explore upcoming
+                experiences, and find opportunities to participate in
+                the world beyond your screen.
               </p>
             </div>
 
             <div className="information-card">
               <h3>Clubs</h3>
               <p>
-                Clubs bring people together around shared interests and
-                organise the events that give communities a place to connect.
+                Discover communities built around shared interests,
+                connect with their members, and take part in the
+                activities and events they organise.
               </p>
             </div>
 
             <div className="information-card">
               <h3>Vibes</h3>
               <p>
-                Vibes are firsthand text-based expressions: thoughts,
-                perspectives, and experiences shared in your own words.
+                Express your thoughts, opinions, perspectives, and
+                firsthand experiences through text. Share what you
+                think, in your own words.
               </p>
             </div>
 
             <div className="information-card">
               <h3>Moments</h3>
               <p>
-                Moments are photo-based glimpses of real experiences,
-                preserving the things you choose to capture and share.
+                Capture and share authentic photos from your life.
+                Give people a glimpse of the experiences, places,
+                and moments that make up your world.
               </p>
             </div>
           </div>
         </section>
 
         <section className="information-section">
-          <h2>Built around participation.</h2>
+          <h2>Your participation becomes part of your story.</h2>
           <p>
-            BYB connects your social presence with the experiences and
-            communities you are part of. Events are not just another category
-            in a feed; they are a central part of how people discover,
-            participate, and connect.
+            Finding an event, joining a club, connecting with people,
+            attending experiences, and sharing your perspective are
+            different ways to take part in the BYB ecosystem.
           </p>
+          <p>
+            Your profile brings these dimensions together. It is a
+            representation of your interests, connections, communities,
+            expression, and participation—not simply a collection
+            of posts.
+          </p>
+
           <div className="information-callout">
             <p>
-              The idea is simple: your social identity should reflect more
-              than what you publish. It should also reflect what you
-              experience, where you participate, and the communities you
-              become part of.
+              We believe your social identity should reflect more than
+              what you publish. It should also reflect what you discover,
+              experience, and become part of.
             </p>
           </div>
         </section>
 
         <section className="information-section">
-          <h2>Beyond Your Bubble. That's BYB.</h2>
+          <h2>Go beyond your bubble.</h2>
           <p>
-            Step outside your usual circles, discover experiences, connect
-            with communities, and build a social identity that reflects your
-            world beyond the screen.
+            Familiar circles are comfortable, but there is a bigger
+            world beyond them. New people, different perspectives,
+            unexpected interests, and experiences are waiting to
+            be discovered.
           </p>
+          <p>
+            BYB encourages you to explore beyond your usual circles
+            and build connections through shared interests and
+            real-world participation.
+          </p>
+        </section>
+
+        <section className="information-section">
+          <h2>There's more to you than what you post.</h2>
+          <p>
+            Discover experiences. Find communities. Meet people.
+            Share your perspective. Build a social identity that
+            represents more of who you are.
+          </p>
+
           <div className="information-actions">
             <Link to="/signup" className="information-primary-link">
               Get started

@@ -1,4 +1,3 @@
-
 /* ========================================
    BYB APPLICATION LAYOUT
 ======================================== */
@@ -544,7 +543,7 @@
   row-gap: 8px;
   padding: 8px clamp(16px, 3vw, 40px);
   background: var(--byb-bg-secondary);
-  border-bottom: 1px solid var(--byb-border-subtle);
+  border-bottom: none;
 }
 
 .byb-header-brand {
@@ -1075,6 +1074,7 @@
     overscroll-behavior-x: contain;
     scrollbar-width: none;
     background: var(--byb-bg-secondary);
+    border-top: none;
     border-bottom: 1px solid var(--byb-border-subtle);
   }
 

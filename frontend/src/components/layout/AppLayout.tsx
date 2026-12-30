@@ -478,15 +478,15 @@ export default function AppLayout() {
             For You
           </NavLink>
 
-          <button
-            type="button"
-            className="byb-category-item disabled"
-            disabled
-            aria-disabled="true"
-            title="Following feed coming soon"
+          <NavLink
+            to="/search"
+            end
+            className={({ isActive }) =>
+              `byb-category-item${isActive ? ' active' : ''}`
+            }
           >
-            Following
-          </button>
+            Discover
+          </NavLink>
 
           <NavLink
             to="/events"
@@ -504,15 +504,6 @@ export default function AppLayout() {
             }
           >
             Clubs
-          </NavLink>
-
-          <NavLink
-            to="/search"
-            className={({ isActive }) =>
-              `byb-category-item${isActive ? ' active' : ''}`
-            }
-          >
-            Discover
           </NavLink>
 
           <NavLink

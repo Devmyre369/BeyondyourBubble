@@ -108,6 +108,17 @@ function PublicProfileLayout() {
   )
 }
 
+// Use the appropriate layout for informational pages.
+function InformationPageLayout() {
+  const { isAuthenticated, authReady } = useAuth()
+
+  if (!authReady) {
+    return null
+  }
+
+  return isAuthenticated ? <AppLayout /> : <PublicPageLayout />
+}
+
 // Preserve query params, hash, and state when redirecting legacy Hub routes.
 function LegacyHubRedirect({ to }: { to?: string }) {
   const location = useLocation()
@@ -211,10 +222,13 @@ export default function App() {
             element={<ResetPasswordPage />}
           />
 
-          {/* Public informational pages */}
-          <Route element={<PublicPageLayout />}>
+          {/* Informational pages: public layout or authenticated BYB layout */}
+          <Route element={<InformationPageLayout />}>
             <Route path="/about" element={<AboutPage />} />
-            <Route path="/community-guidelines" element={<CommunityGuidelinesPage />} />
+            <Route
+              path="/community-guidelines"
+              element={<CommunityGuidelinesPage />}
+            />
             <Route path="/safety" element={<SafetyPage />} />
             <Route path="/help" element={<HelpPage />} />
             <Route path="/contact" element={<ContactPage />} />
@@ -289,7 +303,10 @@ export default function App() {
                 element={<LegacyHubRedirect />}
               />
 
-              <Route path="/hubs" element={<LegacyHubRedirect to="/clubs" />} />
+              <Route
+                path="/hubs"
+                element={<LegacyHubRedirect to="/clubs" />}
+              />
 
               <Route
                 path="/hubs/:hubId"

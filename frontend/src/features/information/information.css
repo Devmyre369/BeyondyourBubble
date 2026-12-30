@@ -1,4 +1,5 @@
-﻿/* =========================================
+﻿
+/* =========================================
    BYB — Public Information Pages
 ========================================= */
 
@@ -259,6 +260,113 @@
   transform: translateY(-1px);
 }
 
+/* =========================================
+   BYB — Team Profiles
+========================================= */
+
+.byb-team-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.byb-team-card {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--byb-border);
+  border-radius: 14px;
+  background: var(--byb-surface);
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.byb-team-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--byb-crimson);
+}
+
+.byb-team-photo {
+  width: 110px;
+  height: 110px;
+  min-height: 110px;
+  aspect-ratio: 1;
+  align-self: center;
+  justify-self: center;
+  overflow: hidden;
+  border: 1px solid var(--byb-border);
+  border-radius: 50%;
+  background: var(--byb-surface-light);
+}
+
+.byb-team-details {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1.1rem;
+}
+
+.byb-team-details h3 {
+  margin: 0;
+  color: var(--byb-text);
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.byb-team-designation {
+  margin: 0.4rem 0 1rem !important;
+  color: var(--byb-muted) !important;
+  font-size: 0.84rem !important;
+  line-height: 1.4 !important;
+}
+
+.byb-team-socials {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.byb-team-socials a,
+.byb-team-social-disabled {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--byb-border);
+  border-radius: 9px;
+  background: var(--byb-surface-light);
+  color: var(--byb-text-secondary);
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.byb-team-socials a:hover {
+  color: var(--byb-crimson);
+  border-color: var(--byb-crimson);
+  background: var(--byb-crimson-soft);
+}
+
+.byb-team-socials svg {
+  width: 16px;
+  height: 16px;
+}
+
+.byb-team-social-disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   Responsive Styles
+========================================= */
+
 @media (max-width: 720px) {
   .information-page {
     width: calc(100% - 36px);
@@ -280,10 +388,35 @@
   .information-founder-grid {
     grid-template-columns: 1fr;
   }
+
+  .byb-team-grid {
+    grid-template-columns: 1fr;
+    gap: 0.9rem;
+  }
+
+  .byb-team-card {
+    grid-template-columns: 105px minmax(0, 1fr);
+  }
+
+  .byb-team-photo {
+    width: 90px;
+    height: 90px;
+    min-height: 90px;
+  }
+
+  .byb-team-details {
+    padding: 0.9rem;
+  }
 }
 
+/* =========================================
+   Accessibility
+========================================= */
+
 @media (prefers-reduced-motion: reduce) {
-  .information-primary-link {
+  .information-primary-link,
+  .byb-team-card,
+  .byb-team-socials a {
     transition: none;
   }
 }

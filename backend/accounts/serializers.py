@@ -81,7 +81,7 @@ class SignupSerializer(serializers.Serializer):
 
 class LoginSerializer(serializers.Serializer):
     username = serializers.CharField(
-        max_length=150,
+        max_length=254,
         trim_whitespace=True
     )
 
@@ -91,11 +91,27 @@ class LoginSerializer(serializers.Serializer):
     )
 
     def validate(self, attrs):
-        username = attrs["username"].strip()
+        identifier = attrs["username"].strip()
         password = attrs["password"]
 
         request = self.context.get("request")
 
+        # Resolve email addresses to their corresponding username.
+        if "@" in identifier:
+            account = User.objects.filter(
+                email__iexact=identifier
+            ).first()
+
+            if account is None:
+                raise serializers.ValidationError(
+                    "Invalid username/email or password."
+                )
+
+            username = account.username
+        else:
+            username = identifier
+
+        # Authenticate using Django's configured authentication backend.
         user = authenticate(
             request=request,
             username=username,
@@ -104,7 +120,7 @@ class LoginSerializer(serializers.Serializer):
 
         if user is None:
             raise serializers.ValidationError(
-                "Invalid username or password."
+                "Invalid username/email or password."
             )
 
         if not user.is_active or not user.email_verified:

@@ -75,11 +75,13 @@ function getEventSections(
       new Date(a.ends_at || a.starts_at || 0).getTime(),
   )
 
-  return [
+  return ([
     { title: 'Happening', events: happening },
     { title: 'Scheduled', events: scheduled },
     { title: 'Ended', events: ended },
-  ].filter((section) => section.events.length > 0)
+  ] satisfies EventSection[]).filter(
+    (section) => section.events.length > 0,
+  )
 }
 
 const eventViews: {

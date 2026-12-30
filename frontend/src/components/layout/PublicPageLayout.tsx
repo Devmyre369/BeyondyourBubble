@@ -1,8 +1,8 @@
+
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import { useAuth } from '../../context/AuthContext'
-import SiteFooter from './SiteFooter'
 
 import './PublicPageLayout.css'
 
@@ -89,10 +89,6 @@ export default function PublicPageLayout() {
       <main className="public-page-main">
         <Outlet />
       </main>
-
-      <div className="public-page-footer">
-        <SiteFooter />
-      </div>
     </div>
   )
 }

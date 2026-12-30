@@ -26,11 +26,13 @@ export default function LoginPage() {
       const response = await authApi.login(username.trim(), password)
 
       completeAuthentication(response)
+
       const requestedPath = searchParams.get('next')
       const returnPath =
         requestedPath?.startsWith('/') && !requestedPath.startsWith('//')
           ? requestedPath
           : '/home'
+
       navigate(returnPath, { replace: true })
     } catch (err) {
       if (axios.isAxiosError(err)) {
@@ -70,12 +72,12 @@ export default function LoginPage() {
         )}
 
         <div className="form-group">
-          <label htmlFor="username">Username</label>
+          <label htmlFor="username">Username or email</label>
           <input
             id="username"
             name="username"
             type="text"
-            placeholder="Enter your username"
+            placeholder="Enter your username or email"
             autoComplete="username"
             value={username}
             onChange={(event) => setUsername(event.target.value)}

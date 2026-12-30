@@ -28,6 +28,7 @@ export type EventModerationStatus =
   | 'rejected'
   | 'changes_requested'
   | 'suspended'
+
 export type EventOrganiserKind = 'club' | 'individual' | 'external'
 export type EventRegistrationMode = 'internal' | 'external' | 'none'
 
@@ -59,7 +60,6 @@ export interface EventDiscoveryParams {
 }
 
 export interface Event {
-
   id: string
   title: string
   description: string
@@ -94,8 +94,6 @@ export interface Event {
   external_registration_url: string
   created_at: string
 }
-
-
 
 export interface EventChoice {
   id: string
@@ -329,6 +327,16 @@ export const eventsApi = {
     return response.data
   },
 
+  getMyRegisteredEvents: async (
+    page = 1,
+  ): Promise<PaginatedResponse<Event>> => {
+    const response = await api.get<PaginatedResponse<Event>>(
+      '/events/mine/',
+      { params: { page } },
+    )
+    return response.data
+  },
+
   getEvent: async (eventId: string): Promise<Event> => {
     const response = await api.get<Event>(
       `/events/${encodeURIComponent(eventId)}/`,
@@ -434,9 +442,10 @@ export const eventsApi = {
     return response.data
   },
 
-  getModerationQueue: async (page = 1, params: EventModerationParams = {}): Promise<
-    PaginatedResponse<EventModerationItem>
-  > => {
+  getModerationQueue: async (
+    page = 1,
+    params: EventModerationParams = {},
+  ): Promise<PaginatedResponse<EventModerationItem>> => {
     const response = await api.get<
       PaginatedResponse<EventModerationItem>
     >('/events/moderation/', { params: { page, ...params } })
@@ -469,25 +478,48 @@ export const eventsApi = {
     data: CommunityEventSubmissionRequest,
     idempotencyKey: string,
   ): Promise<{
-    event: { id: string; status: EventStatus; publication_state: string; moderation_status: EventModerationStatus }
-    moment: { id: string; event_relationship_kind: 'announcement'; publicly_visible: boolean }
+    event: {
+      id: string
+      status: EventStatus
+      publication_state: string
+      moderation_status: EventModerationStatus
+    }
+    moment: {
+      id: string
+      event_relationship_kind: 'announcement'
+      publicly_visible: boolean
+    }
     created: boolean
     message: string
   }> => {
     const formData = new FormData()
     Object.entries(data).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && key !== 'image') formData.append(key, String(value))
+      if (value !== undefined && value !== null && key !== 'image') {
+        formData.append(key, String(value))
+      }
     })
     formData.append('image', data.image)
-    const response = await api.post('/events/community-submissions/', formData, {
-      headers: { 'Idempotency-Key': idempotencyKey },
-    })
+
+    const response = await api.post(
+      '/events/community-submissions/',
+      formData,
+      {
+        headers: { 'Idempotency-Key': idempotencyKey },
+      },
+    )
     return response.data
   },
 
   resubmitEvent: async (eventId: string) => {
-    const response = await api.post(`/events/manage/${encodeURIComponent(eventId)}/resubmit/`)
-    return response.data as { event_id: string; status: EventStatus; publication_state: string; moderation_status: EventModerationStatus }
+    const response = await api.post(
+      `/events/manage/${encodeURIComponent(eventId)}/resubmit/`,
+    )
+    return response.data as {
+      event_id: string
+      status: EventStatus
+      publication_state: string
+      moderation_status: EventModerationStatus
+    }
   },
 
   getEventAttendance: async (

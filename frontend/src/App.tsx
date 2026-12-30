@@ -37,15 +37,19 @@ import FeedPage from './features/feed/FeedPage'
 import SavedPage from './features/feed/SavedPage'
 import CreatePostPage from './features/feed/CreatePostPage'
 import DeletePostPage from './features/vibespace/pages/DeletePostPage'
+
 import EventsPage from './features/events/EventsPage'
+import MyEventsPage from './features/events/MyEventsPage'
 import EventCreatePage from './features/events/EventCreatePage'
 import EventDetailPage from './features/events/EventDetailPage'
 import IndividualEventManagementPage from './features/events/IndividualEventManagementPage'
 import EventModerationPage from './features/events/EventModerationPage'
+
 import HubDiscoverPage from './features/hubs/HubDiscoverPage'
 import HubDetailPage from './features/hubs/HubDetailPage'
 import HubSettingsPage from './features/hubs/HubSettingsPage'
 import HubReviewPage from './features/hubs/HubReviewPage'
+
 import SearchPage from './features/search/SearchPage'
 import PublicUserProfilePage from './features/search/PublicUserProfilePage'
 import NotificationsPage from './features/notifications/NotificationsPage'
@@ -321,6 +325,13 @@ export default function App() {
                   element={<DeletePostPage />}
                 />
 
+                {/* Personal event collection */}
+                <Route
+                  path="/my/events"
+                  element={<MyEventsPage />}
+                />
+
+                {/* Public event discovery */}
                 <Route path="/events" element={<EventsPage />} />
 
                 <Route path="/events/create" element={<EventCreatePage />} />

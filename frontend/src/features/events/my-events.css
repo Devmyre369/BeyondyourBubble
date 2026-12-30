@@ -1,0 +1,334 @@
+
+.my-events-page {
+  width: 100%;
+  max-width: 1440px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 30px 36px 48px;
+  color: var(--byb-text);
+}
+
+.my-events-header {
+  margin-bottom: 28px;
+}
+
+.my-events-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.my-events-title-row h1 {
+  margin: 0;
+  color: var(--byb-text);
+  font-size: 1.65rem;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+}
+
+.my-events-header > p {
+  max-width: 680px;
+  margin: 10px 0 0;
+  color: var(--byb-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.my-events-results {
+  width: 100%;
+}
+
+.my-events-results-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.my-events-results-heading h2 {
+  margin: 0;
+  color: var(--byb-text);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.my-events-count {
+  margin: 5px 0 0;
+  color: var(--byb-muted);
+  font-size: 0.8rem;
+}
+
+.my-events-tabs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  margin-bottom: 22px;
+  padding-bottom: 12px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--byb-border);
+  scrollbar-width: none;
+}
+
+.my-events-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.my-events-tabs a {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 35px;
+  padding: 7px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--byb-muted);
+  background: transparent;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 160ms ease,
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.my-events-tabs a:hover {
+  color: var(--byb-text);
+  background: var(--byb-bg-secondary);
+}
+
+.my-events-tabs a.is-active {
+  color: var(--byb-crimson);
+  background: var(--byb-crimson-soft);
+  border-color: color-mix(
+    in srgb,
+    var(--byb-crimson) 24%,
+    transparent
+  );
+}
+
+.my-events-content {
+  width: 100%;
+}
+
+.my-events-section {
+  margin-bottom: 30px;
+}
+
+.my-events-section:last-child {
+  margin-bottom: 0;
+}
+
+.my-events-section > h3 {
+  margin: 0 0 13px;
+  color: var(--byb-text);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.my-events-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  width: 100%;
+}
+
+.my-events-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  padding: 36px 20px;
+  text-align: center;
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-xl);
+  background: var(--byb-surface);
+}
+
+.my-events-state > p {
+  max-width: 420px;
+  margin: 9px 0 0;
+  color: var(--byb-muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.my-events-loading-indicator {
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--byb-border);
+  border-top-color: var(--byb-crimson);
+  border-radius: 50%;
+  animation: my-events-spin 0.8s linear infinite;
+}
+
+@keyframes my-events-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.my-events-error h3,
+.my-events-empty h3 {
+  margin: 12px 0 0;
+  color: var(--byb-text);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.my-events-retry,
+.my-events-discover {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  margin-top: 18px;
+  padding: 9px 17px;
+  border: 1px solid var(--byb-crimson);
+  border-radius: var(--byb-radius-md);
+  color: #fff;
+  background: var(--byb-crimson);
+  font-size: 0.84rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.my-events-retry:hover,
+.my-events-discover:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.my-events-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  color: var(--byb-crimson);
+  background: var(--byb-crimson-soft);
+  border-radius: 18px;
+}
+
+.my-events-empty-icon svg {
+  width: 34px;
+  height: 34px;
+}
+
+.my-events-inline-error {
+  margin: 16px 0 0;
+  color: var(--byb-danger);
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.my-events-load-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.my-events-load-more-button {
+  min-height: 40px;
+  padding: 9px 20px;
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-md);
+  color: var(--byb-text);
+  background: var(--byb-surface);
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    opacity 160ms ease;
+}
+
+.my-events-load-more-button:hover:not(:disabled) {
+  border-color: var(--byb-crimson);
+  background: var(--byb-bg-secondary);
+}
+
+.my-events-load-more-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.my-events-retry:focus-visible,
+.my-events-discover:focus-visible,
+.my-events-load-more-button:focus-visible,
+.my-events-tabs a:focus-visible {
+  outline: 2px solid var(--byb-crimson);
+  outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .my-events-page {
+    padding: 26px 24px 40px;
+  }
+}
+
+@media (max-width: 600px) {
+  .my-events-page {
+    padding: 22px 16px 34px;
+  }
+
+  .my-events-header {
+    margin-bottom: 23px;
+  }
+
+  .my-events-title-row {
+    gap: 9px;
+  }
+
+  .my-events-title-row h1 {
+    font-size: 1.35rem;
+  }
+
+  .my-events-header > p {
+    margin-top: 8px;
+    font-size: 0.84rem;
+  }
+
+  .my-events-results-heading {
+    margin-bottom: 13px;
+  }
+
+  .my-events-tabs {
+    gap: 4px;
+    margin-bottom: 18px;
+    padding-bottom: 10px;
+  }
+
+  .my-events-tabs a {
+    min-height: 33px;
+    padding: 7px 12px;
+    font-size: 0.78rem;
+  }
+
+  .my-events-section {
+    margin-bottom: 24px;
+  }
+
+  .my-events-section > h3 {
+    margin-bottom: 10px;
+    font-size: 0.94rem;
+  }
+
+  .my-events-state {
+    min-height: 230px;
+    padding: 28px 16px;
+  }
+}

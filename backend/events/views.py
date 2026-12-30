@@ -23,6 +23,7 @@ from .permissions import can_manage_event, can_submit_hub_event
 from .serializers import (
     EventChoiceSerializer,
     EventDiscoverySerializer,
+    ProfileEventSerializer,
     EventSubmissionSerializer,
     CommunityEventSubmissionSerializer,
     EventModerationQueueSerializer,
@@ -41,6 +42,7 @@ from .services.attendance_service import (
 )
 from .services.event_service import update_event, cancel_event, request_community_cancellation, resubmit_event, create_community_event_submission
 from .services.moderation_service import review_event
+from .services.profile_events_service import get_profile_events_queryset
 from .services.event_image_service import EventImageError, upload_event_cover_image
 from vibespace.models import Moment
 from vibespace.service.moment_image_service import MomentImageError, upload_moment_image, delete_moment_image
@@ -199,6 +201,26 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
             return [IsAuthenticated()]
         return [IsAuthenticated()]
 
+
+class MyRegisteredEventsView(generics.ListAPIView):
+    """
+    List events the authenticated user is currently registered for.
+
+    Includes completed events when the registration remains active.
+    Excludes cancelled registrations and events unavailable for association.
+    """
+
+    serializer_class = EventDiscoverySerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = EventPagination
+
+    def get_queryset(self):
+        return get_profile_events_queryset(
+            user=self.request.user,
+            category="registered",
+        ).annotate(
+            is_registered=Value(True, output_field=BooleanField()),
+        )
 
 class CommunityEventSubmissionView(APIView):
     permission_classes = [IsAuthenticated]
@@ -619,6 +641,7 @@ class EventAttendanceView(generics.ListAPIView):
             EventAttendanceDetailSerializer(attendance).data,
             status=status.HTTP_201_CREATED,
         )
+
 
 class EventManagementCancelView(APIView):
     """

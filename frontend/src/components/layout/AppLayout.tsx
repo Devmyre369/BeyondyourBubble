@@ -6,16 +6,13 @@ import { notificationsApi } from '../../services/notificationsApi'
 import GlobalSearchBox from '../../features/search/GlobalSearchBox'
 import Sidebar from './Sidebar'
 import RightSidebar from './RightSidebar'
-import SiteFooter from './SiteFooter'
 import './app-layout.css'
 
 const mobileNavigation = [
   { label: 'Home', path: '/home', icon: 'home', available: true },
-  { label: 'Events', path: '/events', icon: 'events', available: true },
-  { label: 'Clubs', path: '/clubs', icon: 'hubs', available: true },
+  { label: 'Explore', path: '/search', icon: 'explore', available: true },
+  { label: 'Handshakes', path: '/handshakes', icon: 'handshakes', available: true },
   { label: 'Profile', path: '/profile', icon: 'profile', available: true },
-  { label: 'Moderation', path: '/staff/events/moderation', icon: 'moderation', available: true },
-  { label: 'Hub review', path: '/staff/hubs/review', icon: 'hubs', available: true },
 ] as const
 
 type MobileNavigationIconName =
@@ -45,35 +42,39 @@ function MobileNavigationIcon({
           <path d="M9 21v-7h6v7" />
         </>
       )}
-      {name === 'events' && (
+
+      {name === 'explore' && (
         <>
-          <rect x="3" y="5" width="18" height="16" rx="2" />
-          <path d="M16 3v4M8 3v4M3 10h18" />
-          <path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
+          <circle cx="11" cy="11" r="7.5" />
+          <path d="m16.5 16.5 4 4" />
+          <path d="m13.8 8.2-1.7 4.1-4.1 1.7 1.7-4.1 4.1-1.7Z" />
         </>
       )}
-      {name === 'hubs' && (
+
+      {name === 'handshakes' && (
         <>
-          <path d="m12 3.5 6.5 3.75v7.5L12 18.5l-6.5-3.75v-7.5L12 3.5Z" />
-          <circle cx="12" cy="10" r="1.5" />
-          <path d="M12 11.5v3.5m-1.3-2.8-2.4 1.4m5.4-1.4 2.4 1.4" />
+          <path d="m8 12 2.2 2.2a2 2 0 0 0 2.8 0l3-3" />
+          <path d="m3 9 4-4 4 2-3 3-3 3-2-4Z" />
+          <path d="m21 9-4-4-4 2 3 3 3 3 2-4Z" />
+          <path d="m7 15 2 2m1-1 2 2m2-2 2 2" />
         </>
       )}
+
       {name === 'profile' && (
         <>
           <circle cx="12" cy="8" r="3.5" />
           <path d="M5 21c.7-3.7 3.2-5.5 7-5.5s6.3 1.8 7 5.5" />
         </>
       )}
-      {name === 'moderation' && <path d="m4 20 9-9m-2-2 6-6 4 4-6 6m-7 0 3 3-7 2 2-7Z" />}
     </svg>
   )
 }
 
 export default function AppLayout() {
-  const { profile, user, isAuthenticated } = useAuth()
+  const { profile, isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+
   const [isMobile, setIsMobile] = useState(() =>
     window.matchMedia('(max-width: 850px)').matches,
   )
@@ -86,6 +87,7 @@ export default function AppLayout() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [unreadNotifications, setUnreadNotifications] = useState(0)
+
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null)
   const mobileSearchToggleButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -103,11 +105,13 @@ export default function AppLayout() {
   useEffect(() => {
     const mobileQuery = window.matchMedia('(max-width: 850px)')
     const compactMobileQuery = window.matchMedia('(max-width: 600px)')
+
     const handleViewportChange = (event: MediaQueryListEvent) => {
       setIsMobile(event.matches)
       setSidebarCollapsed(event.matches)
       setMobileSidebarOpen(false)
     }
+
     const handleCompactViewportChange = (event: MediaQueryListEvent) => {
       setIsCompactMobile(event.matches)
       if (!event.matches) setMobileSearchOpen(false)
@@ -115,6 +119,7 @@ export default function AppLayout() {
 
     mobileQuery.addEventListener('change', handleViewportChange)
     compactMobileQuery.addEventListener('change', handleCompactViewportChange)
+
     return () => {
       mobileQuery.removeEventListener('change', handleViewportChange)
       compactMobileQuery.removeEventListener(
@@ -129,53 +134,71 @@ export default function AppLayout() {
 
     const previousBodyOverflow = document.body.style.overflow
     const menuButton = mobileMenuButtonRef.current
+
     document.body.style.overflow = 'hidden'
+
     const focusFrame = window.requestAnimationFrame(() => {
       document
-        .querySelector<HTMLElement>('#byb-main-sidebar .byb-sidebar-toggle')
+        .querySelector<HTMLElement>(
+          '#byb-main-sidebar .byb-sidebar-toggle',
+        )
         ?.focus()
     })
+
     const handleSidebarKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMobileSidebarOpen(false)
         return
       }
+
       if (event.key !== 'Tab') return
 
       const sidebar = document.getElementById('byb-main-sidebar')
       if (!sidebar) return
+
       const focusableElements = Array.from(
         sidebar.querySelectorAll<HTMLElement>(
           'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])',
         ),
       ).filter((element) => element.offsetParent !== null)
+
       const firstElement = focusableElements[0]
       const lastElement = focusableElements[focusableElements.length - 1]
+
       if (!firstElement || !lastElement) return
 
       if (!sidebar.contains(document.activeElement)) {
         event.preventDefault()
         firstElement.focus()
-      } else if (event.shiftKey && document.activeElement === firstElement) {
+      } else if (
+        event.shiftKey &&
+        document.activeElement === firstElement
+      ) {
         event.preventDefault()
         lastElement.focus()
-      } else if (!event.shiftKey && document.activeElement === lastElement) {
+      } else if (
+        !event.shiftKey &&
+        document.activeElement === lastElement
+      ) {
         event.preventDefault()
         firstElement.focus()
       }
     }
+
     window.addEventListener('keydown', handleSidebarKeyDown)
 
     return () => {
       window.removeEventListener('keydown', handleSidebarKeyDown)
       window.cancelAnimationFrame(focusFrame)
       document.body.style.overflow = previousBodyOverflow
+
       if (menuButton?.isConnected) menuButton.focus()
     }
   }, [mobileSidebarOpen])
 
   useEffect(() => {
     if (!isAuthenticated) {
+      setUnreadNotifications(0)
       return
     }
 
@@ -186,23 +209,35 @@ export default function AppLayout() {
           const status = (
             requestError as { response?: { status?: number } }
           )?.response?.status
+
           const code = (requestError as { code?: string })?.code
 
           // An expired session is handled by the shared API interceptor,
           // which clears auth state and sends the user to sign in.
           if (status !== 401 && code !== 'ERR_CANCELED') {
-            console.error('Unable to load notification count:', requestError)
+            console.error(
+              'Unable to load notification count:',
+              requestError,
+            )
           }
         })
     }
 
     refreshUnreadCount()
+
     const intervalId = window.setInterval(refreshUnreadCount, 60_000)
-    window.addEventListener('byb:notifications-updated', refreshUnreadCount)
+
+    window.addEventListener(
+      'byb:notifications-updated',
+      refreshUnreadCount,
+    )
 
     return () => {
       window.clearInterval(intervalId)
-      window.removeEventListener('byb:notifications-updated', refreshUnreadCount)
+      window.removeEventListener(
+        'byb:notifications-updated',
+        refreshUnreadCount,
+      )
     }
   }, [isAuthenticated, location.pathname])
 
@@ -221,6 +256,7 @@ export default function AppLayout() {
       category: 'all',
       page: '1',
     })
+
     setMobileSearchOpen(false)
     navigate(`/search?${params.toString()}`)
   }
@@ -232,6 +268,7 @@ export default function AppLayout() {
       <NavLink
         key={item.path}
         to={item.path}
+        end={item.path === '/home' || item.path === '/search'}
         className={({ isActive }) =>
           `byb-mobile-nav-item${isActive ? ' active' : ''}`
         }
@@ -245,6 +282,7 @@ export default function AppLayout() {
         ) : (
           <MobileNavigationIcon name={item.icon} />
         )}
+
         <span>{item.label}</span>
       </NavLink>
     ) : (
@@ -273,6 +311,7 @@ export default function AppLayout() {
           onClick={() => setMobileSidebarOpen(false)}
         />
       )}
+
       <Sidebar
         collapsed={!isMobile && sidebarCollapsed}
         mobile={isMobile}
@@ -295,7 +334,11 @@ export default function AppLayout() {
               ref={mobileMenuButtonRef}
               type="button"
               className="byb-mobile-menu-button"
-              aria-label={mobileSidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-label={
+                mobileSidebarOpen
+                  ? 'Close navigation menu'
+                  : 'Open navigation menu'
+              }
               aria-controls="byb-main-sidebar"
               aria-expanded={mobileSidebarOpen}
               title={mobileSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
@@ -303,7 +346,17 @@ export default function AppLayout() {
                 setMobileSidebarOpen((previous) => !previous)
               }}
             >
-              {mobileSidebarOpen ? '\u00AB' : '\u00BB'}
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+              >
+                {mobileSidebarOpen ? (
+                  <path d="m6 6 12 12M18 6 6 18" />
+                ) : (
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                )}
+              </svg>
             </button>
           ) : (
             <span
@@ -332,7 +385,9 @@ export default function AppLayout() {
               ref={mobileSearchToggleButtonRef}
               type="button"
               className="byb-header-search-toggle"
-              aria-label={mobileSearchOpen ? 'Close search' : 'Open search'}
+              aria-label={
+                mobileSearchOpen ? 'Close search' : 'Open search'
+              }
               aria-controls="byb-global-search-slot"
               aria-expanded={isCompactMobile && mobileSearchOpen}
               onClick={() => {
@@ -341,16 +396,25 @@ export default function AppLayout() {
               }}
             >
               {mobileSearchOpen ? (
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                >
                   <path d="m6 6 12 12M18 6 6 18" />
                 </svg>
               ) : (
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                >
                   <circle cx="10.8" cy="10.8" r="6.8" />
                   <path d="m16 16 4.5 4.5" />
                 </svg>
               )}
             </button>
+
             <NavLink
               to="/notifications"
               className={({ isActive }) =>
@@ -359,12 +423,20 @@ export default function AppLayout() {
               aria-label={`Notifications${displayedUnreadNotifications ? `, ${displayedUnreadNotifications} unread` : ''}`}
               title="Notifications"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z" />
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z" />
+                <path d="M10 21h4" />
               </svg>
+
               {displayedUnreadNotifications > 0 && (
                 <span className="byb-notification-badge">
-                  {displayedUnreadNotifications > 99 ? '99+' : displayedUnreadNotifications}
+                  {displayedUnreadNotifications > 99
+                    ? '99+'
+                    : displayedUnreadNotifications}
                 </span>
               )}
             </NavLink>
@@ -375,23 +447,113 @@ export default function AppLayout() {
             className={`byb-global-search-slot${isCompactMobile && mobileSearchOpen ? ' is-mobile-search-open' : ''}`}
           >
             <GlobalSearchBox
-              key={location.pathname === '/search' ? `search:${searchQuery}` : 'global-search'}
+              key={
+                location.pathname === '/search'
+                  ? `search:${searchQuery}`
+                  : 'global-search'
+              }
               initialQuery={searchQuery}
               onSearch={handleGlobalSearch}
-              mobileExpanded={isCompactMobile ? mobileSearchOpen : undefined}
-              onMobileClose={isCompactMobile ? closeMobileSearch : undefined}
+              mobileExpanded={
+                isCompactMobile ? mobileSearchOpen : undefined
+              }
+              onMobileClose={
+                isCompactMobile ? closeMobileSearch : undefined
+              }
             />
           </div>
         </header>
 
+        <nav
+          className="byb-mobile-category-navigation"
+          aria-label="BYB navigation"
+        >
+          <NavLink
+            to="/home"
+            end
+            className={({ isActive }) =>
+              `byb-category-item${isActive ? ' active' : ''}`
+            }
+          >
+            For You
+          </NavLink>
+
+          <button
+            type="button"
+            className="byb-category-item disabled"
+            disabled
+            aria-disabled="true"
+            title="Following feed coming soon"
+          >
+            Following
+          </button>
+
+          <NavLink
+            to="/events"
+            className={({ isActive }) =>
+              `byb-category-item${isActive ? ' active' : ''}`
+            }
+          >
+            Events
+          </NavLink>
+
+          <NavLink
+            to="/clubs"
+            className={({ isActive }) =>
+              `byb-category-item${isActive ? ' active' : ''}`
+            }
+          >
+            Clubs
+          </NavLink>
+
+          <NavLink
+            to="/search"
+            className={({ isActive }) =>
+              `byb-category-item${isActive ? ' active' : ''}`
+            }
+          >
+            Discover
+          </NavLink>
+
+          <NavLink
+            to="/about"
+            className={({ isActive }) =>
+              `byb-category-item${isActive ? ' active' : ''}`
+            }
+          >
+            About
+          </NavLink>
+
+          <NavLink
+            to="/community-guidelines"
+            className={({ isActive }) =>
+              `byb-category-item${isActive ? ' active' : ''}`
+            }
+          >
+            Community
+          </NavLink>
+
+          <NavLink
+            to="/terms"
+            className={({ isActive }) =>
+              `byb-category-item${isActive ? ' active' : ''}`
+            }
+          >
+            Legal
+          </NavLink>
+        </nav>
+
         <Outlet />
-        <SiteFooter />
       </main>
 
       <RightSidebar />
 
-      <nav className="byb-mobile-navigation" aria-label="Mobile navigation">
+      <nav
+        className="byb-mobile-navigation"
+        aria-label="Mobile navigation"
+      >
         {mobileNavigation.slice(0, 2).map(renderNavigationItem)}
+
         <div className="byb-mobile-create-nav-item">
           <NavLink
             to="/create"
@@ -401,14 +563,17 @@ export default function AppLayout() {
             }
             aria-label="Create BYB Vibe"
           >
-            <span className="byb-mobile-create-icon" aria-hidden="true">+</span>
+            <span
+              className="byb-mobile-create-icon"
+              aria-hidden="true"
+            >
+              +
+            </span>
             <span>Create</span>
           </NavLink>
         </div>
-        {mobileNavigation
-          .slice(2)
-          .filter((item) => !item.path.startsWith('/staff/') || user?.is_staff)
-          .map(renderNavigationItem)}
+
+        {mobileNavigation.slice(2).map(renderNavigationItem)}
       </nav>
     </div>
   )

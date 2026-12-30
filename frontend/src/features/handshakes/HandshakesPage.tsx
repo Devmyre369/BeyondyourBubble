@@ -1,7 +1,9 @@
+
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { handshakesApi, type HandshakeItem, type HandshakePage } from '../../services/handshakesApi'
+import BackButton from '../../components/navigation/BackButton'
 import './handshakes.css'
 
 type Section = 'incoming' | 'outgoing' | 'connections'
@@ -95,10 +97,22 @@ export default function HandshakesPage() {
       <header className="byb-handshakes-header">
         <div>
           <span className="byb-handshakes-eyebrow">YOUR NETWORK</span>
-          <h1>Handshakes</h1>
+          <div className="byb-handshakes-title-row">
+            <BackButton fallbackTo="/home" />
+            <h1>Handshakes</h1>
+          </div>
           <p>Build mutual connections. Following and Handshakes stay separate.</p>
         </div>
-        <button type="button" className="byb-handshakes-refresh" onClick={() => { setLoading(true); setError(''); setRefreshKey((value) => value + 1) }} disabled={loading}>
+        <button
+          type="button"
+          className="byb-handshakes-refresh"
+          onClick={() => {
+            setLoading(true)
+            setError('')
+            setRefreshKey((value) => value + 1)
+          }}
+          disabled={loading}
+        >
           Refresh
         </button>
       </header>
@@ -110,7 +124,11 @@ export default function HandshakesPage() {
             type="button"
             className={section === value ? 'active' : ''}
             aria-current={section === value ? 'page' : undefined}
-            onClick={() => { setLoading(true); setError(''); setSection(value) }}
+            onClick={() => {
+              setLoading(true)
+              setError('')
+              setSection(value)
+            }}
           >
             {sectionLabels[value]}
             {section === value && page && <span>{page.count}</span>}
@@ -119,8 +137,9 @@ export default function HandshakesPage() {
       </nav>
 
       {error && <div className="byb-handshakes-error" role="alert">{error}</div>}
+
       {loading ? (
-        <div className="byb-handshakes-state" role="status">Loading Handshakes…</div>
+        <div className="byb-handshakes-state" role="status">Loading Handshakesâ€¦</div>
       ) : page?.results.length ? (
         <section className="byb-handshake-list" aria-label={`${sectionLabels[section]} Handshakes`}>
           {page.results.map((item) => {
@@ -135,7 +154,7 @@ export default function HandshakesPage() {
                   )}
                   <span>
                     <strong>{displayName}</strong>
-                    <small>@{item.person.username}{item.person.byb_signature ? ` · ${item.person.byb_signature}` : ''}</small>
+                    <small>@{item.person.username}{item.person.byb_signature ? ` Â· ${item.person.byb_signature}` : ''}</small>
                   </span>
                 </Link>
                 <div className="byb-handshake-card-meta">
@@ -146,7 +165,7 @@ export default function HandshakesPage() {
                   {section === 'incoming' && item.status === 'pending' && (
                     <>
                       <button type="button" onClick={() => void runAction(item, 'accept')} disabled={actionId === item.id}>
-                        {actionId === item.id ? 'Saving…' : 'Accept'}
+                        {actionId === item.id ? 'Savingâ€¦' : 'Accept'}
                       </button>
                       <button type="button" className="secondary" onClick={() => void runAction(item, 'reject')} disabled={actionId === item.id}>Reject</button>
                     </>
@@ -165,7 +184,7 @@ export default function HandshakesPage() {
       ) : (
         <div className="byb-handshakes-state byb-handshakes-empty">
           <h2>{section === 'incoming' ? 'No incoming requests' : section === 'outgoing' ? 'No outgoing requests' : 'No connections yet'}</h2>
-          <p>{section === 'connections' ? 'Send a Handshake request from someone’s profile to start building your network.' : 'New Handshake activity will appear here.'}</p>
+          <p>{section === 'connections' ? 'Send a Handshake request from someoneâ€™s profile to start building your network.' : 'New Handshake activity will appear here.'}</p>
           <Link to="/search">Discover people</Link>
         </div>
       )}

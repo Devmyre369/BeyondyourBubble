@@ -19,6 +19,7 @@ from .views import (
     EventResubmissionView,
     EventDuplicateSuggestionsView,
     EventDuplicateLinkView,
+    MyRegisteredEventsView,
 )
 
 
@@ -35,6 +36,11 @@ urlpatterns = [
         "choices/",
         EventChoiceListView.as_view(),
         name="event-choices",
+    ),
+    path(
+        "mine/",
+        MyRegisteredEventsView.as_view(),
+        name="my-registered-events",
     ),
     path(
         "<uuid:event_id>/registration/",

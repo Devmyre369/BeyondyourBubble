@@ -97,12 +97,6 @@
   outline-offset: 3px;
 }
 
-.follow-error {
-  max-width: 175px;
-  color: var(--byb-danger);
-  font-size: 9px;
-}
-
 .feed-author-follow {
   margin-left: 2px;
 }
@@ -469,25 +463,35 @@
 
 .vibespace-profile-header {
   display: grid;
-  grid-template-columns: 80px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px 18px;
-  padding: 4px 0 18px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+  padding: 4px 0 17px;
   border-bottom: 1px solid var(--byb-border);
+}
+
+/* Avatar and identity are intentionally grouped.
+   This removes the unused grid column beside the avatar. */
+
+.vibespace-profile-identity-group {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 16px;
 }
 
 .vibespace-profile-avatar {
   display: grid;
-  width: 80px;
-  height: 80px;
-  flex: 0 0 auto;
+  width: 88px;
+  height: 88px;
+  flex: 0 0 88px;
   place-items: center;
   overflow: hidden;
   color: #fff;
   background: var(--byb-crimson);
   border: 2px solid var(--byb-border);
   border-radius: 50%;
-  font-size: 24px;
+  font-size: 25px;
   font-weight: 800;
 }
 
@@ -498,7 +502,10 @@
 }
 
 .vibespace-profile-identity {
+  display: grid;
   min-width: 0;
+  gap: 2px;
+  padding-top: 2px;
 }
 
 .vibespace-profile-type,
@@ -510,10 +517,11 @@
 }
 
 .vibespace-profile-identity h1 {
-  margin: 3px 0 1px;
+  margin: 2px 0 0;
   color: var(--byb-text);
   font-size: clamp(20px, 2.5vw, 25px);
   letter-spacing: -0.55px;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
@@ -530,7 +538,41 @@
   font-weight: 650;
 }
 
+.vibespace-profile-bio {
+  max-width: 620px;
+  margin: 7px 0 0;
+  color: var(--byb-text-secondary);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.vibespace-profile-location {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 5px 0 0;
+  color: var(--byb-muted);
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.vibespace-profile-location span {
+  color: var(--byb-crimson);
+  font-size: 14px;
+}
+
 /* Profile actions */
+
+.vibespace-profile-actions-wrapper {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  padding-top: 3px;
+}
 
 .vibespace-profile-actions {
   display: flex;
@@ -555,6 +597,7 @@
   font-size: 10px;
   font-weight: 750;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .vibespace-action-secondary {
@@ -581,7 +624,6 @@
 }
 
 .vibespace-share-feedback {
-  flex: 0 0 100%;
   color: var(--byb-success);
   font-size: 9px;
   text-align: right;
@@ -593,6 +635,12 @@
 
 .vibespace-public-follow {
   margin-left: 0;
+}
+
+.vibespace-public-profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .vibespace-host-event-action {
@@ -665,40 +713,6 @@
   outline-offset: 3px;
 }
 
-/* Bio and location */
-
-.vibespace-profile-summary {
-  grid-column: 2 / -1;
-  min-width: 0;
-  display: grid;
-  gap: 7px;
-  padding-top: 2px;
-}
-
-.vibespace-profile-bio {
-  max-width: 680px;
-  margin: 0;
-  color: var(--byb-text-secondary);
-  font-size: 12px;
-  line-height: 1.55;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.vibespace-profile-location {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: var(--byb-muted);
-  font-size: 10px;
-}
-
-.vibespace-profile-location span {
-  color: var(--byb-crimson);
-  font-size: 15px;
-}
-
 /* About */
 
 .vibespace-about {
@@ -711,11 +725,11 @@
 .vibespace-about-toggle {
   display: flex;
   width: 100%;
-  min-height: 52px;
+  min-height: 49px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 13px;
+  padding: 8px 13px;
   color: var(--byb-text);
   background: transparent;
   border: 0;
@@ -724,17 +738,23 @@
   cursor: pointer;
 }
 
-.vibespace-about-toggle > span:first-child {
+.vibespace-about-heading {
   display: grid;
   gap: 3px;
 }
 
-.vibespace-about-toggle strong {
+.vibespace-about-heading strong {
+  color: var(--byb-text);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 750;
 }
 
-.vibespace-about-toggle-icon {
+.vibespace-about-heading > span {
+  color: var(--byb-muted);
+  font-size: 9px;
+}
+
+.vibespace-about-heading-icon {
   display: grid;
   width: 28px;
   height: 28px;
@@ -776,8 +796,8 @@
 }
 
 .vibespace-about-item {
-  min-width: 0;
   display: grid;
+  min-width: 0;
   gap: 3px;
 }
 
@@ -817,25 +837,20 @@
   color: var(--byb-crimson);
 }
 
-/* Statistics */
+/* Unified profile statistics */
 
 .vibespace-statistics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 14px;
-}
-
-.vibespace-statistics-group {
-  min-width: 0;
-  padding: 11px;
+  padding: 13px;
   background: var(--byb-surface);
   border: 1px solid var(--byb-border);
   border-radius: var(--byb-radius-md);
 }
 
-.vibespace-statistics-group h2 {
-  margin: 0 0 8px;
+.vibespace-statistics-heading {
+  margin: 0;
   color: var(--byb-muted);
   font-size: 9px;
   font-weight: 800;
@@ -845,28 +860,37 @@
 
 .vibespace-statistics-items {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
 }
 
 .vibespace-statistic {
   display: grid;
   min-width: 0;
-  min-height: 40px;
-  gap: 2px;
-  padding: 5px 6px;
+  min-height: 53px;
+  align-content: center;
+  gap: 3px;
+  padding: 7px 9px;
   color: var(--byb-text);
+  background: var(--byb-bg-secondary);
+  border: 1px solid var(--byb-border);
   border-radius: var(--byb-radius-sm);
   text-decoration: none;
-  transition: background var(--byb-transition-fast);
+  transition:
+    background var(--byb-transition-fast),
+    border-color var(--byb-transition-fast);
 }
 
 .vibespace-statistic:hover {
   background: var(--byb-surface-hover);
+  border-color: var(--byb-crimson);
 }
 
 .vibespace-statistic strong {
-  font-size: 14px;
+  color: var(--byb-text);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -979,32 +1003,32 @@
 
 @media (max-width: 760px) {
   .vibespace-profile-header {
-    grid-template-columns: 70px minmax(0, 1fr);
-    align-items: start;
-    gap: 11px 13px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .vibespace-profile-identity-group {
+    gap: 13px;
   }
 
   .vibespace-profile-avatar {
     width: 70px;
     height: 70px;
+    flex-basis: 70px;
     font-size: 21px;
   }
 
+  .vibespace-profile-actions-wrapper {
+    align-items: flex-start;
+    padding-top: 0;
+  }
+
   .vibespace-profile-actions {
-    grid-column: 1 / -1;
     justify-content: flex-start;
   }
 
-  .vibespace-profile-summary {
-    grid-column: 1 / -1;
-  }
-
-  .vibespace-statistics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .vibespace-statistics-group:last-child {
-    grid-column: 1 / -1;
+  .vibespace-statistics-items {
+    gap: 6px;
   }
 }
 
@@ -1056,25 +1080,44 @@
   }
 
   .vibespace-profile-header {
-    grid-template-columns: 60px minmax(0, 1fr);
-    align-items: start;
-    gap: 10px 12px;
-    padding-bottom: 14px;
+    gap: 12px;
+    padding-bottom: 13px;
+  }
+
+  .vibespace-profile-identity-group {
+    gap: 11px;
   }
 
   .vibespace-profile-avatar {
     width: 60px;
     height: 60px;
+    flex-basis: 60px;
     font-size: 19px;
+  }
+
+  .vibespace-profile-identity {
+    padding-top: 1px;
   }
 
   .vibespace-profile-identity h1 {
     font-size: 19px;
   }
 
+  .vibespace-profile-bio {
+    margin-top: 5px;
+    font-size: 11px;
+  }
+
+  .vibespace-profile-location {
+    margin-top: 4px;
+  }
+
+  .vibespace-profile-actions-wrapper {
+    width: 100%;
+  }
+
   .vibespace-profile-actions {
-    grid-column: 1 / -1;
-    min-width: 0;
+    width: 100%;
     justify-content: flex-start;
     gap: 7px;
   }
@@ -1093,9 +1136,8 @@
     white-space: nowrap;
   }
 
-  .vibespace-profile-summary {
-    grid-column: 1 / -1;
-    gap: 6px;
+  .vibespace-share-feedback {
+    text-align: left;
   }
 
   .vibespace-about {
@@ -1103,7 +1145,7 @@
   }
 
   .vibespace-about-toggle {
-    min-height: 49px;
+    min-height: 46px;
     padding: 8px 11px;
   }
 
@@ -1114,31 +1156,28 @@
   }
 
   .vibespace-statistics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     margin-top: 11px;
-  }
-
-  .vibespace-statistics-group {
-    padding: 9px;
-  }
-
-  .vibespace-statistics-group:last-child {
-    grid-column: 1 / -1;
+    padding: 10px;
   }
 
   .vibespace-statistics-items {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
   }
 
   .vibespace-statistic {
-    min-height: 36px;
-    padding: 4px;
+    min-height: 47px;
+    gap: 3px;
+    padding: 5px 6px;
   }
 
   .vibespace-statistic strong {
     font-size: 13px;
+  }
+
+  .vibespace-statistic span {
+    font-size: 8px;
   }
 
   .vibespace-profile .profile-navigation {
@@ -1183,13 +1222,17 @@
   }
 
   .vibespace-profile-header {
-    grid-template-columns: 54px minmax(0, 1fr);
-    gap: 9px 10px;
+    gap: 10px;
+  }
+
+  .vibespace-profile-identity-group {
+    gap: 9px;
   }
 
   .vibespace-profile-avatar {
     width: 54px;
     height: 54px;
+    flex-basis: 54px;
   }
 
   .vibespace-profile-identity h1 {
@@ -1201,5 +1244,26 @@
     min-height: 34px;
     padding: 0 10px;
     font-size: 9px;
+  }
+
+  .vibespace-statistics {
+    padding: 8px;
+  }
+
+  .vibespace-statistics-items {
+    gap: 4px;
+  }
+
+  .vibespace-statistic {
+    min-height: 43px;
+    padding: 4px;
+  }
+
+  .vibespace-statistic strong {
+    font-size: 12px;
+  }
+
+  .vibespace-statistic span {
+    font-size: 8px;
   }
 }

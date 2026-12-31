@@ -11,6 +11,7 @@ import {
 } from '../../../services/profileApi'
 import ShareProfileButton from '../components/ShareProfileButton'
 import ProfileHostEventAction from '../components/ProfileHostEventAction'
+import ProfileActionIcon from '../components/ProfileActionIcon'
 import VibeSpaceProfile from '../components/VibeSpaceProfile'
 import {
   resolveProfileClubCategory,
@@ -97,9 +98,15 @@ export default function ProfilePage({
         showAbout
         actions={
           <div className="vibespace-profile-actions">
-            <Link to="/edit-profile" className="vibespace-action-primary">
-              Edit Profile
+            <Link
+              to="/edit-profile"
+              className="vibespace-action-primary vibespace-profile-icon-button"
+              aria-label="Edit profile"
+              title="Edit profile"
+            >
+              <ProfileActionIcon name="edit" />
             </Link>
+
             <ShareProfileButton
               username={profile.username}
               displayName={
@@ -107,12 +114,19 @@ export default function ProfilePage({
                 profile.username
               }
             />
+
             <ProfileHostEventAction
               username={profile.username}
               hasCreatedClubs={(statistics?.clubs_created ?? 0) > 0}
             />
-            <Link to="/settings" className="vibespace-action-secondary">
-              Settings
+
+            <Link
+              to="/settings"
+              className="vibespace-action-secondary vibespace-profile-icon-button"
+              aria-label="Settings"
+              title="Settings"
+            >
+              <ProfileActionIcon name="settings" />
             </Link>
           </div>
         }

@@ -1,4 +1,6 @@
+
 import { useState } from 'react'
+import ProfileActionIcon from './ProfileActionIcon'
 
 type ShareFeedback =
   | { kind: 'success'; message: string }
@@ -17,6 +19,7 @@ export default function ShareProfileButton({
 
   const shareProfile = async () => {
     const url = `${window.location.origin}/users/${encodeURIComponent(username)}`
+
     setSharing(true)
     setFeedback(null)
 
@@ -26,9 +29,11 @@ export default function ShareProfileButton({
           title: `${displayName} | Beyond Your Bubble`,
           url,
         })
+
         setFeedback({ kind: 'success', message: 'Profile shared.' })
       } else if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url)
+
         setFeedback({ kind: 'success', message: 'Profile link copied.' })
       } else {
         setFeedback({
@@ -40,6 +45,7 @@ export default function ShareProfileButton({
       if (error instanceof Error && error.name === 'AbortError') return
 
       console.error('Unable to share profile:', error)
+
       setFeedback({
         kind: 'error',
         message: 'Unable to share this profile. Please try again.',
@@ -50,16 +56,18 @@ export default function ShareProfileButton({
   }
 
   return (
-    <>
+    <span className="vibespace-share-action">
       <button
-        className="vibespace-action-secondary"
+        className="vibespace-action-secondary vibespace-profile-icon-button"
         type="button"
         onClick={() => void shareProfile()}
         disabled={sharing}
-        aria-label="Share profile"
+        aria-label={sharing ? 'Sharing profile' : 'Share profile'}
+        title={sharing ? 'Sharing profile...' : 'Share profile'}
       >
-        {sharing ? 'Sharing...' : 'Share Profile'}
+        <ProfileActionIcon name="share" />
       </button>
+
       {feedback && (
         <span
           className={`vibespace-share-feedback ${feedback.kind}`}
@@ -68,6 +76,6 @@ export default function ShareProfileButton({
           {feedback.message}
         </span>
       )}
-    </>
+    </span>
   )
 }

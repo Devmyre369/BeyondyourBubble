@@ -8,8 +8,6 @@ const contentSections: {
   key: ProfileSection
   label: string
 }[] = [
-  { key: 'posts', label: 'Posts' },
-  { key: 'vibes', label: 'Vibes' },
   { key: 'moments', label: 'Moments' },
   { key: 'events', label: 'Events' },
   { key: 'clubs', label: 'Clubs' },
@@ -26,25 +24,35 @@ export default function ProfileSections({
   statistics: ProfileStatistics | null
   activeSection: ProfileSection
 }) {
+  const normalizedSection =
+    activeSection === 'posts' || activeSection === 'vibes'
+      ? 'moments'
+      : activeSection
+
   return (
     <div className="profile-navigation">
       <nav className="profile-section-tabs" aria-label="Profile content">
         {contentSections.map(({ key, label }) => {
           const count =
-            key === 'events' ? statistics?.events_registered ?? null : null
+            key === 'events'
+              ? statistics?.events_registered ?? null
+              : null
+
+          const destination =
+            key === 'events'
+              ? `${basePath}/events/registered`
+              : key === 'clubs'
+                ? `${basePath}/clubs/joined`
+                : `${basePath}/${key}`
+
+          const isActive = normalizedSection === key
 
           return (
             <Link
               key={key}
-              to={
-                key === 'events'
-                  ? `${basePath}/events/registered`
-                  : key === 'clubs'
-                    ? `${basePath}/clubs/joined`
-                    : `${basePath}/${key}`
-              }
-              className={activeSection === key ? 'active' : ''}
-              aria-current={activeSection === key ? 'page' : undefined}
+              to={destination}
+              className={isActive ? 'active' : ''}
+              aria-current={isActive ? 'page' : undefined}
             >
               {label}
               {count !== null && <span>{count}</span>}

@@ -77,13 +77,13 @@ function ProfileAbout({ profile }: { profile: UserProfile }) {
         profile.course ||
         profile.field_of_study ||
         profile.academic_year ||
-        profile.graduation_year !== null,
+        hasValue(profile.graduation_year),
       )
     : Boolean(
         profile.current_organization ||
         profile.job_title ||
         profile.industry ||
-        profile.experience_years !== null,
+        hasValue(profile.experience_years),
       )
 
   const hasSkills = profile.skills.length > 0
@@ -111,10 +111,10 @@ function ProfileAbout({ profile }: { profile: UserProfile }) {
       >
         <span className="vibespace-about-heading">
           <span className="vibespace-about-heading-icon" aria-hidden="true">
-            ♙
+            ◈
           </span>
 
-          <span>
+          <span className="vibespace-about-heading-copy">
             <strong>About</strong>
             <small>Background, skills and interests</small>
           </span>
@@ -132,7 +132,9 @@ function ProfileAbout({ profile }: { profile: UserProfile }) {
       >
         {hasBackground && (
           <section className="vibespace-about-group">
-            <h2>{isStudent ? 'Education' : 'Professional background'}</h2>
+            <h2>
+              {isStudent ? 'Education' : 'Professional background'}
+            </h2>
 
             <div className="vibespace-about-grid">
               {isStudent ? (
@@ -177,6 +179,7 @@ function ProfileAbout({ profile }: { profile: UserProfile }) {
         {hasSkills && (
           <section className="vibespace-about-group">
             <h2>Skills</h2>
+
             <div className="vibespace-tags">
               {profile.skills.map((skill) => (
                 <span className="vibespace-tag" key={skill}>
@@ -190,6 +193,7 @@ function ProfileAbout({ profile }: { profile: UserProfile }) {
         {hasInterests && (
           <section className="vibespace-about-group">
             <h2>Interests</h2>
+
             <div className="vibespace-tags">
               {profile.interests.map((interest) => (
                 <span className="vibespace-tag" key={interest}>
@@ -245,15 +249,10 @@ function ProfileStatistics({
     )
   }
 
-  const items: StatisticLink[] = [
-    {
-      label: 'Vibes',
-      value: statistics.vibes_count,
-      path: `${basePath}/vibes`,
-    },
+  const momentsItems: StatisticLink[] = [
     {
       label: 'Moments',
-      value: statistics.moments_count,
+      value: statistics.vibes_count + statistics.moments_count,
       path: `${basePath}/moments`,
     },
     {
@@ -266,6 +265,9 @@ function ProfileStatistics({
       value: statistics.following_count,
       path: `${basePath}/following`,
     },
+  ]
+
+  const eventItems: StatisticLink[] = [
     {
       label: 'Registered',
       value: statistics.events_registered,
@@ -281,15 +283,36 @@ function ProfileStatistics({
       value: statistics.events_organized,
       path: `${basePath}/events/organized`,
     },
+  ]
+
+  const clubItems: StatisticLink[] = [
     {
-      label: 'Clubs Joined',
+      label: 'Joined',
       value: statistics.clubs_joined,
       path: `${basePath}/clubs/joined`,
     },
     {
-      label: 'Clubs Created',
+      label: 'Created',
       value: statistics.clubs_created,
       path: `${basePath}/clubs/created`,
+    },
+  ]
+
+  const groups = [
+    {
+      key: 'moments',
+      title: 'Moments',
+      items: momentsItems,
+    },
+    {
+      key: 'events',
+      title: 'Your Events',
+      items: eventItems,
+    },
+    {
+      key: 'clubs',
+      title: 'Your Clubs',
+      items: clubItems,
     },
   ]
 
@@ -300,16 +323,28 @@ function ProfileStatistics({
         Your Activity
       </h2>
 
-      <div className="vibespace-statistics-items">
-        {items.map((item) => (
-          <Link
-            className="vibespace-statistic"
-            key={item.label}
-            to={item.path}
+      <div className="vibespace-statistics-groups">
+        {groups.map((group) => (
+          <section
+            className={`vibespace-statistics-group vibespace-statistics-group-${group.key}`}
+            key={group.key}
+            aria-label={group.title}
           >
-            <strong>{item.value}</strong>
-            <span>{item.label}</span>
-          </Link>
+            <h3>{group.title}</h3>
+
+            <div className="vibespace-statistics-group-items">
+              {group.items.map((item) => (
+                <Link
+                  className="vibespace-statistic"
+                  key={item.label}
+                  to={item.path}
+                >
+                  <strong>{item.value}</strong>
+                  <span>{item.label}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
         ))}
       </div>
     </section>
@@ -381,6 +416,9 @@ export default function VibeSpaceProfile({
 
   const avatarFailed = failedAvatarUrl === profile.profile_picture
 
+  const isMomentsSection =
+    section === 'posts' || section === 'vibes' || section === 'moments'
+
   return (
     <div className="vibespace-profile">
       <header className="vibespace-profile-header">
@@ -398,17 +436,27 @@ export default function VibeSpaceProfile({
           </div>
 
           <div className="vibespace-profile-identity">
-            <span className="vibespace-profile-type">
-              {profile.profile_type === 'student'
-                ? 'STUDENT'
-                : 'PROFESSIONAL'}
-            </span>
+            <div className="vibespace-profile-identity-top">
+              <div className="vibespace-profile-name-group">
+                <span className="vibespace-profile-type">
+                  {profile.profile_type === 'student'
+                    ? 'STUDENT'
+                    : 'PROFESSIONAL'}
+                </span>
 
-            <h1>{displayName}</h1>
+                <h1>{displayName}</h1>
 
-            <p className="vibespace-profile-username">
-              @{profile.username}
-            </p>
+                <p className="vibespace-profile-username">
+                  @{profile.username}
+                </p>
+              </div>
+
+              {actions && (
+                <div className="vibespace-profile-actions-wrapper">
+                  {actions}
+                </div>
+              )}
+            </div>
 
             {profile.byb_signature && (
               <p className="vibespace-profile-signature">
@@ -417,9 +465,7 @@ export default function VibeSpaceProfile({
             )}
 
             {profile.bio && (
-              <p className="vibespace-profile-bio">
-                {profile.bio}
-              </p>
+              <p className="vibespace-profile-bio">{profile.bio}</p>
             )}
 
             {profile.city && (
@@ -429,10 +475,6 @@ export default function VibeSpaceProfile({
               </p>
             )}
           </div>
-        </div>
-
-        <div className="vibespace-profile-actions-wrapper">
-          {actions}
         </div>
       </header>
 
@@ -486,13 +528,11 @@ export default function VibeSpaceProfile({
             />
           )}
 
-          {(section === 'posts' ||
-            section === 'vibes' ||
-            section === 'moments') && (
+          {isMomentsSection && (
             <VibeSpaceContent
-              key={`${profile.username}:${section}`}
+              key={`${profile.username}:moments`}
               username={profile.username}
-              section={section}
+              section="posts"
               isOwner={isOwner}
             />
           )}

@@ -94,8 +94,16 @@ def create_event(*, hub, user, validated_data):
         **validated_data,
         **organiser_fields,
         created_by=user,
-        organiser_kind=(Event.OrganiserKind.CLUB if hub is not None else Event.OrganiserKind.INDIVIDUAL),
-        submission_source=(Event.SubmissionSource.CLUB if hub is not None else Event.SubmissionSource.INDIVIDUAL),
+        organiser_kind=(
+            Event.OrganiserKind.CLUB
+            if hub is not None
+            else Event.OrganiserKind.INDIVIDUAL
+        ),
+        submission_source=(
+            Event.SubmissionSource.CLUB
+            if hub is not None
+            else Event.SubmissionSource.INDIVIDUAL
+        ),
         status=Event.Status.DRAFT,
         moderation_status=Event.ModerationStatus.PENDING,
         reviewed_by=None,
@@ -144,7 +152,7 @@ def update_event(*, event_id, user, validated_data):
 
     event = (
         Event.objects
-        .select_for_update()
+        .select_for_update(of=("self",))
         .select_related("organising_hub")
         .filter(id=event_id)
         .first()
@@ -182,18 +190,35 @@ def update_event(*, event_id, user, validated_data):
 
     previous_values = {}
     new_values = {}
+
     material_fields = {
-        "organiser_kind", "external_organiser_name", "external_organiser_url",
-        "starts_at", "ends_at", "format", "venue_name", "venue_address", "city",
-        "venue_latitude", "venue_longitude", "registration_mode", "external_registration_url", "online_join_url",
+        "title",
+        "organiser_kind",
+        "external_organiser_name",
+        "external_organiser_url",
+        "starts_at",
+        "ends_at",
+        "format",
+        "venue_name",
+        "venue_address",
+        "city",
+        "venue_latitude",
+        "venue_longitude",
+        "cover_image_url",
+        "registration_mode",
+        "external_registration_url",
+        "online_join_url",
     }
+
     for field, value in validated_data.items():
         old = getattr(event, field)
         old_value = old.isoformat() if hasattr(old, "isoformat") else old
         new_value = value.isoformat() if hasattr(value, "isoformat") else value
+
         if old_value != new_value:
             previous_values[field] = old_value
             new_values[field] = new_value
+
         setattr(event, field, value)
 
     classification = (
@@ -201,20 +226,30 @@ def update_event(*, event_id, user, validated_data):
         if material_fields.intersection(previous_values)
         else EventRevision.Classification.MINOR
     )
-    if event.moderation_status == Event.ModerationStatus.APPROVED and classification == EventRevision.Classification.MATERIAL:
+
+    if (
+        event.moderation_status == Event.ModerationStatus.APPROVED
+        and classification == EventRevision.Classification.MATERIAL
+    ):
         event.status = Event.Status.DRAFT
         event.publication_state = Event.PublicationState.SUBMITTED
         event.moderation_status = Event.ModerationStatus.PENDING
+
     elif event.moderation_status == Event.ModerationStatus.REJECTED:
         event.status = Event.Status.DRAFT
         event.publication_state = Event.PublicationState.SUBMITTED
-        event.moderation_status = Event.ModerationStatus.CHANGES_REQUESTED
+        event.moderation_status = Event.ModerationStatus.PENDING
 
     if previous_values:
         event.save()
+
         EventRevision.objects.create(
             event=event,
-            revision_number=(event.revisions.order_by("-revision_number").values_list("revision_number", flat=True).first() or 0) + 1,
+            revision_number=(
+                event.revisions.order_by("-revision_number")
+                .values_list("revision_number", flat=True)
+                .first() or 0
+            ) + 1,
             changed_fields=sorted(previous_values),
             previous_values=previous_values,
             new_values=new_values,
@@ -226,6 +261,7 @@ def update_event(*, event_id, user, validated_data):
         event.save()
 
     notified_manager_ids = set()
+
     if event.organising_hub_id:
         notified_manager_ids = {
             notice.recipient_id
@@ -265,7 +301,7 @@ def cancel_event(*, event_id, user, reason):
 
     event = (
         Event.objects
-        .select_for_update()
+        .select_for_update(of=("self",))
         .select_related("organising_hub")
         .filter(id=event_id)
         .first()
@@ -279,7 +315,9 @@ def cancel_event(*, event_id, user, reason):
     # Club cancellation remains restricted to the actual owner. An
     # individual Event can be cancelled only by its primary organiser.
     if event.organiser_kind == Event.OrganiserKind.EXTERNAL:
-        raise PermissionDenied("Community managers must request cancellation for staff review.")
+        raise PermissionDenied(
+            "Community managers must request cancellation for staff review."
+        )
 
     can_cancel = bool(
         user
@@ -289,12 +327,12 @@ def cancel_event(*, event_id, user, reason):
             or (event.organising_user_id and event.organising_user_id == user.pk)
         )
     )
+
     if not can_cancel:
         raise PermissionDenied(
             "Only the Club owner or individual organiser can cancel this Event."
         )
 
-    # Validate cancellation reason.
     reason = (reason or "").strip()
 
     if not reason:
@@ -307,7 +345,6 @@ def cancel_event(*, event_id, user, reason):
             "reason": "The cancellation reason cannot exceed 1000 characters."
         })
 
-    # Prevent repeated cancellation and cancellation of completed events.
     if event.status == Event.Status.CANCELLED:
         raise ValidationError({
             "status": "This event has already been cancelled."
@@ -318,13 +355,11 @@ def cancel_event(*, event_id, user, reason):
             "status": "Completed events cannot be cancelled."
         })
 
-    # Require a scheduled start time.
     if not event.starts_at:
         raise ValidationError({
             "starts_at": "The event must have a scheduled start time."
         })
 
-    # Cancellation is allowed only before the event starts.
     now = timezone.now()
 
     if event.starts_at <= now:
@@ -332,7 +367,6 @@ def cancel_event(*, event_id, user, reason):
             "status": "An event cannot be cancelled after it has started."
         })
 
-    # Preserve the event and all associated records.
     event.status = Event.Status.CANCELLED
     event.lifecycle_status = Event.LifecycleStatus.CANCELLED
     event.cancellation_reason = reason
@@ -350,7 +384,11 @@ def cancel_event(*, event_id, user, reason):
         ]
     )
 
-    notifications_created = notify_cancellation_recipients(event=event, actor=user)
+    notifications_created = notify_cancellation_recipients(
+        event=event,
+        actor=user,
+    )
+
     return event, notifications_created
 
 
@@ -358,7 +396,6 @@ def notify_cancellation_recipients(*, event, actor):
     # Collect all eligible recipients in one set.
     recipient_ids = set()
 
-    # Include approved Hub owners, administrators and editors.
     if event.organising_hub_id:
         manager_ids = event.organising_hub.memberships.filter(
             status=HubMembership.Status.APPROVED,
@@ -368,15 +405,15 @@ def notify_cancellation_recipients(*, event, actor):
                 HubMembership.Role.EDITOR,
             ],
         ).values_list("user_id", flat=True)
+
         recipient_ids.update(manager_ids)
         recipient_ids.add(event.organising_hub.owner_id)
+
     elif event.organising_user_id:
         recipient_ids.add(event.organising_user_id)
 
-    # Include the original event submitter.
     recipient_ids.add(event.created_by_id)
 
-    # Include users with active event registrations.
     registered_user_ids = EventRegistration.objects.filter(
         event=event,
         status=EventRegistration.Status.REGISTERED,
@@ -387,7 +424,6 @@ def notify_cancellation_recipients(*, event, actor):
 
     recipient_ids.update(registered_user_ids)
 
-    # Include authors of event-related Vibes.
     vibe_author_ids = event.vibes.values_list(
         "author_id",
         flat=True,
@@ -395,7 +431,6 @@ def notify_cancellation_recipients(*, event, actor):
 
     recipient_ids.update(vibe_author_ids)
 
-    # Include authors of event-related Moments.
     moment_author_ids = event.moments.values_list(
         "author_id",
         flat=True,
@@ -403,11 +438,8 @@ def notify_cancellation_recipients(*, event, actor):
 
     recipient_ids.update(moment_author_ids)
 
-    # Never notify the cancelling Hub Owner.
     recipient_ids.discard(actor.pk)
 
-    # Create one cancellation notification per eligible recipient.
-    # create_notification() applies the recipient's notification settings.
     notifications_created = 0
 
     for recipient_id in recipient_ids:
@@ -428,32 +460,83 @@ def notify_cancellation_recipients(*, event, actor):
 @transaction.atomic
 def request_community_cancellation(*, event_id, user, reason):
     event = Event.objects.select_for_update().get(id=event_id)
-    if event.organiser_kind != Event.OrganiserKind.EXTERNAL or not can_manage_event(user=user, event=event):
-        raise PermissionDenied("Only the community manager may request cancellation for this Event.")
+
+    if (
+        event.organiser_kind != Event.OrganiserKind.EXTERNAL
+        or not can_manage_event(user=user, event=event)
+    ):
+        raise PermissionDenied(
+            "Only the community manager may request cancellation for this Event."
+        )
+
     reason = (reason or "").strip()
+
     if not reason or len(reason) > 1000:
-        raise ValidationError({"reason": "Provide a cancellation reason of 1 to 1000 characters."})
-    if event.status in (Event.Status.CANCELLED, Event.Status.COMPLETED, Event.Status.ARCHIVED):
-        raise ValidationError({"status": "This Event cannot accept a cancellation request."})
+        raise ValidationError({
+            "reason": "Provide a cancellation reason of 1 to 1000 characters."
+        })
+
+    if event.status in (
+        Event.Status.CANCELLED,
+        Event.Status.COMPLETED,
+        Event.Status.ARCHIVED,
+    ):
+        raise ValidationError({
+            "status": "This Event cannot accept a cancellation request."
+        })
+
     event.cancellation_requested_at = timezone.now()
     event.cancellation_requested_by = user
     event.cancellation_request_reason = reason
-    event.save(update_fields=["cancellation_requested_at", "cancellation_requested_by", "cancellation_request_reason", "updated_at"])
-    notify_staff(actor=user, event=event, hub=None, verb=Notification.Verb.EVENT_UPDATED)
+
+    event.save(
+        update_fields=[
+            "cancellation_requested_at",
+            "cancellation_requested_by",
+            "cancellation_request_reason",
+            "updated_at",
+        ]
+    )
+
+    notify_staff(
+        actor=user,
+        event=event,
+        hub=None,
+        verb=Notification.Verb.EVENT_UPDATED,
+    )
+
     return event
 
 
 @transaction.atomic
 def resubmit_event(*, event_id, user):
     event = Event.objects.select_for_update().get(id=event_id)
+
     if not can_manage_event(user=user, event=event):
         raise PermissionDenied("You cannot resubmit this Event.")
+
     if event.moderation_status != Event.ModerationStatus.CHANGES_REQUESTED:
-        raise ValidationError({"moderation_status": "Only Events with requested changes can be resubmitted."})
+        raise ValidationError({
+            "moderation_status": (
+                "Only Events with requested changes can be resubmitted."
+            )
+        })
+
     event.moderation_status = Event.ModerationStatus.PENDING
     event.publication_state = Event.PublicationState.SUBMITTED
     event.status = Event.Status.DRAFT
     event.reviewed_by = None
     event.reviewed_at = None
-    event.save(update_fields=["moderation_status", "publication_state", "status", "reviewed_by", "reviewed_at", "updated_at"])
+
+    event.save(
+        update_fields=[
+            "moderation_status",
+            "publication_state",
+            "status",
+            "reviewed_by",
+            "reviewed_at",
+            "updated_at",
+        ]
+    )
+
     return event

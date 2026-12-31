@@ -2959,3 +2959,193 @@ class EventDiscoveryAPITests(APITestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+
+
+    # EVENT MAP API TESTS
+
+    def test_map_returns_only_geocoded_events_inside_viewport(self):
+        inside_event = self.create_event(
+            title="Map Event Inside Viewport",
+            venue_latitude="26.846700",
+            venue_longitude="80.946200",
+        )
+
+        self.create_event(
+            title="Map Event Outside Viewport",
+            venue_latitude="27.500000",
+            venue_longitude="81.000000",
+        )
+
+        self.create_event(
+            title="Map Event Without Coordinates",
+        )
+
+        self.authenticate(self.non_member)
+
+        response = self.client.get(
+            "/api/events/map/",
+            {
+                "south": "26.700000",
+                "west": "80.700000",
+                "north": "27.000000",
+                "east": "81.200000",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+
+        returned_ids = {
+            item["id"] for item in response.data["results"]
+        }
+
+        self.assertIn(str(inside_event.pk), returned_ids)
+        self.assertEqual(len(returned_ids), 1)
+
+    def test_map_requires_authentication(self):
+        response = self.client.get(
+            "/api/events/map/",
+            {
+                "south": "26.7",
+                "west": "80.7",
+                "north": "27.0",
+                "east": "81.2",
+            },
+        )
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_map_rejects_missing_viewport_parameters(self):
+        self.authenticate(self.non_member)
+
+        response = self.client.get("/api/events/map/")
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_map_rejects_invalid_viewport_parameters(self):
+        self.authenticate(self.non_member)
+
+        invalid_viewports = [
+            {
+                "south": "invalid",
+                "west": "80.7",
+                "north": "27.0",
+                "east": "81.2",
+            },
+            {
+                "south": "26.7",
+                "west": "80.7",
+                "north": "NaN",
+                "east": "81.2",
+            },
+            {
+                "south": "26.7",
+                "west": "80.7",
+                "north": "27.0",
+                "east": "inf",
+            },
+            {
+                "south": "27.0",
+                "west": "80.7",
+                "north": "26.7",
+                "east": "81.2",
+            },
+            {
+                "south": "26.7",
+                "west": "181",
+                "north": "27.0",
+                "east": "182",
+            },
+        ]
+
+        for viewport in invalid_viewports:
+            with self.subTest(viewport=viewport):
+                response = self.client.get(
+                    "/api/events/map/",
+                    viewport,
+                )
+
+                self.assertEqual(
+                    response.status_code,
+                    400,
+                    response.data,
+                )
+
+    def test_map_preserves_existing_event_visibility_rules(self):
+        public_event = self.create_event(
+            title="Public Map Event",
+            venue_latitude="26.846700",
+            venue_longitude="80.946200",
+        )
+
+        pending_event = self.create_event(
+            title="Pending Map Event",
+            status=Event.Status.DRAFT,
+            moderation_status=Event.ModerationStatus.PENDING,
+            venue_latitude="26.850000",
+            venue_longitude="80.950000",
+        )
+
+        viewport = {
+            "south": "26.7",
+            "west": "80.7",
+            "north": "27.0",
+            "east": "81.2",
+        }
+
+        self.authenticate(self.non_member)
+
+        public_response = self.client.get(
+            "/api/events/map/",
+            viewport,
+        )
+
+        self.assertEqual(public_response.status_code, 200)
+
+        public_ids = {
+            item["id"]
+            for item in public_response.data["results"]
+        }
+
+        self.assertIn(str(public_event.pk), public_ids)
+        self.assertNotIn(str(pending_event.pk), public_ids)
+
+        self.authenticate(self.owner)
+
+        owner_response = self.client.get(
+            "/api/events/map/",
+            viewport,
+        )
+
+        self.assertEqual(owner_response.status_code, 200)
+
+        owner_ids = {
+            item["id"]
+            for item in owner_response.data["results"]
+        }
+
+        self.assertIn(str(public_event.pk), owner_ids)
+        self.assertIn(str(pending_event.pk), owner_ids)
+
+    def test_map_limits_results_to_200_markers(self):
+        for index in range(201):
+            self.create_event(
+                title=f"Map Limit Event {index}",
+                venue_latitude="26.846700",
+                venue_longitude="80.946200",
+            )
+
+        self.authenticate(self.non_member)
+
+        response = self.client.get(
+            "/api/events/map/",
+            {
+                "south": "26.7",
+                "west": "80.7",
+                "north": "27.0",
+                "east": "81.2",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(response.data["results"]), 200)
+        self.assertTrue(response.data["truncated"])

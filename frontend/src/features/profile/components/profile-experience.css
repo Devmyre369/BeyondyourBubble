@@ -1,0 +1,261 @@
+
+/* =========================================================
+   BYB PROFILE REDESIGN — IDENTITY, ACTIONS AND ACTIVITY
+   ========================================================= */
+
+/* Identity and actions in one compact row */
+
+.vibespace-profile-header {
+  display: block;
+}
+
+.vibespace-profile-identity-group {
+  align-items: flex-start;
+  gap: 15px;
+}
+
+.vibespace-profile-identity {
+  flex: 1;
+  gap: 3px;
+}
+
+.vibespace-profile-identity-top {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.vibespace-profile-name-group {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.vibespace-profile-actions-wrapper {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0;
+}
+
+.vibespace-profile-actions {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+/* Compact icon action buttons */
+
+.vibespace-profile-icon-button {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.vibespace-profile-action-icon {
+  display: block;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+}
+
+.vibespace-share-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.vibespace-share-feedback {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  z-index: 3;
+  width: max-content;
+  max-width: 180px;
+  padding: 5px 8px;
+  background: var(--byb-surface);
+  border: 1px solid var(--byb-border);
+  border-radius: 6px;
+}
+
+/* About heading */
+
+.vibespace-about-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vibespace-about-heading-copy {
+  display: grid;
+  gap: 3px;
+}
+
+.vibespace-about-heading-copy strong {
+  color: var(--byb-text);
+  font-size: 12px;
+}
+
+.vibespace-about-heading-copy small {
+  color: var(--byb-muted);
+  font-size: 9px;
+}
+
+.vibespace-about-toggle-icon {
+  color: var(--byb-muted);
+  font-size: 17px;
+}
+
+/* Three distinct activity groups */
+
+.vibespace-statistics-groups {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 0.8fr;
+  gap: 9px;
+}
+
+.vibespace-statistics-group {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 9px;
+  padding: 11px;
+  background: var(--byb-bg-secondary);
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-md);
+}
+
+.vibespace-statistics-group h3 {
+  margin: 0;
+  color: var(--byb-text-secondary);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.vibespace-statistics-group-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.vibespace-statistics-group-moments
+  .vibespace-statistics-group-items,
+.vibespace-statistics-group-events
+  .vibespace-statistics-group-items {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.vibespace-statistics-group-clubs
+  .vibespace-statistics-group-items {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.vibespace-statistics-group .vibespace-statistic {
+  min-height: 48px;
+  padding: 6px;
+  background: var(--byb-surface);
+}
+
+.vibespace-statistics-group .vibespace-statistic strong {
+  font-size: 14px;
+}
+
+.vibespace-statistics-group .vibespace-statistic span {
+  font-size: 9px;
+}
+
+/* Compact profile tabs */
+
+.vibespace-profile .profile-navigation {
+  margin-top: 14px;
+}
+
+/* Tablet */
+
+@media (max-width: 760px) {
+  .vibespace-profile-identity-top {
+    align-items: flex-start;
+  }
+
+  .vibespace-profile-actions-wrapper {
+    align-items: center;
+  }
+
+  .vibespace-statistics-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vibespace-statistics-group-moments {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 620px) {
+  .vibespace-profile-identity-group {
+    gap: 11px;
+  }
+
+  .vibespace-profile-identity-top {
+    gap: 8px;
+  }
+
+  .vibespace-profile-actions-wrapper {
+    width: auto;
+  }
+
+  .vibespace-profile-icon-button {
+    width: 33px;
+    height: 33px;
+    min-width: 33px;
+    min-height: 33px;
+  }
+
+  .vibespace-profile-action-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .vibespace-statistics-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vibespace-statistics-group-moments {
+    grid-column: auto;
+  }
+
+  .vibespace-statistics-group {
+    padding: 10px;
+  }
+
+  .vibespace-statistics-group .vibespace-statistic {
+    min-height: 45px;
+  }
+}
+
+@media (max-width: 380px) {
+  .vibespace-profile-identity-top {
+    align-items: flex-start;
+  }
+
+  .vibespace-profile-actions {
+    gap: 5px;
+  }
+
+  .vibespace-profile-icon-button {
+    width: 31px;
+    height: 31px;
+    min-width: 31px;
+    min-height: 31px;
+  }
+}

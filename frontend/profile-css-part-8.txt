@@ -1,0 +1,150 @@
+    padding-inline: 13px;
+  }
+
+  .vibespace-profile-page {
+    padding: 16px 14px 30px;
+  }
+
+  .vibespace-profile-header {
+    grid-template-columns: 60px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px 12px;
+    padding-bottom: 14px;
+  }
+
+  .vibespace-profile-avatar {
+    width: 60px;
+    height: 60px;
+    font-size: 19px;
+  }
+
+  .vibespace-profile-identity h1 {
+    font-size: 19px;
+  }
+
+  .vibespace-profile-actions {
+    grid-column: 1 / -1;
+    min-width: 0;
+    justify-content: flex-start;
+    gap: 7px;
+  }
+
+  .vibespace-public-profile-actions {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .vibespace-public-profile-actions .follow-control,
+  .vibespace-public-profile-actions .byb-handshake-control {
+    flex: 0 0 auto;
+  }
+
+  .vibespace-public-profile-actions .byb-handshake-button {
+    white-space: nowrap;
+  }
+
+  .vibespace-profile-summary {
+    grid-column: 1 / -1;
+    gap: 6px;
+  }
+
+  .vibespace-about {
+    margin-top: 11px;
+  }
+
+  .vibespace-about-toggle {
+    min-height: 49px;
+    padding: 8px 11px;
+  }
+
+  .vibespace-about-details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 0 11px 11px;
+  }
+
+  .vibespace-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 11px;
+  }
+
+  .vibespace-statistics-group {
+    padding: 9px;
+  }
+
+  .vibespace-statistics-group:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .vibespace-statistics-items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .vibespace-statistic {
+    min-height: 36px;
+    padding: 4px;
+  }
+
+  .vibespace-statistic strong {
+    font-size: 13px;
+  }
+
+  .vibespace-profile .profile-navigation {
+    margin-top: 11px;
+  }
+
+  .vibespace-profile .profile-section-tabs {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .vibespace-profile .profile-section-tabs a {
+    min-height: 38px;
+  }
+
+  .profile-club-card {
+    align-items: flex-start;
+    padding: 10px;
+  }
+}
+
+/* Small phones */
+
+@media (max-width: 460px) {
+  .search-post-heading {
+    flex-wrap: wrap;
+  }
+
+  .search-post-heading time {
+    margin-left: 0;
+  }
+
+  .feed-content-type {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .vibespace-profile-page {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .vibespace-profile-header {
+    grid-template-columns: 54px minmax(0, 1fr);
+    gap: 9px 10px;
+  }
+
+  .vibespace-profile-avatar {
+    width: 54px;
+    height: 54px;
+  }
+
+  .vibespace-profile-identity h1 {
+    font-size: 17px;
+  }
+
+  .vibespace-action-primary,
+  .vibespace-action-secondary {

@@ -1,0 +1,150 @@
+  width: min(100%, 980px);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 20px clamp(16px, 3vw, 32px) 40px;
+  overflow-x: clip;
+  color: var(--byb-text);
+}
+
+.vibespace-profile,
+.vibespace-profile-content {
+  min-width: 0;
+}
+
+.vibespace-profile-back {
+  margin-bottom: 12px;
+}
+
+/* Profile header */
+
+.vibespace-profile-header {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 4px 0 18px;
+  border-bottom: 1px solid var(--byb-border);
+}
+
+.vibespace-profile-avatar {
+  display: grid;
+  width: 80px;
+  height: 80px;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  color: #fff;
+  background: var(--byb-crimson);
+  border: 2px solid var(--byb-border);
+  border-radius: 50%;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.vibespace-profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vibespace-profile-identity {
+  min-width: 0;
+}
+
+.vibespace-profile-type,
+.vibespace-eyebrow {
+  color: var(--byb-crimson);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.15px;
+}
+
+.vibespace-profile-identity h1 {
+  margin: 3px 0 1px;
+  color: var(--byb-text);
+  font-size: clamp(20px, 2.5vw, 25px);
+  letter-spacing: -0.55px;
+  overflow-wrap: anywhere;
+}
+
+.vibespace-profile-username,
+.vibespace-profile-signature {
+  margin: 2px 0 0;
+  color: var(--byb-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.vibespace-profile-signature {
+  color: var(--byb-plum-light);
+  font-weight: 650;
+}
+
+/* Profile actions */
+
+.vibespace-profile-actions {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.vibespace-action-primary,
+.vibespace-action-secondary {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 13px;
+  border: 1px solid var(--byb-crimson);
+  border-radius: var(--byb-radius-full);
+  color: #fff;
+  background: var(--byb-crimson);
+  font-size: 10px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.vibespace-action-secondary {
+  color: var(--byb-text-secondary);
+  background: transparent;
+  border-color: var(--byb-border-light);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.vibespace-action-secondary:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.vibespace-action-primary:hover {
+  background: var(--byb-crimson-hover);
+  border-color: var(--byb-crimson-hover);
+}
+
+.vibespace-action-secondary:hover {
+  color: var(--byb-text);
+  background: var(--byb-surface);
+}
+
+.vibespace-share-feedback {
+  flex: 0 0 100%;
+  color: var(--byb-success);
+  font-size: 9px;
+  text-align: right;
+}
+
+.vibespace-share-feedback.error {
+  color: var(--byb-danger);
+}
+
+.vibespace-public-follow {
+  margin-left: 0;
+}
+
+.vibespace-host-event-action {
+  position: relative;
+}

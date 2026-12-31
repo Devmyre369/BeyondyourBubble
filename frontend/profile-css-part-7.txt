@@ -1,0 +1,150 @@
+  margin-top: 0;
+}
+
+/* Profile clubs */
+
+.profile-club-list {
+  display: grid;
+  gap: 9px;
+}
+
+.profile-club-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  background: var(--byb-surface);
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-md);
+}
+
+.profile-club-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  color: var(--byb-text);
+  text-decoration: none;
+}
+
+.profile-club-identity > img,
+.profile-club-identity > span:first-child {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--byb-plum-light);
+  background: var(--byb-plum-soft);
+  border-radius: var(--byb-radius-md);
+  font-size: 15px;
+  font-weight: 800;
+  object-fit: cover;
+}
+
+.profile-club-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.profile-club-copy strong,
+.profile-club-copy small {
+  overflow-wrap: anywhere;
+}
+
+.profile-club-copy strong {
+  font-size: 11px;
+}
+
+.profile-club-copy small {
+  color: var(--byb-muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.profile-club-verified {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  color: var(--byb-plum-light);
+  background: var(--byb-plum-soft);
+  border-radius: var(--byb-radius-full);
+  font-size: 8px;
+  font-weight: 750;
+}
+
+/* Tablet */
+
+@media (max-width: 760px) {
+  .vibespace-profile-header {
+    grid-template-columns: 70px minmax(0, 1fr);
+    align-items: start;
+    gap: 11px 13px;
+  }
+
+  .vibespace-profile-avatar {
+    width: 70px;
+    height: 70px;
+    font-size: 21px;
+  }
+
+  .vibespace-profile-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .vibespace-profile-summary {
+    grid-column: 1 / -1;
+  }
+
+  .vibespace-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vibespace-statistics-group:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 620px) {
+  .profile-section-tabs {
+    margin-top: 19px;
+  }
+
+  .profile-connection-card {
+    padding: 11px;
+  }
+
+  .profile-connection-identity img,
+  .profile-connection-avatar {
+    width: 38px;
+    height: 38px;
+  }
+
+  .follow-error {
+    max-width: 120px;
+  }
+
+  .public-profile-follow {
+    padding-bottom: 0;
+  }
+
+  .profile-navigation {
+    gap: 10px;
+    margin-top: 19px;
+  }
+
+  .profile-section-connections {
+    gap: 16px;
+  }
+
+  .profile-sub-navigation {
+    gap: 6px;
+  }
+
+  .profile-sub-navigation a {
+    min-height: 42px;

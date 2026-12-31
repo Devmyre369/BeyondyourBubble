@@ -1,0 +1,150 @@
+
+/* Profile section tabs */
+
+.profile-section-tabs {
+  display: flex;
+  gap: 7px;
+  margin: 26px 0 20px;
+  padding: 0 0 10px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--byb-border);
+  scrollbar-width: thin;
+}
+
+.profile-section-tabs a {
+  display: inline-flex;
+  min-height: 38px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 13px;
+  color: var(--byb-muted);
+  background: var(--byb-surface);
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-full);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    color var(--byb-transition-fast),
+    border-color var(--byb-transition-fast),
+    background var(--byb-transition-fast);
+}
+
+.profile-section-tabs a:hover,
+.profile-section-tabs a.active {
+  color: #fff;
+  background: var(--byb-crimson);
+  border-color: var(--byb-crimson);
+}
+
+.profile-section-tabs a span {
+  min-width: 18px;
+  padding: 2px 5px;
+  color: currentColor;
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: var(--byb-radius-full);
+  font-size: 9px;
+  text-align: center;
+}
+
+/* Follow controls */
+
+.follow-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+}
+
+.follow-button {
+  min-height: 32px;
+  padding: 0 12px;
+  color: #fff;
+  background: var(--byb-crimson);
+  border: 1px solid var(--byb-crimson);
+  border-radius: var(--byb-radius-full);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    background var(--byb-transition-fast),
+    border-color var(--byb-transition-fast),
+    color var(--byb-transition-fast);
+}
+
+.follow-button:hover:not(:disabled) {
+  background: var(--byb-crimson-hover);
+  border-color: var(--byb-crimson-hover);
+}
+
+.follow-button.is-following {
+  color: var(--byb-text-secondary);
+  background: transparent;
+  border-color: var(--byb-border-light);
+}
+
+.follow-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.follow-button:focus-visible,
+.profile-section-tabs a:focus-visible,
+.profile-load-more:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.follow-error {
+  max-width: 175px;
+  color: var(--byb-danger);
+  font-size: 9px;
+}
+
+.feed-author-follow {
+  margin-left: 2px;
+}
+
+.feed-author-follow .follow-button {
+  min-height: 29px;
+  padding-inline: 9px;
+}
+
+.feed-author-info a {
+  overflow: hidden;
+  color: #f5f5f7;
+  font-size: 13px;
+  font-weight: 750;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-author-info a:hover {
+  color: var(--byb-crimson-hover);
+}
+
+.search-post-follow {
+  margin-left: 0;
+}
+
+.search-post-follow .follow-button {
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 9px;
+}
+
+.public-profile-follow {
+  margin-left: auto;
+  padding-bottom: 5px;
+}
+
+/* Profile connections */
+
+.profile-connection-list {
+  display: grid;
+  gap: 10px;
+}
+

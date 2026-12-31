@@ -1,4 +1,4 @@
-
+﻿
 from django.db import transaction
 from django.utils import timezone
 
@@ -184,8 +184,8 @@ def update_event(*, event_id, user, validated_data):
     new_values = {}
     material_fields = {
         "organiser_kind", "external_organiser_name", "external_organiser_url",
-        "starts_at", "ends_at", "venue_name", "venue_address", "city",
-        "registration_mode", "external_registration_url", "online_join_url",
+        "starts_at", "ends_at", "format", "venue_name", "venue_address", "city",
+        "venue_latitude", "venue_longitude", "registration_mode", "external_registration_url", "online_join_url",
     }
     for field, value in validated_data.items():
         old = getattr(event, field)

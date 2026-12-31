@@ -6,6 +6,7 @@ from .views import (
     EventCoverImageUploadView,
     EventDiscoveryDetailView,
     EventDiscoveryListCreateView,
+    EventMapView,
     EventAttendanceView,
     EventModerationQueueView,
     EventModerationReviewView,
@@ -27,6 +28,13 @@ urlpatterns = [
     path("community-submissions/", CommunityEventSubmissionView.as_view(), name="community-event-submission"),
     path("<uuid:event_id>/duplicates/", EventDuplicateSuggestionsView.as_view(), name="event-duplicate-suggestions"),
     path("moderation/<uuid:event_id>/duplicate-link/", EventDuplicateLinkView.as_view(), name="event-duplicate-link"),
+
+    path(
+        "map/",
+        EventMapView.as_view(),
+        name="event-map",
+    ),
+
     path(
         "",
         EventDiscoveryListCreateView.as_view(),

@@ -1,5 +1,6 @@
 
 import uuid
+from decimal import Decimal, InvalidOperation
 
 from django.db import IntegrityError, transaction
 from django.db.models import BooleanField, Case, Exists, IntegerField, OuterRef, Q, Value, When
@@ -202,6 +203,112 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
         return [IsAuthenticated()]
 
 
+class EventMapView(EventDiscoveryListCreateView):
+    """
+    Return geocoded discovery events inside a map viewport.
+
+    Reuses existing discovery visibility rules, filters,
+    annotations and related-object loading.
+    """
+
+    pagination_class = None
+    http_method_names = ["get", "head", "options"]
+
+    MAX_MARKERS = 200
+
+    def get_queryset(self):
+        params = self.request.query_params
+        bounds = {}
+
+        for name in ("south", "west", "north", "east"):
+            raw_value = params.get(name)
+
+            if raw_value is None or not raw_value.strip():
+                raise ValidationError({
+                    name: "This viewport parameter is required."
+                })
+
+            try:
+                value = Decimal(raw_value)
+            except (InvalidOperation, TypeError, ValueError):
+                raise ValidationError({
+                    name: "Provide a valid numeric coordinate."
+                })
+
+            if not value.is_finite():
+                raise ValidationError({
+                    name: "Coordinate must be a finite number."
+                })
+
+            bounds[name] = value
+
+        south = bounds["south"]
+        west = bounds["west"]
+        north = bounds["north"]
+        east = bounds["east"]
+
+        if not -90 <= south <= 90:
+            raise ValidationError({
+                "south": "Latitude must be between -90 and 90."
+            })
+
+        if not -90 <= north <= 90:
+            raise ValidationError({
+                "north": "Latitude must be between -90 and 90."
+            })
+
+        if not -180 <= west <= 180:
+            raise ValidationError({
+                "west": "Longitude must be between -180 and 180."
+            })
+
+        if not -180 <= east <= 180:
+            raise ValidationError({
+                "east": "Longitude must be between -180 and 180."
+            })
+
+        if south >= north:
+            raise ValidationError({
+                "viewport": "South must be less than north."
+            })
+
+        if west >= east:
+            raise ValidationError({
+                "viewport": (
+                    "West must be less than east. "
+                    "Antimeridian-crossing viewports are not supported."
+                )
+            })
+
+        return (
+            super()
+            .get_queryset()
+            .filter(
+                venue_latitude__isnull=False,
+                venue_longitude__isnull=False,
+                venue_latitude__gte=south,
+                venue_latitude__lte=north,
+                venue_longitude__gte=west,
+                venue_longitude__lte=east,
+            )
+        )
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.get_queryset()
+
+        events = list(queryset[:self.MAX_MARKERS + 1])
+        truncated = len(events) > self.MAX_MARKERS
+        events = events[:self.MAX_MARKERS]
+
+        serializer = self.get_serializer(events, many=True)
+
+        return Response({
+            "count": len(events),
+            "truncated": truncated,
+            "results": serializer.data,
+        })
+
+
 class MyRegisteredEventsView(generics.ListAPIView):
     """
     List events the authenticated user is currently registered for.
@@ -221,6 +328,7 @@ class MyRegisteredEventsView(generics.ListAPIView):
         ).annotate(
             is_registered=Value(True, output_field=BooleanField()),
         )
+
 
 class CommunityEventSubmissionView(APIView):
     permission_classes = [IsAuthenticated]

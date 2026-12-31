@@ -1,4 +1,4 @@
-
+﻿
 import uuid
 
 from django.conf import settings
@@ -244,6 +244,23 @@ class Event(models.Model):
         blank=True,
     )
 
+
+    # Geographic coordinates for Discover map.
+    # Optional to preserve compatibility with existing events.
+    venue_latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+    )
+
+    venue_longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+    )
+
     # Online participation
     online_join_url = models.URLField(
         max_length=500,
@@ -451,6 +468,36 @@ class Event(models.Model):
                 ),
                 name="evt_published_requires_approval",
             ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        venue_latitude__isnull=True,
+                        venue_longitude__isnull=True,
+                    )
+                    | models.Q(
+                        venue_latitude__isnull=False,
+                        venue_longitude__isnull=False,
+                    )
+                ),
+                name="evt_coordinates_both_or_none",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    (
+                        models.Q(venue_latitude__gte=-90)
+                        & models.Q(venue_latitude__lte=90)
+                    )
+                    | models.Q(venue_latitude__isnull=True)
+                )
+                & (
+                    (
+                        models.Q(venue_longitude__gte=-180)
+                        & models.Q(venue_longitude__lte=180)
+                    )
+                    | models.Q(venue_longitude__isnull=True)
+                ),
+                name="evt_coordinates_valid_range",
+            ),
         ]
 
     def clean(self):
@@ -498,6 +545,22 @@ class Event(models.Model):
             errors["lifecycle_status"] = (
                 "Legacy archived status and archived lifecycle status must match."
             )
+
+        if (
+            (self.venue_latitude is None)
+            != (self.venue_longitude is None)
+        ):
+            errors["venue_latitude"] = (
+                "Latitude and longitude must both be provided or both be empty."
+            )
+
+        if self.venue_latitude is not None:
+            if not -90 <= self.venue_latitude <= 90:
+                errors["venue_latitude"] = "Latitude must be between -90 and 90."
+
+        if self.venue_longitude is not None:
+            if not -180 <= self.venue_longitude <= 180:
+                errors["venue_longitude"] = "Longitude must be between -180 and 180."
 
         if errors:
             raise ValidationError(errors)

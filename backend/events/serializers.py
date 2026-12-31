@@ -1,4 +1,4 @@
-
+﻿
 import re
 from urllib.parse import urlparse
 from collections.abc import Mapping
@@ -17,6 +17,45 @@ from .models import (
     EventReport,
 )
 from .permissions import can_create_individual_event
+def _validate_event_coordinates(attrs, instance=None):
+    """
+    Validate optional event coordinates.
+
+    Existing events without coordinates remain valid.
+    Updates may omit either field when retaining its existing value.
+    Both coordinates must be supplied together or cleared together.
+    """
+    latitude = (
+        attrs["venue_latitude"]
+        if "venue_latitude" in attrs
+        else getattr(instance, "venue_latitude", None)
+    )
+
+    longitude = (
+        attrs["venue_longitude"]
+        if "venue_longitude" in attrs
+        else getattr(instance, "venue_longitude", None)
+    )
+
+    if (latitude is None) != (longitude is None):
+        raise serializers.ValidationError({
+            "venue_latitude": (
+                "Latitude and longitude must both be provided or both be empty."
+            )
+        })
+
+    if latitude is not None and not -90 <= latitude <= 90:
+        raise serializers.ValidationError({
+            "venue_latitude": "Latitude must be between -90 and 90."
+        })
+
+    if longitude is not None and not -180 <= longitude <= 180:
+        raise serializers.ValidationError({
+            "venue_longitude": "Longitude must be between -180 and 180."
+        })
+
+    return attrs
+
 
 
 class EventModerationHistorySerializer(serializers.ModelSerializer):
@@ -175,6 +214,8 @@ class EventSubmissionSerializer(serializers.ModelSerializer):
             "venue_name",
             "venue_address",
             "city",
+            "venue_latitude",
+            "venue_longitude",
             "online_join_url",
             "online_access_instructions",
             "organiser_contact_name",
@@ -351,8 +392,9 @@ class EventSubmissionSerializer(serializers.ModelSerializer):
                     )
                 })
 
-        return attrs
+        _validate_event_coordinates(attrs)
 
+        return attrs
     def create(self, validated_data):
         from events.services.event_service import create_event
 
@@ -379,6 +421,12 @@ class CommunityEventSubmissionSerializer(serializers.Serializer):
     venue_name = serializers.CharField(max_length=200, required=False, allow_blank=True)
     venue_address = serializers.CharField(required=False, allow_blank=True)
     city = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    venue_latitude = serializers.DecimalField(
+        max_digits=9, decimal_places=6, required=False, allow_null=True,
+    )
+    venue_longitude = serializers.DecimalField(
+        max_digits=9, decimal_places=6, required=False, allow_null=True,
+    )
     online_join_url = serializers.URLField(max_length=500, required=False, allow_blank=True)
     external_organiser_name = serializers.CharField(max_length=200)
     external_organiser_url = serializers.URLField(max_length=500, required=False, allow_blank=True)
@@ -442,6 +490,8 @@ class CommunityEventSubmissionSerializer(serializers.Serializer):
                     "online_join_url": "An online joining URL is required."
                 })
 
+        _validate_event_coordinates(attrs)
+
         return attrs
 
 
@@ -494,6 +544,8 @@ class EventDiscoverySerializer(serializers.ModelSerializer):
             "venue_name",
             "venue_address",
             "city",
+            "venue_latitude",
+            "venue_longitude",
             "online_join_url",
             "online_access_instructions",
             "status",
@@ -628,6 +680,8 @@ class HubEventManagementSerializer(serializers.ModelSerializer):
             "venue_name",
             "venue_address",
             "city",
+            "venue_latitude",
+            "venue_longitude",
             "online_join_url",
             "online_access_instructions",
             "status",
@@ -815,6 +869,8 @@ class EventUpdateSerializer(serializers.ModelSerializer):
             "venue_name",
             "venue_address",
             "city",
+            "venue_latitude",
+            "venue_longitude",
             "online_join_url",
             "online_access_instructions",
             "external_organiser_name",
@@ -924,6 +980,8 @@ class EventUpdateSerializer(serializers.ModelSerializer):
                     )
                 })
 
+        _validate_event_coordinates(attrs, instance)
+
         return attrs
 
 
@@ -971,6 +1029,8 @@ class EventModerationQueueSerializer(serializers.ModelSerializer):
             "venue_name",
             "venue_address",
             "city",
+            "venue_latitude",
+            "venue_longitude",
             "online_join_url",
             "online_access_instructions",
             "organising_hub",

@@ -6,7 +6,7 @@ import {
   type FormEvent,
 } from 'react'
 
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../../../context/AuthContext'
 
@@ -21,6 +21,7 @@ import vibespaceApi, {
   type Vibe,
 } from '../../../services/vibespaceApi'
 import PostActionIcon from '../../vibespace/components/PostActionIcon'
+import FollowButton from './FollowButton'
 import '../../feed/feed.css'
 import type { ProfileSection } from './profileSectionUtils'
 
@@ -859,10 +860,12 @@ export default function VibeSpaceContent({
   }
 
   const formatDate = (date: string) =>
-    new Date(date).toLocaleDateString('en-IN', {
+    new Date(date).toLocaleString('en-IN', {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
     })
 
   // Reusable interaction controls
@@ -1333,37 +1336,102 @@ export default function VibeSpaceContent({
             ) : (
               posts.map(({ type, item }) => (
                 <article
-                  className="vibespace-post"
+                  className="feed-card"
                   key={`${type}:${item.id}`}
                   id={`${type}-${item.id}`}
                 >
-                  <div className="vibespace-post-meta">
-                    <span>{type === 'vibe' ? 'Vibe' : 'Moment'}</span>
-                    <span>{formatDate(item.created_at)}</span>
+                  <div className="feed-card-header">
+                    {item.author_profile_picture ? (
+                      <img
+                        className="feed-avatar"
+                        src={item.author_profile_picture}
+                        alt={`${item.author_username}'s profile`}
+                      />
+                    ) : (
+                      <div
+                        className="feed-avatar feed-avatar-placeholder"
+                        aria-hidden="true"
+                      >
+                        {item.author_username.charAt(0).toUpperCase()}
+                      </div>
+                    )}
 
-                    {item.event_title && (
-                      <span className="vibespace-event-tag">
-                        {item.event_relationship_kind === 'announcement' ? 'Event announcement ┬╖ ' : 'Related to Event ┬╖ '}{item.event_title}
-                      </span>
+                    <div className="feed-author-info">
+                      <Link
+                        to={
+                          item.author_username === currentUsername
+                            ? '/profile'
+                            : `/users/${encodeURIComponent(item.author_username)}`
+                        }
+                      >
+                        {`${item.author_first_name} ${item.author_last_name}`.trim() ||
+                          item.author_username}
+                      </Link>
+                      <span>{formatDate(item.created_at)}</span>
+                    </div>
+
+                    <span className={`feed-content-type type-${type}`}>
+                      {type.toUpperCase()}
+                    </span>
+                    {item.author_username !== currentUsername && (
+                      <FollowButton
+                        username={item.author_username}
+                        initialFollowing={item.is_following}
+                        className="feed-author-follow"
+                      />
                     )}
                   </div>
 
-                  {type === 'vibe' ? (
-                    <p className="vibespace-post-text">
-                      {(item as Vibe).text}
-                    </p>
-                  ) : (
-                    <div className="vibespace-profile-moment">
-                      <img
-                        src={(item as Moment).image_url}
-                        alt={(item as Moment).caption || 'VibeSpace Moment'}
-                        loading="lazy"
-                      />
-
-                      {(item as Moment).caption && (
-                        <p>{(item as Moment).caption}</p>
-                      )}
+                  {item.event_title && (
+                    <div className="feed-event">
+                      <span>
+                        {item.event_relationship_kind === 'announcement'
+                          ? 'EVENT ANNOUNCEMENT'
+                          : 'RELATED EVENT'}
+                      </span>
+                      <Link to={`/events/${encodeURIComponent(item.event || '')}`}>
+                        {item.event_title}
+                      </Link>
                     </div>
+                  )}
+
+                  {type === 'vibe' ? (
+                    <Link
+                      className="feed-content-permalink"
+                      to={
+                        item.author_username === currentUsername
+                          ? '/profile'
+                          : `/users/${encodeURIComponent(item.author_username)}`
+                      }
+                    >
+                      <div className="feed-vibe-content">
+                        {(item as Vibe).text}
+                      </div>
+                    </Link>
+                  ) : (
+                    <Link
+                      className="feed-content-permalink"
+                      to={
+                        item.author_username === currentUsername
+                          ? '/profile'
+                          : `/users/${encodeURIComponent(item.author_username)}`
+                      }
+                    >
+                      <div className="feed-moment-content">
+                        {(item as Moment).image_url && (
+                          <img
+                            className="feed-moment-image"
+                            src={(item as Moment).image_url}
+                            alt={(item as Moment).caption || 'BYB Moment'}
+                            loading="lazy"
+                          />
+                        )}
+
+                        {(item as Moment).caption && (
+                          <p>{(item as Moment).caption}</p>
+                        )}
+                      </div>
+                    </Link>
                   )}
 
                   {renderActions(

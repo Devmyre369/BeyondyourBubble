@@ -1,7 +1,6 @@
 
 import { Link } from 'react-router-dom'
 
-import type { ProfileStatistics } from '../../../services/profileApi'
 import type { ProfileSection } from './profileSectionUtils'
 
 const contentSections: {
@@ -17,11 +16,9 @@ const contentSections: {
 
 export default function ProfileSections({
   basePath,
-  statistics,
   activeSection,
 }: {
   basePath: string
-  statistics: ProfileStatistics | null
   activeSection: ProfileSection
 }) {
   const normalizedSection =
@@ -33,11 +30,6 @@ export default function ProfileSections({
     <div className="profile-navigation">
       <nav className="profile-section-tabs" aria-label="Profile content">
         {contentSections.map(({ key, label }) => {
-          const count =
-            key === 'events'
-              ? statistics?.events_registered ?? null
-              : null
-
           const destination =
             key === 'events'
               ? `${basePath}/events/registered`
@@ -55,7 +47,6 @@ export default function ProfileSections({
               aria-current={isActive ? 'page' : undefined}
             >
               {label}
-              {count !== null && <span>{count}</span>}
             </Link>
           )
         })}

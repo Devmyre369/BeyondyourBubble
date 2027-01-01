@@ -268,24 +268,6 @@ function ProfileStatistics({
     },
   ]
 
-  const eventItems: StatisticLink[] = [
-    {
-      label: 'Registered',
-      value: statistics.events_registered,
-      path: `${basePath}/events/registered`,
-    },
-    {
-      label: 'Attended',
-      value: statistics.events_attended,
-      path: `${basePath}/events/attended`,
-    },
-    {
-      label: 'Organized',
-      value: statistics.events_organized,
-      path: `${basePath}/events/organized`,
-    },
-  ]
-
   const clubItems: StatisticLink[] = [
     {
       label: 'Joined',
@@ -304,11 +286,6 @@ function ProfileStatistics({
       key: 'moments',
       title: 'Moments',
       items: momentsItems,
-    },
-    {
-      key: 'events',
-      title: 'Your Events',
-      items: eventItems,
     },
     {
       key: 'clubs',
@@ -493,7 +470,6 @@ export default function VibeSpaceProfile({
       >
         <ProfileSections
           basePath={basePath}
-          statistics={statistics}
           activeSection={section}
         />
 

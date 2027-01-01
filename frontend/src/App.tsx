@@ -44,6 +44,7 @@ import EventCreatePage from './features/events/EventCreatePage'
 import EventDetailPage from './features/events/EventDetailPage'
 import IndividualEventManagementPage from './features/events/IndividualEventManagementPage'
 import EventModerationPage from './features/events/EventModerationPage'
+import DiscoverPage from './features/discover/DiscoverPage'
 
 import HubDiscoverPage from './features/hubs/HubDiscoverPage'
 import HubDetailPage from './features/hubs/HubDetailPage'
@@ -317,10 +318,7 @@ export default function App() {
               <Route element={<ProfileRoute />}>
                 <Route path="/saved" element={<SavedPage />} />
 
-                <Route
-                  path="/discover"
-                  element={<Navigate to="/home" replace />}
-                />
+                <Route path="/discover" element={<DiscoverPage />} />
 
                 <Route
                   path="/create"

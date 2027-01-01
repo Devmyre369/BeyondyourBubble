@@ -10,7 +10,7 @@ import './app-layout.css'
 
 const mobileNavigation = [
   { label: 'Home', path: '/home', icon: 'home', available: true },
-  { label: 'Explore', path: '/search', icon: 'explore', available: true },
+  { label: 'Search', path: '/search', icon: 'explore', available: true },
   { label: 'Handshakes', path: '/handshakes', icon: 'handshakes', available: true },
   { label: 'Profile', path: '/profile', icon: 'profile', available: true },
 ] as const
@@ -479,13 +479,23 @@ export default function AppLayout() {
           </NavLink>
 
           <NavLink
-            to="/search"
+            to="/discover"
             end
             className={({ isActive }) =>
               `byb-category-item${isActive ? ' active' : ''}`
             }
           >
             Discover
+          </NavLink>
+
+          <NavLink
+            to="/search"
+            end
+            className={({ isActive }) =>
+              `byb-category-item${isActive ? ' active' : ''}`
+            }
+          >
+            Search
           </NavLink>
 
           <NavLink

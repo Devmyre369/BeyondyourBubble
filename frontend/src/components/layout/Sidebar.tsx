@@ -15,6 +15,7 @@ type SidebarProps = {
 
 const navigationItems = [
   { label: 'Home', path: '/home', icon: '\u2302', available: true },
+  { label: 'Discover', path: '/discover', icon: 'discover', available: true },
   { label: 'Notifications', path: '/notifications', icon: 'bell', available: true },
   { label: 'Handshakes', path: '/handshakes', icon: 'handshake', available: true },
   { label: 'Events', path: '/my/events', icon: 'events', available: true },
@@ -205,6 +206,20 @@ export default function Sidebar({
                           <rect x="3" y="5" width="18" height="16" rx="2" />
                           <path d="M16 3v4M8 3v4M3 10h18" />
                           <path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
+                        </svg>
+                      ) : item.icon === 'discover' ? (
+                        <svg
+                          className="byb-sidebar-discover-icon"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          focusable="false"
+                        >
+                          <circle cx="12" cy="12" r="9" />
+                          <path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5 5.5-2.1Z" />
                         </svg>
                       ) : item.icon === 'handshake' ? (
                         item.icon

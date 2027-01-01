@@ -7,6 +7,7 @@ import {
   getGeocodedEvents,
   getMapResultState,
   normalizeMapViewport,
+  updateMapFiltersSearch,
 } from './discoverUtils.ts'
 import { getEventsCategoryFromSearch } from '../events/eventsListingState.ts'
 
@@ -81,6 +82,34 @@ test('uses the URL category as the canonical map API category filter', () => {
     ).category,
     'workshop',
   )
+})
+
+test('Map filters stay URL-addressable without losing event focus or unrelated parameters', () => {
+  const search = updateMapFiltersSearch(
+    '?event=event-42&campaign=summer&category=other&category=sports',
+    {
+      search: '  venue  ',
+      category: 'technical',
+      city: 'Lucknow',
+      format: 'hybrid',
+      dateFrom: '2027-01-10',
+      dateTo: '2027-01-11',
+      upcoming: true,
+      hubId: '',
+    },
+  )
+  const params = new URLSearchParams(search)
+
+  assert.equal(params.get('event'), 'event-42')
+  assert.equal(params.get('campaign'), 'summer')
+  assert.equal(params.get('category'), 'technical')
+  assert.equal(params.getAll('category').length, 1)
+  assert.equal(params.get('search'), 'venue')
+  assert.equal(params.get('city'), 'Lucknow')
+  assert.equal(params.get('format'), 'hybrid')
+  assert.equal(params.get('date_from'), '2027-01-10')
+  assert.equal(params.get('date_to'), '2027-01-11')
+  assert.equal(params.get('upcoming'), 'true')
 })
 
 test('filters events without a valid coordinate pair from map results', () => {

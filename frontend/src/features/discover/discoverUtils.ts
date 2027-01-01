@@ -8,6 +8,7 @@ import {
   parseVenueCoordinates,
   type VenueCoordinates,
 } from '../events/components/venueCoordinates.ts'
+import { isValidISODate } from '../events/eventsListingState.ts'
 
 export interface EventMapViewport {
   south: number
@@ -43,6 +44,44 @@ export interface DiscoverFilters {
   dateTo: string
   upcoming: boolean
   hubId: string
+}
+
+export function updateMapFiltersSearch(
+  search: string,
+  filters: DiscoverFilters,
+) {
+  const params = new URLSearchParams(search)
+  for (const key of [
+    'search',
+    'category',
+    'city',
+    'format',
+    'date_from',
+    'date_to',
+    'upcoming',
+    'hub_id',
+  ]) {
+    params.delete(key)
+  }
+
+  if (filters.search.trim()) params.set('search', filters.search.trim())
+  if (filters.category) params.set('category', filters.category)
+  if (filters.city.trim()) params.set('city', filters.city.trim())
+  if (filters.format) params.set('format', filters.format)
+  if (isValidISODate(filters.dateFrom)) {
+    params.set('date_from', filters.dateFrom)
+  }
+  if (
+    isValidISODate(filters.dateTo) &&
+    (!filters.dateFrom || filters.dateTo >= filters.dateFrom)
+  ) {
+    params.set('date_to', filters.dateTo)
+  }
+  if (filters.upcoming) params.set('upcoming', 'true')
+  if (filters.hubId) params.set('hub_id', filters.hubId)
+
+  const serialized = params.toString()
+  return serialized ? `?${serialized}` : ''
 }
 
 export type MapResultState =

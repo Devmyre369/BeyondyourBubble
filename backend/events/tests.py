@@ -1671,6 +1671,66 @@ class EventDiscoveryAPITests(APITestCase):
         self.assertEqual(len(response.data["results"]), 1)
         self.assertIsNotNone(response.data["next"])
 
+    def test_discovery_filters_by_inclusive_date_range_and_searches_college(self):
+        selected_date = timezone.localtime(self.starts_at).date()
+        self.create_event(
+            title="Selected Date Event",
+            starts_at=self.starts_at,
+            ends_at=self.ends_at,
+        )
+        self.create_event(
+            title="Previous Date Event",
+            starts_at=self.starts_at - timedelta(days=1),
+            ends_at=self.ends_at - timedelta(days=1),
+        )
+        self.create_event(
+            title="Following Date Event",
+            starts_at=self.starts_at + timedelta(days=1),
+            ends_at=self.ends_at + timedelta(days=1),
+        )
+
+        self.authenticate(self.non_member)
+        date_response = self.client.get(
+            "/api/events/",
+            {
+                "date_from": selected_date.isoformat(),
+                "date_to": selected_date.isoformat(),
+            },
+        )
+
+        self.assertEqual(date_response.status_code, 200)
+        self.assertEqual(
+            [event["title"] for event in date_response.data["results"]],
+            ["Selected Date Event"],
+        )
+
+        self.hub.college_or_parent_organisation = "North Campus University"
+        self.hub.save(update_fields=["college_or_parent_organisation"])
+        college_response = self.client.get(
+            "/api/events/?search=North%20Campus"
+        )
+
+        self.assertEqual(college_response.status_code, 200)
+        self.assertEqual(
+            [event["title"] for event in college_response.data["results"]],
+            [
+                "Previous Date Event",
+                "Selected Date Event",
+                "Following Date Event",
+            ],
+        )
+
+    def test_discovery_rejects_invalid_or_reversed_date_ranges(self):
+        self.authenticate(self.non_member)
+
+        for query in (
+            "?date_from=not-a-date",
+            "?date_from=2027-01-02&date_to=2027-01-01",
+        ):
+            with self.subTest(query=query):
+                response = self.client.get(f"/api/events/{query}")
+                self.assertEqual(response.status_code, 400)
+
     def test_event_choices_returns_plain_list(self):
         event = self.create_event(created_by=self.owner)
 

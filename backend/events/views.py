@@ -149,6 +149,30 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
         event_format = self.request.query_params.get("format")
         hub_id = self.request.query_params.get("hub_id")
         upcoming = self.request.query_params.get("upcoming")
+        date_values = {}
+
+        for name in ("date_from", "date_to"):
+            raw_value = self.request.query_params.get(name, "").strip()
+            if not raw_value:
+                date_values[name] = None
+                continue
+
+            try:
+                parsed_value = parse_date(raw_value)
+            except ValueError:
+                parsed_value = None
+            if parsed_value is None:
+                raise ValidationError({
+                    name: "Provide a valid date in YYYY-MM-DD format."
+                })
+            date_values[name] = parsed_value
+
+        date_from = date_values["date_from"]
+        date_to = date_values["date_to"]
+        if date_from and date_to and date_from > date_to:
+            raise ValidationError({
+                "date_to": "The end date must be on or after the start date."
+            })
 
         if hub_id:
             queryset = queryset.filter(organising_hub_id=hub_id)
@@ -162,6 +186,9 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
                 | Q(venue_name__icontains=search)
                 | Q(venue_address__icontains=search)
                 | Q(city__icontains=search)
+                | Q(
+                    organising_hub__college_or_parent_organisation__icontains=search
+                )
             )
 
         if category:
@@ -172,6 +199,14 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
 
         if event_format:
             queryset = queryset.filter(format=event_format)
+
+        if date_from:
+            queryset = queryset.filter(
+                Q(ends_at__date__gte=date_from)
+                | Q(ends_at__isnull=True, starts_at__date__gte=date_from)
+            )
+        if date_to:
+            queryset = queryset.filter(starts_at__date__lte=date_to)
 
         now = timezone.now()
         return queryset.annotate(

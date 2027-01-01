@@ -21,6 +21,7 @@ import {
 
 import EventCard from '../events/components/EventCard'
 import { getMapTileConfig } from '../events/components/mapTileConfig'
+import { getVenueDirectionsUrl } from '../events/components/venueCoordinates'
 import {
   eventsApi,
   type Event,
@@ -30,7 +31,6 @@ import {
 import {
   EVENT_CATEGORIES,
   getEventsCategoryFromSearch,
-  updateEventCategorySearch,
 } from '../events/eventsListingState'
 import { hubsApi, type HubListItem } from '../../services/hubsApi'
 import {
@@ -40,9 +40,11 @@ import {
   getGeocodedEvents,
   getMapResultState,
   normalizeMapViewport,
+  updateMapFiltersSearch,
   type DiscoverFilters,
   type EventMapViewport,
 } from './discoverUtils'
+import { isValidISODate } from '../events/eventsListingState'
 import './discover.css'
 import 'leaflet/dist/leaflet.css'
 
@@ -89,6 +91,42 @@ interface MapData {
   error: string
 }
 
+interface MapCenterRequest {
+  center: [number, number]
+  zoom: number
+  key: string
+}
+
+function getFiltersFromSearch(search: string): DiscoverFilters {
+  const params = new URLSearchParams(search)
+  const requestedCategory = getEventsCategoryFromSearch(search) ?? ''
+  const requestedFormat = params.get('format') ?? ''
+  const dateFrom = params.get('date_from') ?? ''
+  const dateTo = params.get('date_to') ?? ''
+  const validDateFrom = isValidISODate(dateFrom) ? dateFrom : ''
+  const validDateTo =
+    isValidISODate(dateTo) &&
+    (!validDateFrom || dateTo >= validDateFrom)
+      ? dateTo
+      : ''
+
+  return {
+    ...INITIAL_FILTERS,
+    search: params.get('search') ?? '',
+    category: requestedCategory as EventCategory | '',
+    city: params.get('city') ?? '',
+    format: (['offline', 'hybrid'].includes(requestedFormat)
+      ? requestedFormat
+      : '') as EventFormat | '',
+    dateFrom: validDateFrom,
+    dateTo: validDateTo,
+    upcoming: ['1', 'true', 'yes'].includes(
+      params.get('upcoming') ?? '',
+    ),
+    hubId: params.get('hub_id') ?? '',
+  }
+}
+
 function viewportFromBounds(bounds: LatLngBounds): EventMapViewport {
   return normalizeMapViewport({
     south: bounds.getSouth(),
@@ -114,9 +152,11 @@ function sameViewport(
 function MapViewportReporter({
   active,
   onChange,
+  centerRequest,
 }: {
   active: boolean
   onChange: (viewport: EventMapViewport) => void
+  centerRequest: MapCenterRequest | null
 }) {
   const map = useMap()
   const reportBounds = useCallback(() => {
@@ -136,6 +176,13 @@ function MapViewportReporter({
 
     return () => window.cancelAnimationFrame(frame)
   }, [active, map, reportBounds])
+
+  useEffect(() => {
+    if (!centerRequest) return
+    map.setView(centerRequest.center, centerRequest.zoom, {
+      animate: false,
+    })
+  }, [centerRequest, map])
 
   return null
 }
@@ -208,6 +255,13 @@ function DiscoverEventMarker({
               'Location details coming soon'}
           </p>
           {event.venue_address && <p>{event.venue_address}</p>}
+          <a
+            href={getVenueDirectionsUrl(coordinates)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Get directions <span aria-hidden="true">↗</span>
+          </a>
           <Link to={`/events/${encodeURIComponent(event.id)}`}>
             View event details <span aria-hidden="true">→</span>
           </Link>
@@ -220,12 +274,42 @@ function DiscoverEventMarker({
 export default function DiscoverPage() {
   const location = useLocation()
   const navigate = useNavigate()
+  const searchParams = new URLSearchParams(location.search)
   const categoryFromUrl =
     getEventsCategoryFromSearch(location.search) ?? ''
+  const focusEventId = searchParams.get('event') ?? ''
+  const focusLatitudeParam = searchParams.get('lat')
+  const focusLongitudeParam = searchParams.get('lon')
+  const focusCenterRequest = useMemo(() => {
+    if (!focusEventId || !focusLatitudeParam || !focusLongitudeParam) {
+      return null
+    }
+
+    const latitude = Number(focusLatitudeParam)
+    const longitude = Number(focusLongitudeParam)
+    if (
+      !Number.isFinite(latitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      !Number.isFinite(longitude) ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      return null
+    }
+
+    return {
+      center: [latitude, longitude] as [number, number],
+      zoom: 15,
+      key: `event-${focusEventId}`,
+    }
+  }, [focusEventId, focusLatitudeParam, focusLongitudeParam])
   const [viewport, setViewport] =
     useState<EventMapViewport>(INITIAL_VIEWPORT)
-  const [filters, setFilters] =
-    useState<DiscoverFilters>(INITIAL_FILTERS)
+  const filters = useMemo(
+    () => getFiltersFromSearch(location.search),
+    [location.search],
+  )
   const [mapData, setMapData] = useState<MapData>({
     events: [],
     count: 0,
@@ -233,7 +317,11 @@ export default function DiscoverPage() {
     loading: true,
     error: '',
   })
-  const [selectedEventId, setSelectedEventId] = useState('')
+  const [selectedMapEventId, setSelectedMapEventId] = useState('')
+  const [locationCenterRequest, setLocationCenterRequest] =
+    useState<MapCenterRequest | null>(null)
+  const [locationError, setLocationError] = useState('')
+  const [locating, setLocating] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [mobileView, setMobileView] = useState<'map' | 'list'>('map')
@@ -244,6 +332,13 @@ export default function DiscoverPage() {
   const [organizerLoading, setOrganizerLoading] = useState(false)
   const [organizerError, setOrganizerError] = useState('')
   const [requestGate] = useState(createMapRequestGate)
+  const centerRequest = locationCenterRequest ?? focusCenterRequest
+  const selectedEventId =
+    selectedMapEventId || (focusCenterRequest ? focusEventId : '')
+  const focusError =
+    focusEventId && !focusCenterRequest
+      ? 'This event link does not include a valid public map location.'
+      : ''
 
   const mapParams = useMemo(
     () =>
@@ -278,7 +373,7 @@ export default function DiscoverPage() {
             loading: false,
             error: '',
           })
-          setSelectedEventId((previous) =>
+          setSelectedMapEventId((previous) =>
             events.some((event) => event.id === previous) ? previous : '',
           )
         })
@@ -334,25 +429,23 @@ export default function DiscoverPage() {
     key: K,
     value: DiscoverFilters[K],
   ) => {
-    if (key === 'category') {
-      const search = updateEventCategorySearch(
-        location.search,
-        String(value),
-      )
-      if (search !== location.search) {
-        navigate(
-          {
-            pathname: location.pathname,
-            search,
-            hash: location.hash,
-          },
-          { state: location.state },
-        )
-      }
-      return
-    }
-
-    setFilters((previous) => ({ ...previous, [key]: value }))
+    const nextFilters = { ...filters, [key]: value }
+    const search = updateMapFiltersSearch(
+      location.search,
+      nextFilters,
+    )
+    if (search === location.search) return
+    navigate(
+      {
+        pathname: location.pathname,
+        search,
+        hash: location.hash,
+      },
+      {
+        state: location.state,
+        replace: key === 'search' || key === 'city',
+      },
+    )
   }
 
   const updateViewport = useCallback((nextViewport: EventMapViewport) => {
@@ -362,7 +455,7 @@ export default function DiscoverPage() {
   }, [])
 
   const selectEvent = useCallback((event: Event) => {
-    setSelectedEventId(event.id)
+    setSelectedMapEventId(event.id)
   }, [])
 
   const selectedEvent = mapData.events.find(
@@ -392,10 +485,12 @@ export default function DiscoverPage() {
   }, [organizers, selectedOrganizer])
 
   const clearFilters = () => {
-    setFilters(INITIAL_FILTERS)
     setOrganizerSearch('')
     setSelectedOrganizer(null)
-    const search = updateEventCategorySearch(location.search, '')
+    const search = updateMapFiltersSearch(
+      location.search,
+      INITIAL_FILTERS,
+    )
     if (search !== location.search) {
       navigate(
         {
@@ -406,6 +501,44 @@ export default function DiscoverPage() {
         { state: location.state },
       )
     }
+  }
+
+  const requestCurrentLocation = () => {
+    setLocationError('')
+    if (!navigator.geolocation) {
+      setLocationError('Location access is not available in this browser.')
+      return
+    }
+
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocationCenterRequest({
+          center: [
+            position.coords.latitude,
+            position.coords.longitude,
+          ],
+          zoom: 14,
+          key: `location-${Date.now()}`,
+        })
+        setLocating(false)
+      },
+      (error) => {
+        const message =
+          error.code === error.PERMISSION_DENIED
+            ? 'Location permission was denied. Allow access in browser settings and try again.'
+            : error.code === error.POSITION_UNAVAILABLE
+              ? 'Your current location is unavailable.'
+              : 'The location request timed out. Please try again.'
+        setLocationError(message)
+        setLocating(false)
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000,
+      },
+    )
   }
 
   return (
@@ -639,7 +772,20 @@ export default function DiscoverPage() {
                     }`}
               </span>
             </div>
+            <button
+              type="button"
+              className="discover-location-button"
+              onClick={requestCurrentLocation}
+              disabled={locating}
+            >
+              {locating ? 'Locating…' : 'Use my location'}
+            </button>
           </div>
+          {(focusError || locationError) && (
+            <p className="discover-location-message" role="alert">
+              {focusError || locationError}
+            </p>
+          )}
 
           {mapTileConfig ? (
             <MapContainer
@@ -655,6 +801,7 @@ export default function DiscoverPage() {
               <MapViewportReporter
                 active={mobileView === 'map'}
                 onChange={updateViewport}
+                centerRequest={centerRequest}
               />
               {mapData.events.map((event) => (
                 <DiscoverEventMarker

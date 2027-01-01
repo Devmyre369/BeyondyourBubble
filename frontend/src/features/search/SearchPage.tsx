@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom'
 
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -49,6 +54,7 @@ function normalizeSearchText(value: string): string {
 
 export default function SearchPage() {
   const { user } = useAuth()
+  const isDiscoverRoute = useLocation().pathname === '/explore'
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get('q')?.trim() || ''
@@ -459,8 +465,16 @@ export default function SearchPage() {
 
       {query.length < 2 && (
         <div className="search-page-state">
-          <h2>Search the BYB community</h2>
-          <p>Enter at least two characters to find people, posts, events, and Clubs.</p>
+          <h2>
+            {isDiscoverRoute
+              ? 'Discover the BYB community'
+              : 'Search the BYB community'}
+          </h2>
+          <p>
+            {isDiscoverRoute
+              ? 'Explore people, posts, events, and Clubs with a search.'
+              : 'Enter at least two characters to find people, posts, events, and Clubs.'}
+          </p>
         </div>
       )}
     </div>

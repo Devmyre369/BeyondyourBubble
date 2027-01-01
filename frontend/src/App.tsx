@@ -58,6 +58,11 @@ import HandshakesPage from './features/handshakes/HandshakesPage'
 
 import PublicPageLayout from './components/layout/PublicPageLayout'
 import AppLayout from './components/layout/AppLayout'
+import {
+  DISCOVER_ROUTE,
+  LEGACY_MAP_ROUTE,
+  MAP_ROUTE,
+} from './components/layout/navigationRoutes'
 import BackButton from './components/navigation/BackButton'
 import { getRouteBackFallback } from './components/navigation/routeBackFallback'
 import SplashScreen from './components/SplashScreen'
@@ -318,8 +323,15 @@ export default function App() {
               <Route element={<ProfileRoute />}>
                 <Route path="/saved" element={<SavedPage />} />
 
-                <Route path="/discover" element={<DiscoverPage />} />
-                <Route path="/map" element={<DiscoverPage />} />
+                <Route
+                  path={LEGACY_MAP_ROUTE}
+                  element={<DiscoverPage />}
+                />
+                <Route path={MAP_ROUTE} element={<DiscoverPage />} />
+                <Route
+                  path={DISCOVER_ROUTE}
+                  element={<SearchPage />}
+                />
 
                 <Route
                   path="/create"

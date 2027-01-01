@@ -4,7 +4,11 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
 import { eventsApi, type Event, type EventReportCategory } from '../../services/eventsApi'
-import { parseVenueCoordinates } from './components/venueCoordinates'
+import { getEventMapUrl } from './eventsListingState'
+import {
+  getVenueDirectionsUrl,
+  parseVenueCoordinates,
+} from './components/venueCoordinates'
 import './event-detail.css'
 
 function formatDateTime(value: string | null, options: Intl.DateTimeFormatOptions) {
@@ -69,8 +73,11 @@ export default function EventDetailPage() {
   const venueMapUrl = venueCoordinates
     ? `https://www.openstreetmap.org/?mlat=${venueCoordinates.latitude}&mlon=${venueCoordinates.longitude}#map=17/${venueCoordinates.latitude}/${venueCoordinates.longitude}`
     : ''
+  const bybMapUrl = venueCoordinates
+    ? getEventMapUrl(event.id, {}, venueCoordinates)
+    : ''
   const venueDirectionsUrl = venueCoordinates
-    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${venueCoordinates.latitude},${venueCoordinates.longitude}`)}`
+    ? getVenueDirectionsUrl(venueCoordinates)
     : ''
 
   async function toggleRegistration() {
@@ -192,6 +199,7 @@ export default function EventDetailPage() {
                 <dd>
                   {venueCoordinates.latitude.toFixed(6)}, {venueCoordinates.longitude.toFixed(6)}
                   <div className="event-detail-map-actions">
+                    <Link to={bybMapUrl}>View on BYB Map</Link>
                     <a href={venueMapUrl} target="_blank" rel="noopener noreferrer">
                       View on OpenStreetMap
                     </a>

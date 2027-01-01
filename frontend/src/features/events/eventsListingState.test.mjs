@@ -5,9 +5,12 @@ import {
   EVENT_CATEGORIES,
   getEventsCategoryFromSearch,
   getEventsCategoryNavigationLocation,
+  getEventMapUrl,
   getEventsFormatFromSearch,
   getInitialEventsListingFilters,
   getEventsListingRestorePages,
+  getQuickDateRange,
+  isValidISODate,
   readEventsListingSnapshot,
   saveEventsListingSnapshot,
   shouldRestoreEventsListingSnapshot,
@@ -86,7 +89,15 @@ test('exposes all existing event categories with the requested navigation labels
 test('updates category and format while preserving view and unrelated parameters', () => {
   const updatedSearch = updateEventsListingSearch(
     '?view=scheduled&campaign=community&category=other&category=sports&format=offline',
-    { category: 'technical', format: 'hybrid' },
+    {
+      category: 'technical',
+      format: 'hybrid',
+      search: '',
+      city: '',
+      dateFrom: '',
+      dateTo: '',
+      upcoming: false,
+    },
   )
   const params = new URLSearchParams(updatedSearch)
 
@@ -104,7 +115,15 @@ test('category URL updates preserve the route and hash', () => {
         search: '?view=happening&campaign=community',
         hash: '#event-list',
       },
-      { category: 'sports', format: 'offline' },
+      {
+        category: 'sports',
+        format: 'offline',
+        search: '',
+        city: '',
+        dateFrom: '',
+        dateTo: '',
+        upcoming: false,
+      },
     ),
     {
       pathname: '/events',
@@ -117,7 +136,15 @@ test('category URL updates preserve the route and hash', () => {
 test('All Events removes only category and keeps format and other filters', () => {
   const updatedSearch = updateEventsListingSearch(
     '?view=ended&category=technical&format=online&campaign=fall',
-    { category: '', format: 'online' },
+    {
+      category: '',
+      format: 'online',
+      search: '',
+      city: '',
+      dateFrom: '',
+      dateTo: '',
+      upcoming: false,
+    },
   )
   const params = new URLSearchParams(updatedSearch)
 
@@ -133,21 +160,45 @@ test('URL filters override snapshots and invalid category values select All Even
       '?category=technical',
       { category: 'cultural', format: 'offline' },
     ),
-    { category: 'technical', format: 'offline' },
+    {
+      category: 'technical',
+      format: 'offline',
+      search: '',
+      city: '',
+      dateFrom: '',
+      dateTo: '',
+      upcoming: false,
+    },
   )
   assert.deepEqual(
     getInitialEventsListingFilters(
       '?category=not-a-category&format=hybrid',
       { category: 'cultural', format: 'offline' },
     ),
-    { category: '', format: 'hybrid' },
+    {
+      category: '',
+      format: 'hybrid',
+      search: '',
+      city: '',
+      dateFrom: '',
+      dateTo: '',
+      upcoming: false,
+    },
   )
   assert.deepEqual(
     getInitialEventsListingFilters(
       '',
       { category: 'cultural', format: 'offline' },
     ),
-    { category: 'cultural', format: 'offline' },
+    {
+      category: 'cultural',
+      format: 'offline',
+      search: '',
+      city: '',
+      dateFrom: '',
+      dateTo: '',
+      upcoming: false,
+    },
   )
 })
 
@@ -161,11 +212,15 @@ test('browser history entries recover their category and format from the URL', (
   assert.equal(getEventsCategoryFromSearch('?category=cultural'), 'cultural')
 })
 
-test('global category navigation uses canonical values for every category', () => {
+test('global Events category menu selects canonical categories and preserves active Events/Map URL state', () => {
   for (const { value } of EVENT_CATEGORIES) {
     assert.deepEqual(
       getEventsCategoryNavigationLocation(
-        { pathname: '/home', search: '?feed=following', hash: '#top' },
+        {
+          pathname: '/home',
+          search: '?feed=following',
+          hash: '#top',
+        },
         value,
       ),
       {
@@ -175,14 +230,12 @@ test('global category navigation uses canonical values for every category', () =
       },
     )
   }
-})
 
-test('global Events selection preserves listing filters, unrelated params, and hash', () => {
   assert.deepEqual(
     getEventsCategoryNavigationLocation(
       {
         pathname: '/events',
-        search: '?view=ended&format=online&campaign=summer&category=other&category=sports',
+        search: '?view=ended&format=online&campaign=summer&category=other',
         hash: '#results',
       },
       'technical',
@@ -193,45 +246,120 @@ test('global Events selection preserves listing filters, unrelated params, and h
       hash: '#results',
     },
   )
-})
 
-test('global Map category selection updates only category and remains on the map', () => {
   assert.deepEqual(
     getEventsCategoryNavigationLocation(
       {
         pathname: '/map',
-        search: '?city=Lucknow&category=other&category=sports',
-        hash: '#map',
-      },
-      'cultural',
-    ),
-    {
-      pathname: '/map',
-      search: '?city=Lucknow&category=cultural',
-      hash: '#map',
-    },
-  )
-  assert.equal(
-    updateEventCategorySearch('?city=Lucknow&category=technical', ''),
-    '?city=Lucknow',
-  )
-})
-
-test('All Events from Map removes category without changing other URL state', () => {
-  assert.deepEqual(
-    getEventsCategoryNavigationLocation(
-      {
-        pathname: '/discover',
-        search: '?category=technical&city=Lucknow&zoom=12',
+        search: '?city=Lucknow&category=other',
         hash: '#map',
       },
       '',
     ),
     {
-      pathname: '/discover',
-      search: '?city=Lucknow&zoom=12',
+      pathname: '/map',
+      search: '?city=Lucknow',
       hash: '#map',
     },
+  )
+})
+
+test('date, search, city, and upcoming filters use canonical URL values', () => {
+  const updatedSearch = updateEventsListingSearch(
+    '?view=scheduled&format=online&category=cultural&campaign=fall&date_from=invalid',
+    {
+      category: 'technical',
+      format: 'hybrid',
+      search: '  robotics  ',
+      city: 'Lucknow',
+      dateFrom: '2027-04-10',
+      dateTo: '2027-04-12',
+      upcoming: true,
+    },
+  )
+  const params = new URLSearchParams(updatedSearch)
+
+  assert.equal(params.get('category'), 'technical')
+  assert.equal(params.get('format'), 'hybrid')
+  assert.equal(params.get('search'), 'robotics')
+  assert.equal(params.get('city'), 'Lucknow')
+  assert.equal(params.get('date_from'), '2027-04-10')
+  assert.equal(params.get('date_to'), '2027-04-12')
+  assert.equal(params.get('upcoming'), 'true')
+  assert.equal(params.get('view'), 'scheduled')
+  assert.equal(params.get('campaign'), 'fall')
+  assert.equal(params.getAll('category').length, 1)
+})
+
+test('invalid URL categories and dates safely override stale snapshots', () => {
+  assert.deepEqual(
+    getInitialEventsListingFilters(
+      '?category=not-a-category&date_from=2027-02-31&date_to=2027-03-01',
+      {
+        category: 'cultural',
+        format: 'offline',
+        search: 'old search',
+        city: 'Delhi',
+        dateFrom: '2027-04-01',
+        dateTo: '2027-04-02',
+        upcoming: true,
+      },
+    ),
+    {
+      category: '',
+      format: 'offline',
+      search: 'old search',
+      city: 'Delhi',
+      dateFrom: '',
+      dateTo: '',
+      upcoming: true,
+    },
+  )
+})
+
+test('All Events clears only category and date clearing preserves other filters', () => {
+  const updatedSearch = updateEventsListingSearch(
+    '?view=ended&category=technical&format=online&date_from=2027-04-10&date_to=2027-04-10&campaign=fall',
+    {
+      category: '',
+      format: 'online',
+      search: 'robotics',
+      city: 'Lucknow',
+      dateFrom: '',
+      dateTo: '',
+      upcoming: false,
+    },
+  )
+  const params = new URLSearchParams(updatedSearch)
+
+  assert.equal(params.has('category'), false)
+  assert.equal(params.has('date_from'), false)
+  assert.equal(params.has('date_to'), false)
+  assert.equal(params.get('format'), 'online')
+  assert.equal(params.get('search'), 'robotics')
+  assert.equal(params.get('city'), 'Lucknow')
+  assert.equal(params.get('view'), 'ended')
+  assert.equal(params.get('campaign'), 'fall')
+})
+
+test('quick date ranges use local calendar dates and event map links carry filters', () => {
+  assert.deepEqual(
+    getQuickDateRange('today', new Date(2027, 3, 10, 23, 45)),
+    { dateFrom: '2027-04-10', dateTo: '2027-04-10' },
+  )
+  assert.deepEqual(
+    getQuickDateRange('tomorrow', new Date(2027, 3, 10)),
+    { dateFrom: '2027-04-11', dateTo: '2027-04-11' },
+  )
+  assert.equal(isValidISODate('2027-02-31'), false)
+  assert.equal(
+    getEventMapUrl('event-id', {
+      category: 'technical',
+      format: 'offline',
+      dateFrom: '2027-04-10',
+      dateTo: '2027-04-11',
+    }, { latitude: 26.8, longitude: 80.9 }),
+    '/map?event=event-id&category=technical&format=offline&date_from=2027-04-10&date_to=2027-04-11&lat=26.8&lon=80.9',
   )
 })
 

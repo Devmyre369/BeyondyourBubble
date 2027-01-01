@@ -4,6 +4,7 @@ import { Fragment } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { hubsApi, type HubListItem } from '../../services/hubsApi'
+import NavigationIcon, { type NavigationIconName } from './NavigationIcon'
 
 type SidebarProps = {
   collapsed: boolean
@@ -14,12 +15,12 @@ type SidebarProps = {
 }
 
 const navigationItems = [
-  { label: 'Home', path: '/home', icon: '\u2302', available: true },
-  { label: 'BYB Map', path: '/map', icon: 'discover', available: true },
+  { label: 'Home', path: '/home', icon: 'home', available: true },
+  { label: 'BYB Map', path: '/map', icon: 'map', available: true },
   { label: 'Notifications', path: '/notifications', icon: 'bell', available: true },
   { label: 'Handshakes', path: '/handshakes', icon: 'handshake', available: true },
   { label: 'My Events', path: '/my/events', icon: 'events', available: true },
-  { label: 'Clubs', path: '/clubs', icon: '\u25C8', available: true },
+  { label: 'Clubs', path: '/clubs', icon: 'clubs', available: true },
   { label: 'Saved', path: '/saved', icon: '\u2661', available: true },
 ]
 
@@ -30,6 +31,24 @@ const informationItems = [
   { label: 'Contact', path: '/contact', icon: '\u2709' },
   { label: 'Legal', path: '/terms', icon: '\u00A7' },
 ]
+
+const navigationIconNames: ReadonlySet<string> = new Set([
+  'home',
+  'search',
+  'handshake',
+  'profile',
+  'events',
+  'map',
+  'discover',
+  'clubs',
+  'bell',
+])
+
+function isNavigationIconName(
+  name: string,
+): name is NavigationIconName {
+  return navigationIconNames.has(name)
+}
 
 export default function Sidebar({
   collapsed,
@@ -170,65 +189,11 @@ export default function Sidebar({
                     onClick={onNavigate}
                   >
                     <span className="byb-nav-icon" aria-hidden="true">
-                      {item.icon === 'bell' ? (
-                        <svg
-                          className="byb-sidebar-bell-icon"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          focusable="false"
-                        >
-                          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-                          <path d="M10 21h4" />
-                        </svg>
-                      ) : item.icon === 'handshake' ? (
-                        <svg
-                          className="byb-sidebar-handshake-icon"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          focusable="false"
-                        >
-                          <path d="m8.5 12 2.1 2.1a2 2 0 0 0 2.8 0l2.1-2.1" />
-                          <path d="m3.5 9 3-3h3l2 2 2-2h3l3 3-4 4m-13-4 4 4m-4-4-1.5 1.5 3 3L7 13m13-4 1.5 1.5-3 3L17 13" />
-                        </svg>
-                      ) : item.icon === 'events' ? (
-                        <svg
-                          className="byb-sidebar-events-icon"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          focusable="false"
-                        >
-                          <rect x="3" y="5" width="18" height="16" rx="2" />
-                          <path d="M16 3v4M8 3v4M3 10h18" />
-                          <path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
-                        </svg>
-                      ) : item.icon === 'discover' ? (
-                        <svg
-                          className="byb-sidebar-discover-icon"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          focusable="false"
-                        >
-                          <circle cx="12" cy="12" r="9" />
-                          <path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5 5.5-2.1Z" />
-                        </svg>
-                      ) : item.icon === 'handshake' ? (
-                        item.icon
+                      {isNavigationIconName(item.icon) ? (
+                        <NavigationIcon
+                          name={item.icon}
+                          className="byb-sidebar-nav-icon"
+                        />
                       ) : (
                         item.icon
                       )}
@@ -306,7 +271,10 @@ export default function Sidebar({
                         title="My clubs"
                       >
                         <span className="byb-nav-icon" aria-hidden="true">
-                          ◉
+                          <NavigationIcon
+                            name="clubs"
+                            className="byb-sidebar-nav-icon"
+                          />
                         </span>
                         <span className="byb-nav-text">My clubs</span>
                         <span

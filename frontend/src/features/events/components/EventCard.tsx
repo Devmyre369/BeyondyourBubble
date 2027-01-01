@@ -12,6 +12,7 @@ export interface EventCardProps {
   registrationLoading?: boolean
   onToggleRegistration?: (event: Event) => void
   compact?: boolean
+  mapHref?: string
 }
 
 function getEventDateTime(startsAt: string | null, endsAt: string | null) {
@@ -162,6 +163,7 @@ export default function EventCard({
   registrationLoading = false,
   onToggleRegistration,
   compact = false,
+  mapHref,
 }: EventCardProps) {
   const { date, time } = getEventDateTime(event.starts_at, event.ends_at)
 
@@ -276,13 +278,24 @@ export default function EventCard({
         <OrganiserIdentity event={event} />
 
         {!onSelect && (
-          <Link
-            className="event-card-action"
-            to={`/events/${encodeURIComponent(event.id)}`}
-            aria-label={`View ${event.title}`}
-          >
-            View event <span aria-hidden="true">→</span>
-          </Link>
+          <div className="event-card-actions">
+            <Link
+              className="event-card-action"
+              to={`/events/${encodeURIComponent(event.id)}`}
+              aria-label={`View ${event.title}`}
+            >
+              View event <span aria-hidden="true">→</span>
+            </Link>
+            {mapHref && (
+              <Link
+                className="event-card-action event-card-map-action"
+                to={mapHref}
+                aria-label={`View ${event.title} on the map`}
+              >
+                View on map <span aria-hidden="true">↗</span>
+              </Link>
+            )}
+          </div>
         )}
 
         {showRegistration && (

@@ -255,6 +255,33 @@
   font-size: 10px;
 }
 
+.discover-location-button {
+  min-height: 32px;
+  padding: 0 10px;
+  color: var(--byb-crimson-hover);
+  background: var(--byb-crimson-soft);
+  border: 1px solid var(--byb-crimson-border);
+  border-radius: var(--byb-radius-sm);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.discover-location-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.discover-location-message {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--byb-danger);
+  border-bottom: 1px solid var(--byb-border-subtle);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 .discover-map {
   width: 100%;
   height: min(68vh, 650px);

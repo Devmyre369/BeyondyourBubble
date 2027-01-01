@@ -262,6 +262,12 @@
 }
 
 /* Actions */
+.event-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+
 .event-card-action {
   display: inline-flex;
   align-items: center;
@@ -352,10 +358,15 @@
   color: var(--byb-muted);
 }
 
-.event-card-compact .event-card-action {
+.event-card-compact .event-card-actions {
   grid-column: 2;
   grid-row: 1 / span 3;
+  flex-direction: column;
   align-self: center;
+  gap: 0;
+}
+
+.event-card-compact .event-card-action {
   margin: 0;
   white-space: nowrap;
 }

@@ -53,6 +53,8 @@ export interface EventDiscoveryParams {
   category?: EventCategory
   city?: string
   format?: EventFormat
+  date_from?: string
+  date_to?: string
   page?: number
   upcoming?: boolean
   hub_id?: string

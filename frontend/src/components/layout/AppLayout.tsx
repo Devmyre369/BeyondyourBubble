@@ -9,6 +9,12 @@ import {
   getEventsCategoryFromSearch,
   getEventsCategoryNavigationLocation,
 } from '../../features/events/eventsListingState'
+import {
+  DISCOVER_ROUTE,
+  isMapRoute,
+  primaryNavigationItems,
+} from './navigationRoutes'
+import NavigationIcon from './NavigationIcon'
 import Sidebar from './Sidebar'
 import RightSidebar from './RightSidebar'
 import './app-layout.css'
@@ -16,63 +22,9 @@ import './app-layout.css'
 const mobileNavigation = [
   { label: 'Home', path: '/home', icon: 'home', available: true },
   { label: 'Search', path: '/search', icon: 'search', available: true },
-  { label: 'Handshakes', path: '/handshakes', icon: 'handshakes', available: true },
+  { label: 'Handshakes', path: '/handshakes', icon: 'handshake', available: true },
   { label: 'Profile', path: '/profile', icon: 'profile', available: true },
 ] as const
-
-type MobileNavigationIconName =
-  (typeof mobileNavigation)[number]['icon']
-
-function MobileNavigationIcon({
-  name,
-}: {
-  name: MobileNavigationIconName
-}) {
-  return (
-    <svg
-      className="byb-mobile-nav-icon"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {name === 'home' && (
-        <>
-          <path d="m3 10 9-7 9 7" />
-          <path d="M5 9v12h14V9" />
-          <path d="M9 21v-7h6v7" />
-        </>
-      )}
-
-      {name === 'search' && (
-        <>
-          <circle cx="10.8" cy="10.8" r="6.8" />
-          <path d="m16 16 4.5 4.5" />
-        </>
-      )}
-
-      {name === 'handshakes' && (
-        <>
-          <path d="m8 12 2.2 2.2a2 2 0 0 0 2.8 0l3-3" />
-          <path d="m3 9 4-4 4 2-3 3-3 3-2-4Z" />
-          <path d="m21 9-4-4-4 2 3 3 3 3 2-4Z" />
-          <path d="m7 15 2 2m1-1 2 2m2-2 2 2" />
-        </>
-      )}
-
-      {name === 'profile' && (
-        <>
-          <circle cx="12" cy="8" r="3.5" />
-          <path d="M5 21c.7-3.7 3.2-5.5 7-5.5s6.3 1.8 7 5.5" />
-        </>
-      )}
-    </svg>
-  )
-}
 
 export default function AppLayout() {
   const { profile, isAuthenticated } = useAuth()
@@ -150,30 +102,6 @@ export default function AppLayout() {
     }
   }, [eventsMenuOpen])
 
-  const isEventsCategoryRoute =
-    location.pathname === '/events' ||
-    location.pathname === '/events/' ||
-    location.pathname === '/map' ||
-    location.pathname === '/discover'
-  const selectedNavigationCategory = isEventsCategoryRoute
-    ? getEventsCategoryFromSearch(location.search) ?? ''
-    : null
-
-  const selectEventsCategory = (category: string) => {
-    const nextLocation = getEventsCategoryNavigationLocation(
-      location,
-      category,
-    )
-    setEventsMenuOpen(false)
-    navigate(nextLocation, {
-      state:
-        nextLocation.pathname === location.pathname
-          ? location.state
-          : null,
-    })
-    eventsMenuTriggerRef.current?.focus()
-  }
-
   useEffect(() => {
     if (!mobileSidebarOpen) return
 
@@ -243,7 +171,6 @@ export default function AppLayout() {
 
   useEffect(() => {
     if (!isAuthenticated) {
-      setUnreadNotifications(0)
       return
     }
 
@@ -290,8 +217,32 @@ export default function AppLayout() {
     ? unreadNotifications
     : 0
 
+  const isEventsCategoryRoute =
+    location.pathname === '/events' ||
+    location.pathname.startsWith('/events/') ||
+    isMapRoute(location.pathname)
+  const selectedNavigationCategory = isEventsCategoryRoute
+    ? getEventsCategoryFromSearch(location.search) ?? ''
+    : null
+
+  const selectEventsCategory = (category: string) => {
+    const nextLocation = getEventsCategoryNavigationLocation(
+      location,
+      category,
+    )
+    setEventsMenuOpen(false)
+    navigate(nextLocation, {
+      state:
+        nextLocation.pathname === location.pathname
+          ? location.state
+          : null,
+    })
+    eventsMenuTriggerRef.current?.focus()
+  }
+
   const searchQuery =
-    location.pathname === '/search'
+    location.pathname === '/search' ||
+    location.pathname === DISCOVER_ROUTE
       ? new URLSearchParams(location.search).get('q') || ''
       : ''
 
@@ -303,7 +254,9 @@ export default function AppLayout() {
     })
 
     setMobileSearchOpen(false)
-    navigate(`/search?${params.toString()}`)
+    navigate(
+      `${location.pathname === DISCOVER_ROUTE ? DISCOVER_ROUTE : '/search'}?${params.toString()}`,
+    )
   }
 
   const renderNavigationItem = (
@@ -325,7 +278,10 @@ export default function AppLayout() {
             alt=""
           />
         ) : (
-          <MobileNavigationIcon name={item.icon} />
+          <NavigationIcon
+            name={item.icon}
+            className="byb-mobile-nav-icon"
+          />
         )}
 
         <span>{item.label}</span>
@@ -339,7 +295,10 @@ export default function AppLayout() {
         aria-label={`${item.label}, coming soon`}
         disabled
       >
-        <MobileNavigationIcon name={item.icon} />
+        <NavigationIcon
+          name={item.icon}
+          className="byb-mobile-nav-icon"
+        />
         <span>{item.label}</span>
       </button>
     )
@@ -353,79 +312,55 @@ export default function AppLayout() {
         className="byb-mobile-category-navigation"
         aria-label="BYB navigation"
       >
-        <NavLink
-          to="/home"
-          end
-          className={({ isActive }) =>
-            `byb-category-item${isActive ? ' active' : ''}`
-          }
-        >
-          For You
-        </NavLink>
-
-        <NavLink
-          to="/map"
-          end
-          className={({ isActive }) =>
-            `byb-category-item${isActive ? ' active' : ''}`
-          }
-        >
-          BYB Map
-        </NavLink>
-
-        <button
-          className={`byb-category-item byb-events-menu-trigger${location.pathname.startsWith('/events') ? ' active' : ''}${eventsMenuOpen ? ' is-open' : ''}`}
-          type="button"
-          aria-expanded={eventsMenuOpen}
-          aria-controls="byb-events-category-menu"
-          onClick={() =>
-            setEventsMenuOpen((isOpen) => !isOpen)
-          }
-          ref={eventsMenuTriggerRef}
-        >
-          Events
-          <span className="byb-events-menu-chevron" aria-hidden="true">
-            ⌄
-          </span>
-        </button>
-
-        <NavLink
-          to="/clubs"
-          className={({ isActive }) =>
-            `byb-category-item${isActive ? ' active' : ''}`
-          }
-        >
-          Clubs
-        </NavLink>
-
-        <NavLink
-          to="/about"
-          className={({ isActive }) =>
-            `byb-category-item byb-category-secondary${isActive ? ' active' : ''}`
-          }
-        >
-          About
-        </NavLink>
-
-        <NavLink
-          to="/community-guidelines"
-          className={({ isActive }) =>
-            `byb-category-item byb-category-secondary${isActive ? ' active' : ''}`
-          }
-        >
-          Community
-        </NavLink>
-
-        <NavLink
-          to="/terms"
-          className={({ isActive }) =>
-            `byb-category-item byb-category-secondary${isActive ? ' active' : ''}`
-          }
-        >
-          Legal
-        </NavLink>
+        {primaryNavigationItems.map((item) =>
+          item.label === 'Events' ? (
+            <button
+              key={item.path}
+              className={`byb-category-item byb-events-menu-trigger${location.pathname.startsWith('/events') ? ' active' : ''}${eventsMenuOpen ? ' is-open' : ''}`}
+              type="button"
+              aria-expanded={eventsMenuOpen}
+              aria-controls="byb-events-category-menu"
+              onClick={() =>
+                setEventsMenuOpen((isOpen) => !isOpen)
+              }
+              ref={eventsMenuTriggerRef}
+            >
+              <NavigationIcon
+                name={item.icon}
+                className="byb-primary-nav-icon"
+              />
+              <span>{item.label}</span>
+              <span className="byb-events-menu-chevron" aria-hidden="true">
+                ⌄
+              </span>
+            </button>
+          ) : (
+          <NavLink
+            key={item.path}
+            to={item.path}
+            end={
+              item.path === '/home' ||
+              item.path === '/map' ||
+              item.path === '/explore'
+            }
+            className={({ isActive }) =>
+              `byb-category-item${
+                isActive ||
+                (item.path === '/map' && isMapRoute(location.pathname))
+                  ? ' active'
+                  : ''
+              }`
+            }
+          >
+            <NavigationIcon
+              name={item.icon}
+              className="byb-primary-nav-icon"
+            />
+            <span>{item.label}</span>
+          </NavLink>
+          ),
+        )}
       </nav>
-
       {eventsMenuOpen && (
         <div
           className="byb-events-category-menu"
@@ -554,7 +489,8 @@ export default function AppLayout() {
             ) : (
               <GlobalSearchBox
                 key={
-                  location.pathname === '/search'
+                  location.pathname === '/search' ||
+                  location.pathname === DISCOVER_ROUTE
                     ? `search:${searchQuery}`
                     : 'global-search'
                 }
@@ -596,6 +532,12 @@ export default function AppLayout() {
               className="byb-global-search-slot is-mobile-search-open"
             >
               <GlobalSearchBox
+                key={
+                  location.pathname === '/search' ||
+                  location.pathname === DISCOVER_ROUTE
+                    ? `mobile-search:${searchQuery}`
+                    : 'mobile-global-search'
+                }
                 initialQuery={searchQuery}
                 onSearch={handleGlobalSearch}
                 mobileExpanded

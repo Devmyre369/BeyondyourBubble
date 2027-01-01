@@ -3,6 +3,12 @@ export interface VenueCoordinates {
   longitude: number
 }
 
+export function getVenueDirectionsUrl(
+  coordinates: VenueCoordinates,
+) {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${coordinates.latitude},${coordinates.longitude}`)}`
+}
+
 export function parseVenueCoordinates(
   latitude: string | null,
   longitude: string | null,

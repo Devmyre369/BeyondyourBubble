@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type FormEvent,
 } from 'react'
 import {
   useNavigate,
@@ -15,20 +16,26 @@ import { eventsApi } from '../../services/eventsApi'
 import type {
   Event,
   EventCategory,
+  EventDiscoveryParams,
   EventFormat,
 } from '../../services/eventsApi'
 import {
   EVENT_CATEGORIES,
+  getEventMapUrl,
+  getQuickDateRange,
   getInitialEventsListingFilters,
   getEventsListingRestorePages,
+  isValidISODate,
   readEventsListingSnapshot,
   saveEventsListingSnapshot,
   shouldRestoreEventsListingSnapshot,
   updateEventsListingLocation,
+  type EventsListingFilters,
   type EventsListingLocation,
 } from './eventsListingState'
 import BackButton from '../../components/navigation/BackButton'
 import EventCard from './components/EventCard'
+import { parseVenueCoordinates } from './components/venueCoordinates'
 import './events.css'
 
 const visitedEventsEntryKeys = new Set<string>()
@@ -59,6 +66,22 @@ function getEventsPage(
     },
   )
   return request
+}
+
+function getDiscoveryRequestParams(
+  filters: EventsListingFilters,
+  page: number,
+): EventDiscoveryParams {
+  return {
+    category: (filters.category || undefined) as EventCategory | undefined,
+    format: (filters.format || undefined) as EventFormat | undefined,
+    search: filters.search.trim() || undefined,
+    city: filters.city.trim() || undefined,
+    date_from: filters.dateFrom || undefined,
+    date_to: filters.dateTo || undefined,
+    upcoming: filters.upcoming || undefined,
+    page,
+  }
 }
 
 function getDocumentNavigationType() {
@@ -96,6 +119,35 @@ function getEventSections(events: Event[], now = Date.now()) {
     { title: 'Scheduled', events: upcoming },
     { title: 'Ended', events: ended },
   ].filter((section) => section.events.length > 0)
+}
+
+function getLocalDateString(date: Date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function getCalendarDays(month: Date) {
+  const firstDay = new Date(month.getFullYear(), month.getMonth(), 1)
+  const mondayOffset = (firstDay.getDay() + 6) % 7
+  const start = new Date(
+    firstDay.getFullYear(),
+    firstDay.getMonth(),
+    firstDay.getDate() - mondayOffset,
+  )
+
+  return Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(start)
+    date.setDate(start.getDate() + index)
+    return date
+  })
+}
+
+function parseLocalDate(value: string) {
+  if (!isValidISODate(value)) return null
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, month - 1, day)
 }
 
 export default function EventsPage() {
@@ -160,7 +212,20 @@ function EventsListing({
   )
   const [category, setCategory] = useState(initialFilters.category)
   const [format, setFormat] = useState(initialFilters.format)
+  const [search, setSearch] = useState(initialFilters.search)
+  const [searchDraft, setSearchDraft] = useState(initialFilters.search)
+  const [city, setCity] = useState(initialFilters.city)
+  const [cityDraft, setCityDraft] = useState(initialFilters.city)
+  const [dateFrom, setDateFrom] = useState(initialFilters.dateFrom)
+  const [dateTo, setDateTo] = useState(initialFilters.dateTo)
+  const [upcoming, setUpcoming] = useState(initialFilters.upcoming)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [calendarOpen, setCalendarOpen] = useState(false)
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const selectedDate = parseLocalDate(initialFilters.dateFrom)
+    const date = selectedDate ?? new Date()
+    return new Date(date.getFullYear(), date.getMonth(), 1)
+  })
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState('')
@@ -195,7 +260,15 @@ function EventsListing({
   )
   const scrollTimerRef = useRef<number | null>(null)
   const latestSnapshotRef = useRef({
-    filters: { category, format },
+    filters: {
+      category,
+      format,
+      search,
+      city,
+      dateFrom,
+      dateTo,
+      upcoming,
+    },
     loadedPage,
   })
 
@@ -230,10 +303,27 @@ function EventsListing({
 
   useLayoutEffect(() => {
     latestSnapshotRef.current = {
-      filters: { category, format },
+      filters: {
+        category,
+        format,
+        search,
+        city,
+        dateFrom,
+        dateTo,
+        upcoming,
+      },
       loadedPage,
     }
-  }, [category, format, loadedPage])
+  }, [
+    category,
+    city,
+    dateFrom,
+    dateTo,
+    format,
+    loadedPage,
+    search,
+    upcoming,
+  ])
 
   useEffect(() => {
     if (
@@ -247,10 +337,15 @@ function EventsListing({
     persistSnapshot()
   }, [
     category,
+    city,
+    dateFrom,
+    dateTo,
     format,
     isRestoring,
     loadedPage,
     persistSnapshot,
+    search,
+    upcoming,
   ])
 
   // Fetch events whenever a discovery filter changes.
@@ -275,11 +370,12 @@ function EventsListing({
           : [1]
 
         for (const page of pagesToRestore) {
-          const response = await getEventsPage({
-            category: (category || undefined) as EventCategory | undefined,
-            format: (format || undefined) as EventFormat | undefined,
-            page,
-          })
+          const response = await getEventsPage(
+            getDiscoveryRequestParams(
+              { category, format, search, city, dateFrom, dateTo, upcoming },
+              page,
+            ),
+          )
 
           if (!active || requestId !== requestVersion.current) return
 
@@ -359,8 +455,13 @@ function EventsListing({
     }
   }, [
     category,
+    city,
+    dateFrom,
+    dateTo,
     format,
     retry,
+    search,
+    upcoming,
   ])
 
   async function loadMoreEvents() {
@@ -374,11 +475,12 @@ function EventsListing({
     setError('')
 
     try {
-      const response = await getEventsPage({
-        category: (category || undefined) as EventCategory | undefined,
-        format: (format || undefined) as EventFormat | undefined,
-        page,
-      })
+      const response = await getEventsPage(
+        getDiscoveryRequestParams(
+          { category, format, search, city, dateFrom, dateTo, upcoming },
+          page,
+        ),
+      )
 
       if (requestId !== requestVersion.current) return
 
@@ -433,36 +535,112 @@ function EventsListing({
     setLoadedPage(0)
   }
 
-  function updateFiltersInUrl(nextCategory: string, nextFormat: string) {
-    const nextLocation = updateEventsListingLocation(location, {
-      category: nextCategory,
-      format: nextFormat,
-    })
+  function getCurrentFilters(
+    overrides: Partial<EventsListingFilters> = {},
+  ): EventsListingFilters {
+    return {
+      category,
+      format,
+      search,
+      city,
+      dateFrom,
+      dateTo,
+      upcoming,
+      ...overrides,
+    }
+  }
+
+  function updateFiltersInUrl(filters: EventsListingFilters) {
+    const nextLocation = updateEventsListingLocation(location, filters)
     if (nextLocation.search === location.search) return
 
-    navigate(
-      nextLocation,
-      { state: location.state },
-    )
+    navigate(nextLocation, { state: location.state })
   }
 
   function handleCategoryChange(value: string) {
     if (value !== category) prepareForFilterChange()
     setCategory(value)
-    updateFiltersInUrl(value, format)
+    updateFiltersInUrl(getCurrentFilters({ category: value }))
   }
 
   function handleFormatChange(value: string) {
     if (value !== format) prepareForFilterChange()
     setFormat(value)
-    updateFiltersInUrl(category, value)
+    updateFiltersInUrl(getCurrentFilters({ format: value }))
+  }
+
+  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const value = searchDraft.trim()
+    if (value !== search) prepareForFilterChange()
+    setSearch(value)
+    setSearchDraft(value)
+    updateFiltersInUrl(getCurrentFilters({ search: value }))
+  }
+
+  function handleCitySubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const value = cityDraft.trim()
+    if (value !== city) prepareForFilterChange()
+    setCity(value)
+    setCityDraft(value)
+    updateFiltersInUrl(getCurrentFilters({ city: value }))
+  }
+
+  function applyDateRange(nextDateFrom: string, nextDateTo: string) {
+    if (nextDateFrom === dateFrom && nextDateTo === dateTo) return
+    prepareForFilterChange()
+    setDateFrom(nextDateFrom)
+    setDateTo(nextDateTo)
+    updateFiltersInUrl(
+      getCurrentFilters({
+        dateFrom: nextDateFrom,
+        dateTo: nextDateTo,
+      }),
+    )
+  }
+
+  function handleCalendarDateSelect(value: string) {
+    if (dateFrom === dateTo && dateFrom && value > dateFrom) {
+      applyDateRange(dateFrom, value)
+      return
+    }
+    applyDateRange(value, value)
+  }
+
+  function handleQuickDateSelect(
+    selection: 'today' | 'tomorrow' | 'weekend',
+  ) {
+    const range = getQuickDateRange(selection)
+    applyDateRange(range.dateFrom, range.dateTo)
+  }
+
+  function handleUpcomingChange(value: boolean) {
+    if (value !== upcoming) prepareForFilterChange()
+    setUpcoming(value)
+    updateFiltersInUrl(getCurrentFilters({ upcoming: value }))
   }
 
   function clearFilters() {
     prepareForFilterChange()
     setCategory('')
     setFormat('')
-    updateFiltersInUrl('', '')
+    setSearch('')
+    setSearchDraft('')
+    setCity('')
+    setCityDraft('')
+    setDateFrom('')
+    setDateTo('')
+    setUpcoming(false)
+    updateFiltersInUrl({
+      category: '',
+      format: '',
+      search: '',
+      city: '',
+      dateFrom: '',
+      dateTo: '',
+      upcoming: false,
+    })
   }
 
   useEffect(() => {
@@ -535,8 +713,38 @@ function EventsListing({
     }
   }, [events.length, loading, persistSnapshot, scrollRestoreY])
 
-  const hasActiveFilters = Boolean(category || format)
-  const activeFilterCount = Number(Boolean(category)) + Number(Boolean(format))
+  const hasActiveFilters = Boolean(
+    category || format || search || city || dateFrom || dateTo || upcoming,
+  )
+  const activeFilterCount =
+    Number(Boolean(category)) +
+    Number(Boolean(format)) +
+    Number(Boolean(search)) +
+    Number(Boolean(city)) +
+    Number(Boolean(dateFrom || dateTo)) +
+    Number(upcoming)
+  const calendarDays = getCalendarDays(calendarMonth)
+  const calendarMonthLabel = new Intl.DateTimeFormat(undefined, {
+    month: 'long',
+    year: 'numeric',
+  }).format(calendarMonth)
+  const quickDates = [
+    { key: 'today', label: 'Today' },
+    { key: 'tomorrow', label: 'Tomorrow' },
+    { key: 'weekend', label: 'This weekend' },
+  ] as const
+  const dateFormat = new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+  const selectedDateStart = parseLocalDate(dateFrom)
+  const selectedDateEnd = parseLocalDate(dateTo)
+  const selectedDateSummary = selectedDateStart
+    ? selectedDateEnd && dateTo !== dateFrom
+      ? `${dateFormat.format(selectedDateStart)} – ${dateFormat.format(selectedDateEnd)}`
+      : dateFormat.format(selectedDateStart)
+    : ''
   const selectedCategory = EVENT_CATEGORIES.find(
     (item) => item.value === category,
   )
@@ -565,6 +773,167 @@ function EventsListing({
           what is happening beyond your bubble.
         </p>
       </header>
+
+      <section
+        className="events-discovery-controls"
+        aria-label="Search and date filters"
+      >
+        <form className="events-search-form" onSubmit={handleSearchSubmit}>
+          <label className="events-search-field">
+            <span className="events-visually-hidden">Search events, venues, or colleges</span>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="10.8" cy="10.8" r="6.8" />
+              <path d="m16 16 4.5 4.5" />
+            </svg>
+            <input
+              type="search"
+              value={searchDraft}
+              placeholder="Search events, venues, or colleges"
+              onChange={(event) =>
+                setSearchDraft(event.currentTarget.value)
+              }
+            />
+          </label>
+          <button type="submit">Search events</button>
+        </form>
+
+        <div className="events-date-filter-toolbar">
+          <div className="events-quick-date-filters" aria-label="Quick date filters">
+            {quickDates.map(({ key, label }) => {
+              const range = getQuickDateRange(key)
+              const isSelected =
+                dateFrom === range.dateFrom && dateTo === range.dateTo
+              return (
+                <button
+                  type="button"
+                  className={isSelected ? 'is-selected' : ''}
+                  aria-pressed={isSelected}
+                  key={key}
+                  onClick={() => handleQuickDateSelect(key)}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+          <div className="events-calendar-actions">
+            <button
+              type="button"
+              className="events-calendar-toggle"
+              aria-expanded={calendarOpen}
+              aria-controls="events-date-calendar"
+              onClick={() =>
+                setCalendarOpen((previous) => !previous)
+              }
+            >
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <rect x="3" y="4.5" width="14" height="13" rx="2" />
+                <path d="M6.5 2.5v4M13.5 2.5v4M3 8.5h14" />
+              </svg>
+              Calendar
+            </button>
+            {(dateFrom || dateTo) && (
+              <button
+                type="button"
+                className="events-clear-date"
+                onClick={() => applyDateRange('', '')}
+              >
+                Clear dates
+              </button>
+            )}
+          </div>
+        </div>
+
+        {selectedDateSummary && (
+          <p className="events-active-date-filter" role="status">
+            Showing events for <strong>{selectedDateSummary}</strong>
+          </p>
+        )}
+
+        {calendarOpen && (
+          <div
+            className="events-calendar-panel"
+            id="events-date-calendar"
+            aria-label="Choose event dates"
+          >
+            <div className="events-calendar-heading">
+              <button
+                type="button"
+                aria-label="Previous month"
+                onClick={() =>
+                  setCalendarMonth(
+                    (month) =>
+                      new Date(
+                        month.getFullYear(),
+                        month.getMonth() - 1,
+                        1,
+                      ),
+                  )
+                }
+              >
+                ‹
+              </button>
+              <h3>{calendarMonthLabel}</h3>
+              <button
+                type="button"
+                aria-label="Next month"
+                onClick={() =>
+                  setCalendarMonth(
+                    (month) =>
+                      new Date(
+                        month.getFullYear(),
+                        month.getMonth() + 1,
+                        1,
+                      ),
+                  )
+                }
+              >
+                ›
+              </button>
+            </div>
+            <div className="events-calendar-grid" role="group" aria-label={calendarMonthLabel}>
+              {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(
+                (day, index) => (
+                  <span className="events-calendar-weekday" key={`${day}-${index}`}>
+                    {day}
+                  </span>
+                ),
+              )}
+              {calendarDays.map((day) => {
+                const value = getLocalDateString(day)
+                const inRange =
+                  Boolean(dateFrom) &&
+                  value >= dateFrom &&
+                  (!dateTo || value <= dateTo)
+                const selected =
+                  inRange || (!dateTo && value === dateFrom)
+                const isCurrentMonth =
+                  day.getMonth() === calendarMonth.getMonth()
+                return (
+                  <button
+                    type="button"
+                    key={value}
+                    className={[
+                      !isCurrentMonth ? 'is-outside-month' : '',
+                      selected ? 'is-selected' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    aria-label={new Intl.DateTimeFormat(undefined, {
+                      dateStyle: 'full',
+                    }).format(day)}
+                    aria-pressed={selected}
+                    onClick={() => handleCalendarDateSelect(value)}
+                  >
+                    {day.getDate()}
+                  </button>
+                )
+              })}
+            </div>
+            <p>Select a date, then select a later date to make a range.</p>
+          </div>
+        )}
+      </section>
 
       <section
         className="events-results"
@@ -665,7 +1034,33 @@ function EventsListing({
                 <option value="online">Online</option>
                 <option value="hybrid">Hybrid</option>
               </select>
+
+              <form className="events-city-filter" onSubmit={handleCitySubmit}>
+                <label htmlFor="events-city">City</label>
+                <div>
+                  <input
+                    id="events-city"
+                    value={cityDraft}
+                    placeholder="Any city"
+                    onChange={(event) =>
+                      setCityDraft(event.currentTarget.value)
+                    }
+                  />
+                  <button type="submit">Apply</button>
+                </div>
+              </form>
             </div>
+
+            <label className="events-upcoming-filter">
+              <input
+                type="checkbox"
+                checked={upcoming}
+                onChange={(event) =>
+                  handleUpcomingChange(event.currentTarget.checked)
+                }
+              />
+              Upcoming events only
+            </label>
 
             {hasActiveFilters && (
               <button
@@ -751,9 +1146,28 @@ function EventsListing({
                 <section className="events-date-section" key={section.title} aria-label={`${section.title} events`}>
                   <h3 className="events-date-heading">{section.title}</h3>
                   <div className="events-grid events-list">
-                    {section.events.map((event) => (
-                      <EventCard key={event.id} event={event} compact />
-                    ))}
+                    {section.events.map((event) => {
+                      const coordinates = parseVenueCoordinates(
+                        event.venue_latitude,
+                        event.venue_longitude,
+                      )
+                      return (
+                        <EventCard
+                          key={event.id}
+                          event={event}
+                          compact
+                          mapHref={
+                            coordinates && event.format !== 'online'
+                              ? getEventMapUrl(
+                                  event.id,
+                                  getCurrentFilters(),
+                                  coordinates,
+                                )
+                              : undefined
+                          }
+                        />
+                      )
+                    })}
                   </div>
                 </section>
               ))}

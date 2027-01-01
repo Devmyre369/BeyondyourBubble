@@ -1044,6 +1044,10 @@
    MOBILE
 ======================================== */
 
+.byb-mobile-navigation {
+  display: none;
+}
+
 .byb-primary-navigation-shell {
   position: sticky;
   top: 72px;
@@ -1213,6 +1217,7 @@
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
     min-height: 100vh;
+    padding-bottom: calc(70px + env(safe-area-inset-bottom));
   }
 
   .byb-create-toolbar {
@@ -1276,6 +1281,35 @@
   .byb-category-item.disabled {
     opacity: 0.45;
     cursor: not-allowed;
+  }
+
+  .byb-mobile-create-nav-item {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .byb-mobile-create-button {
+    gap: 2px;
+    color: var(--byb-text);
+  }
+
+  .byb-mobile-create-button.active {
+    color: var(--byb-crimson);
+  }
+
+  .byb-mobile-create-icon {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    color: #fff;
+    background: var(--byb-crimson);
+    border-radius: 50%;
+    font-size: 28px;
+    font-weight: 350;
+    line-height: 1;
   }
 
   .byb-mobile-menu-button {
@@ -1394,6 +1428,69 @@
     width: 100%;
     min-width: 0;
     min-height: 100vh;
+    padding-bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+
+  .byb-mobile-navigation {
+    position: fixed;
+    z-index: 100;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    min-height: 68px;
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--byb-bg-secondary) 96%, transparent);
+    border-top: 1px solid var(--byb-border);
+    backdrop-filter: blur(16px);
+  }
+
+  .byb-mobile-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    min-width: 0;
+    padding: 0;
+    color: var(--byb-muted);
+    background: transparent;
+    border: 0;
+    font: inherit;
+    font-size: 0;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .byb-mobile-nav-item > span:not(.byb-mobile-create-icon) {
+    display: none;
+  }
+
+  .byb-mobile-nav-item.active {
+    color: var(--byb-crimson);
+  }
+
+  .byb-mobile-nav-item.disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+
+  .byb-mobile-nav-icon {
+    display: block;
+    width: 24px;
+    height: 24px;
+  }
+
+  .byb-mobile-profile-avatar {
+    display: block;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 auto;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    object-fit: cover;
   }
 }
 
@@ -1412,6 +1509,11 @@
 ======================================== */
 
 @media (max-width: 600px) {
+  .byb-app-layout,
+  .byb-app-layout.sidebar-collapsed {
+    padding-bottom: 0;
+  }
+
   .byb-create-toolbar.mobile-search-open {
     z-index: 120;
   }
@@ -1435,10 +1537,27 @@
 }
 
 /* ========================================
+   LIGHT THEME MOBILE NAVIGATION
+======================================== */
+
+:root[data-theme="light"] .byb-mobile-navigation {
+  box-shadow: 0 -8px 24px rgba(43, 25, 55, 0.08);
+}
+
+/* ========================================
    SMALL MOBILE
 ======================================== */
 
 @media (max-width: 380px) {
+  .byb-mobile-navigation {
+    padding-right: 4px;
+    padding-left: 4px;
+  }
+
+  .byb-mobile-nav-item {
+    font-size: 9px;
+  }
+
   .byb-create-toolbar {
     padding-right: 8px;
     padding-left: 8px;

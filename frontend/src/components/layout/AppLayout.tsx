@@ -13,8 +13,69 @@ import Sidebar from './Sidebar'
 import RightSidebar from './RightSidebar'
 import './app-layout.css'
 
+const mobileNavigation = [
+  { label: 'Home', path: '/home', icon: 'home', available: true },
+  { label: 'Search', path: '/search', icon: 'search', available: true },
+  { label: 'Handshakes', path: '/handshakes', icon: 'handshakes', available: true },
+  { label: 'Profile', path: '/profile', icon: 'profile', available: true },
+] as const
+
+type MobileNavigationIconName =
+  (typeof mobileNavigation)[number]['icon']
+
+function MobileNavigationIcon({
+  name,
+}: {
+  name: MobileNavigationIconName
+}) {
+  return (
+    <svg
+      className="byb-mobile-nav-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {name === 'home' && (
+        <>
+          <path d="m3 10 9-7 9 7" />
+          <path d="M5 9v12h14V9" />
+          <path d="M9 21v-7h6v7" />
+        </>
+      )}
+
+      {name === 'search' && (
+        <>
+          <circle cx="10.8" cy="10.8" r="6.8" />
+          <path d="m16 16 4.5 4.5" />
+        </>
+      )}
+
+      {name === 'handshakes' && (
+        <>
+          <path d="m8 12 2.2 2.2a2 2 0 0 0 2.8 0l3-3" />
+          <path d="m3 9 4-4 4 2-3 3-3 3-2-4Z" />
+          <path d="m21 9-4-4-4 2 3 3 3 3 2-4Z" />
+          <path d="m7 15 2 2m1-1 2 2m2-2 2 2" />
+        </>
+      )}
+
+      {name === 'profile' && (
+        <>
+          <circle cx="12" cy="8" r="3.5" />
+          <path d="M5 21c.7-3.7 3.2-5.5 7-5.5s6.3 1.8 7 5.5" />
+        </>
+      )}
+    </svg>
+  )
+}
+
 export default function AppLayout() {
-  const { isAuthenticated } = useAuth()
+  const { profile, isAuthenticated } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -244,6 +305,44 @@ export default function AppLayout() {
     setMobileSearchOpen(false)
     navigate(`/search?${params.toString()}`)
   }
+
+  const renderNavigationItem = (
+    item: (typeof mobileNavigation)[number],
+  ) =>
+    item.available ? (
+      <NavLink
+        key={item.path}
+        to={item.path}
+        end={item.path === '/home'}
+        className={({ isActive }) =>
+          `byb-mobile-nav-item${isActive ? ' active' : ''}`
+        }
+      >
+        {item.icon === 'profile' && profile?.profile_picture ? (
+          <img
+            className="byb-mobile-profile-avatar"
+            src={profile.profile_picture}
+            alt=""
+          />
+        ) : (
+          <MobileNavigationIcon name={item.icon} />
+        )}
+
+        <span>{item.label}</span>
+      </NavLink>
+    ) : (
+      <button
+        key={item.path}
+        type="button"
+        className="byb-mobile-nav-item disabled"
+        title={`${item.label} — Coming soon`}
+        aria-label={`${item.label}, coming soon`}
+        disabled
+      >
+        <MobileNavigationIcon name={item.icon} />
+        <span>{item.label}</span>
+      </button>
+    )
 
   const primaryNavigation = (
     <div
@@ -512,6 +611,34 @@ export default function AppLayout() {
       </main>
 
       <RightSidebar />
+
+      <nav
+        className="byb-mobile-navigation"
+        aria-label="Mobile navigation"
+      >
+        {mobileNavigation.slice(0, 2).map(renderNavigationItem)}
+
+        <div className="byb-mobile-create-nav-item">
+          <NavLink
+            to="/create"
+            end
+            className={({ isActive }) =>
+              `byb-mobile-nav-item byb-mobile-create-button${isActive ? ' active' : ''}`
+            }
+            aria-label="Create BYB Vibe"
+          >
+            <span
+              className="byb-mobile-create-icon"
+              aria-hidden="true"
+            >
+              +
+            </span>
+            <span>Create</span>
+          </NavLink>
+        </div>
+
+        {mobileNavigation.slice(2).map(renderNavigationItem)}
+      </nav>
     </div>
   )
 }

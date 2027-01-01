@@ -327,6 +327,7 @@ export function CookiesPage() {
 type TeamMember = {
   name: string
   designation: string
+  photo: string
   github?: string
   linkedin: string
   email: string
@@ -336,6 +337,7 @@ const bybTeam: TeamMember[] = [
   {
     name: 'Dev Kumar',
     designation: 'Troubleshooter',
+    photo: '/images/founders/dev-kumar.webp',
     github: 'https://github.com/Devmyre369',
     linkedin: 'https://www.linkedin.com/in/dev-kumar369/',
     email: 'devvkumar999@gmail.com',
@@ -343,6 +345,7 @@ const bybTeam: TeamMember[] = [
   {
     name: 'Abdullah Hasan',
     designation: 'Data Analyst',
+    photo: '/images/founders/abdullah-hasan.webp',
     github: 'https://github.com/abd811250-max',
     linkedin: 'https://www.linkedin.com/in/abdullah-hasan-5a664a28a/',
     email: 'abd811250@gmail.com',
@@ -350,12 +353,14 @@ const bybTeam: TeamMember[] = [
   {
     name: 'Aviral Tiwari',
     designation: 'Game Developer',
+    photo: '/images/founders/aviral-tiwari.webp',
     linkedin: 'https://www.linkedin.com/in/aviral-tiwari-8763593a8/',
     email: 'aviraltiwari12516@gmail.com',
   },
   {
     name: 'Krishna Gautam',
     designation: 'AI Engineer',
+    photo: '/images/founders/krishna-gautam.webp',
     github: 'https://github.com/krishna-2305',
     linkedin: 'https://www.linkedin.com/in/krishna-gautam-51162a416/',
     email: 'krishnagautam2305@gmail.com',
@@ -446,9 +451,11 @@ export function ContactPage() {
         <div className="byb-team-grid">
           {bybTeam.map((member) => (
             <article className="byb-team-card" key={member.name}>
-              <div
+              <img
                 className="byb-team-photo"
-                aria-label={`${member.name}'s photo placeholder`}
+                src={member.photo}
+                alt={`${member.name}, ${member.designation} at BYB`}
+                loading="lazy"
               />
 
               <div className="byb-team-details">

@@ -407,7 +407,7 @@ select:focus-visible {
 :root[data-theme="light"] body .byb-brand-name span,
 :root[data-theme="light"] body .byb-footer-logo,
 :root[data-theme="light"] body .byb-nav-item.active,
-:root[data-theme="light"] body .byb-mobile-nav-item.active {
+:root[data-theme="light"] body .byb-category-item.active {
   color: var(--byb-crimson) !important;
 }
 

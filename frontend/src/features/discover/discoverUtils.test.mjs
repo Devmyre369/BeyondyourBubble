@@ -8,6 +8,7 @@ import {
   getMapResultState,
   normalizeMapViewport,
 } from './discoverUtils.ts'
+import { getEventsCategoryFromSearch } from '../events/eventsListingState.ts'
 
 test('builds viewport params and forwards supported filters together', () => {
   assert.deepEqual(
@@ -57,6 +58,28 @@ test('omits empty filters while retaining all viewport bounds', () => {
       },
     ),
     { south: 26, west: 80, north: 27, east: 81 },
+  )
+})
+
+test('uses the URL category as the canonical map API category filter', () => {
+  const category = getEventsCategoryFromSearch('?category=workshop')
+
+  assert.equal(category, 'workshop')
+  assert.equal(
+    buildEventMapParams(
+      { south: 26, west: 80, north: 27, east: 81 },
+      {
+        search: '',
+        category: category ?? '',
+        city: '',
+        format: '',
+        dateFrom: '',
+        dateTo: '',
+        upcoming: false,
+        hubId: '',
+      },
+    ).category,
+    'workshop',
   )
 })
 

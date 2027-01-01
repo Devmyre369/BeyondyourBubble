@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react'
 import {
+  useNavigate,
   useLocation,
   useNavigationType,
 } from 'react-router-dom'
@@ -17,28 +18,18 @@ import type {
   EventFormat,
 } from '../../services/eventsApi'
 import {
+  EVENT_CATEGORIES,
+  getInitialEventsListingFilters,
   getEventsListingRestorePages,
   readEventsListingSnapshot,
   saveEventsListingSnapshot,
   shouldRestoreEventsListingSnapshot,
+  updateEventsListingLocation,
   type EventsListingLocation,
 } from './eventsListingState'
 import BackButton from '../../components/navigation/BackButton'
 import EventCard from './components/EventCard'
 import './events.css'
-
-const categories: { value: EventCategory; label: string }[] = [
-  { value: 'technical', label: 'Technical' },
-  { value: 'cultural', label: 'Cultural' },
-  { value: 'academic', label: 'Academic' },
-  { value: 'sports', label: 'Sports' },
-  { value: 'business', label: 'Business & Entrepreneurship' },
-  { value: 'entertainment', label: 'Entertainment' },
-  { value: 'social', label: 'Social & Community' },
-  { value: 'political', label: 'Political & Public Affairs' },
-  { value: 'workshop', label: 'Workshop & Seminar' },
-  { value: 'other', label: 'Other' },
-]
 
 const visitedEventsEntryKeys = new Set<string>()
 const inFlightEventPageRequests = new Map<
@@ -125,6 +116,7 @@ export default function EventsPage() {
     pathname: location.pathname,
     search: location.search,
     hash: location.hash,
+    state: location.state,
   }
 
   return (
@@ -143,6 +135,7 @@ function EventsListing({
   location: EventsListingLocation
   restoreSnapshot: boolean
 }) {
+  const navigate = useNavigate()
   const [storage] = useState<Storage | null>(() => {
     if (typeof window === 'undefined') return null
 
@@ -159,12 +152,14 @@ function EventsListing({
       : null,
   )
   const [events, setEvents] = useState<Event[]>([])
-  const [category, setCategory] = useState(
-    initialSnapshot?.filters.category ?? '',
+  const [initialFilters] = useState(() =>
+    getInitialEventsListingFilters(
+      location.search,
+      initialSnapshot?.filters ?? null,
+    ),
   )
-  const [format, setFormat] = useState(
-    initialSnapshot?.filters.format ?? '',
-  )
+  const [category, setCategory] = useState(initialFilters.category)
+  const [format, setFormat] = useState(initialFilters.format)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -438,20 +433,36 @@ function EventsListing({
     setLoadedPage(0)
   }
 
+  function updateFiltersInUrl(nextCategory: string, nextFormat: string) {
+    const nextLocation = updateEventsListingLocation(location, {
+      category: nextCategory,
+      format: nextFormat,
+    })
+    if (nextLocation.search === location.search) return
+
+    navigate(
+      nextLocation,
+      { state: location.state },
+    )
+  }
+
   function handleCategoryChange(value: string) {
     if (value !== category) prepareForFilterChange()
     setCategory(value)
+    updateFiltersInUrl(value, format)
   }
 
   function handleFormatChange(value: string) {
     if (value !== format) prepareForFilterChange()
     setFormat(value)
+    updateFiltersInUrl(category, value)
   }
 
   function clearFilters() {
     prepareForFilterChange()
     setCategory('')
     setFormat('')
+    updateFiltersInUrl('', '')
   }
 
   useEffect(() => {
@@ -526,6 +537,9 @@ function EventsListing({
 
   const hasActiveFilters = Boolean(category || format)
   const activeFilterCount = Number(Boolean(category)) + Number(Boolean(format))
+  const selectedCategory = EVENT_CATEGORIES.find(
+    (item) => item.value === category,
+  )
   const requestedView = new URLSearchParams(location.search).get('view')
   const selectedView = ['happening', 'scheduled', 'ended'].includes(requestedView || '')
     ? requestedView
@@ -559,6 +573,11 @@ function EventsListing({
         <div className="events-results-heading">
           <div className="events-results-title-group">
             <h2 id="events-results-title">Events to explore</h2>
+            {selectedCategory && (
+              <span className="events-selected-category">
+                {selectedCategory.navigationLabel}
+              </span>
+            )}
             {!loading && (
               <p className="events-results-count">
                 {count} {count === 1 ? 'event' : 'events'} found
@@ -626,7 +645,7 @@ function EventsListing({
                 }
               >
                 <option value="">All categories</option>
-                {categories.map((item) => (
+                {EVENT_CATEGORIES.map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
                   </option>

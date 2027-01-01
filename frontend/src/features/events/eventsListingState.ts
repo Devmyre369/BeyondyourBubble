@@ -1,13 +1,168 @@
+import type {
+  EventCategory,
+  EventFormat,
+} from '../../services/eventsApi'
+
 export interface EventsListingLocation {
   key: string
   pathname: string
   search: string
   hash: string
+  state?: unknown
 }
 
 export interface EventsListingFilters {
   category: string
   format: string
+}
+
+export const EVENT_CATEGORIES: {
+  value: EventCategory
+  label: string
+  navigationLabel: string
+}[] = [
+  { value: 'technical', label: 'Technical', navigationLabel: 'Technology' },
+  { value: 'cultural', label: 'Cultural', navigationLabel: 'Culture' },
+  { value: 'academic', label: 'Academic', navigationLabel: 'Academics' },
+  { value: 'sports', label: 'Sports', navigationLabel: 'Sports' },
+  {
+    value: 'business',
+    label: 'Business & Entrepreneurship',
+    navigationLabel: 'Business',
+  },
+  {
+    value: 'entertainment',
+    label: 'Entertainment',
+    navigationLabel: 'Entertainment',
+  },
+  {
+    value: 'social',
+    label: 'Social & Community',
+    navigationLabel: 'Community',
+  },
+  {
+    value: 'political',
+    label: 'Political & Public Affairs',
+    navigationLabel: 'Politics',
+  },
+  {
+    value: 'workshop',
+    label: 'Workshop & Seminar',
+    navigationLabel: 'Workshops',
+  },
+  { value: 'other', label: 'Other', navigationLabel: 'Other' },
+]
+
+const CATEGORIES = new Set<string>(
+  EVENT_CATEGORIES.map(({ value }) => value),
+)
+const FORMATS = new Set<string>(['offline', 'online', 'hybrid'])
+
+export function getEventsCategoryFromSearch(
+  search: string,
+): EventCategory | '' | null {
+  const params = new URLSearchParams(search)
+  if (!params.has('category')) return null
+
+  const category = params.get('category') ?? ''
+  return CATEGORIES.has(category as EventCategory)
+    ? category as EventCategory
+    : ''
+}
+
+export function getEventsFormatFromSearch(
+  search: string,
+): EventFormat | '' | null {
+  const params = new URLSearchParams(search)
+  if (!params.has('format')) return null
+
+  const format = params.get('format') ?? ''
+  return FORMATS.has(format as EventFormat)
+    ? format as EventFormat
+    : ''
+}
+
+export function updateEventCategorySearch(
+  search: string,
+  category: string,
+) {
+  const params = new URLSearchParams(search)
+  params.delete('category')
+
+  if (CATEGORIES.has(category as EventCategory)) {
+    params.set('category', category)
+  }
+
+  const serialized = params.toString()
+  return serialized ? `?${serialized}` : ''
+}
+
+export function getEventsCategoryNavigationLocation(
+  location: Pick<EventsListingLocation, 'pathname' | 'search' | 'hash'>,
+  category: string,
+): Pick<EventsListingLocation, 'pathname' | 'search' | 'hash'> {
+  const staysOnCurrentRoute =
+    location.pathname === '/events' ||
+    location.pathname === '/events/' ||
+    location.pathname === '/map' ||
+    location.pathname === '/discover'
+  const pathname = staysOnCurrentRoute ? location.pathname : '/events'
+
+  return {
+    pathname,
+    search: updateEventCategorySearch(
+      staysOnCurrentRoute ? location.search : '',
+      category,
+    ),
+    hash: staysOnCurrentRoute ? location.hash : '',
+  }
+}
+
+export function getInitialEventsListingFilters(
+  search: string,
+  fallback: EventsListingFilters | null,
+): EventsListingFilters {
+  const categoryFromUrl = getEventsCategoryFromSearch(search)
+  const formatFromUrl = getEventsFormatFromSearch(search)
+
+  return {
+    category: categoryFromUrl !== null
+      ? categoryFromUrl
+      : fallback?.category ?? '',
+    format: formatFromUrl !== null
+      ? formatFromUrl
+      : fallback?.format ?? '',
+  }
+}
+
+export function updateEventsListingSearch(
+  search: string,
+  filters: EventsListingFilters,
+) {
+  const categorySearch = updateEventCategorySearch(
+    search,
+    filters.category,
+  )
+  const params = new URLSearchParams(categorySearch)
+  params.delete('format')
+
+  if (FORMATS.has(filters.format as EventFormat)) {
+    params.set('format', filters.format)
+  }
+
+  const serialized = params.toString()
+  return serialized ? `?${serialized}` : ''
+}
+
+export function updateEventsListingLocation(
+  location: Pick<EventsListingLocation, 'pathname' | 'search' | 'hash'>,
+  filters: EventsListingFilters,
+): Pick<EventsListingLocation, 'pathname' | 'search' | 'hash'> {
+  return {
+    pathname: location.pathname,
+    search: updateEventsListingSearch(location.search, filters),
+    hash: location.hash,
+  }
 }
 
 export interface EventsListingSnapshot {
@@ -44,20 +199,6 @@ export function shouldRestoreEventsListingSnapshot(
 const STORAGE_PREFIX = 'byb:events-listing:v1:'
 const SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000
 const MAX_RESTORABLE_PAGE = 250
-const CATEGORIES = new Set([
-  'technical',
-  'cultural',
-  'academic',
-  'sports',
-  'business',
-  'entertainment',
-  'social',
-  'political',
-  'workshop',
-  'other',
-])
-const FORMATS = new Set(['offline', 'online', 'hybrid'])
-
 function storageKey(locationKey: string) {
   return `${STORAGE_PREFIX}${encodeURIComponent(locationKey)}`
 }

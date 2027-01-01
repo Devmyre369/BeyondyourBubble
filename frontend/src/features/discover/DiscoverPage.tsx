@@ -9,7 +9,7 @@ import L, {
   type LatLngBounds,
   type Marker as LeafletMarker,
 } from 'leaflet'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   MapContainer,
   Marker,
@@ -27,6 +27,11 @@ import {
   type EventCategory,
   type EventFormat,
 } from '../../services/eventsApi'
+import {
+  EVENT_CATEGORIES,
+  getEventsCategoryFromSearch,
+  updateEventCategorySearch,
+} from '../events/eventsListingState'
 import { hubsApi, type HubListItem } from '../../services/hubsApi'
 import {
   buildEventMapParams,
@@ -49,18 +54,10 @@ const INITIAL_VIEWPORT: EventMapViewport = {
   east: 81.35,
 }
 
-const CATEGORIES: { value: EventCategory; label: string }[] = [
-  { value: 'technical', label: 'Technical' },
-  { value: 'cultural', label: 'Cultural' },
-  { value: 'academic', label: 'Academic' },
-  { value: 'sports', label: 'Sports' },
-  { value: 'business', label: 'Business & Entrepreneurship' },
-  { value: 'entertainment', label: 'Entertainment' },
-  { value: 'social', label: 'Social & Community' },
-  { value: 'political', label: 'Political & Public Affairs' },
-  { value: 'workshop', label: 'Workshop & Seminar' },
-  { value: 'other', label: 'Other' },
-]
+const CATEGORIES = EVENT_CATEGORIES.map(({ value, label }) => ({
+  value,
+  label,
+}))
 
 const FORMATS: { value: EventFormat; label: string }[] = [
   { value: 'offline', label: 'Offline' },
@@ -221,6 +218,10 @@ function DiscoverEventMarker({
 }
 
 export default function DiscoverPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const categoryFromUrl =
+    getEventsCategoryFromSearch(location.search) ?? ''
   const [viewport, setViewport] =
     useState<EventMapViewport>(INITIAL_VIEWPORT)
   const [filters, setFilters] =
@@ -245,8 +246,12 @@ export default function DiscoverPage() {
   const [requestGate] = useState(createMapRequestGate)
 
   const mapParams = useMemo(
-    () => buildEventMapParams(viewport, filters),
-    [filters, viewport],
+    () =>
+      buildEventMapParams(viewport, {
+        ...filters,
+        category: categoryFromUrl,
+      }),
+    [categoryFromUrl, filters, viewport],
   )
 
   useEffect(() => {
@@ -329,6 +334,24 @@ export default function DiscoverPage() {
     key: K,
     value: DiscoverFilters[K],
   ) => {
+    if (key === 'category') {
+      const search = updateEventCategorySearch(
+        location.search,
+        String(value),
+      )
+      if (search !== location.search) {
+        navigate(
+          {
+            pathname: location.pathname,
+            search,
+            hash: location.hash,
+          },
+          { state: location.state },
+        )
+      }
+      return
+    }
+
     setFilters((previous) => ({ ...previous, [key]: value }))
   }
 
@@ -351,7 +374,7 @@ export default function DiscoverPage() {
   )
   const activeFilterCount =
     Number(Boolean(filters.search.trim())) +
-    Number(Boolean(filters.category)) +
+    Number(Boolean(categoryFromUrl)) +
     Number(Boolean(filters.city.trim())) +
     Number(Boolean(filters.format)) +
     Number(Boolean(filters.dateFrom || filters.dateTo)) +
@@ -372,6 +395,17 @@ export default function DiscoverPage() {
     setFilters(INITIAL_FILTERS)
     setOrganizerSearch('')
     setSelectedOrganizer(null)
+    const search = updateEventCategorySearch(location.search, '')
+    if (search !== location.search) {
+      navigate(
+        {
+          pathname: location.pathname,
+          search,
+          hash: location.hash,
+        },
+        { state: location.state },
+      )
+    }
   }
 
   return (
@@ -431,7 +465,7 @@ export default function DiscoverPage() {
             <label>
               Category
               <select
-                value={filters.category}
+                value={categoryFromUrl}
                 onChange={(event) =>
                   updateFilter(
                     'category',

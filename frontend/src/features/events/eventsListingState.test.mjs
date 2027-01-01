@@ -2,10 +2,18 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
+  EVENT_CATEGORIES,
+  getEventsCategoryFromSearch,
+  getEventsCategoryNavigationLocation,
+  getEventsFormatFromSearch,
+  getInitialEventsListingFilters,
   getEventsListingRestorePages,
   readEventsListingSnapshot,
   saveEventsListingSnapshot,
   shouldRestoreEventsListingSnapshot,
+  updateEventCategorySearch,
+  updateEventsListingLocation,
+  updateEventsListingSearch,
 } from './eventsListingState.ts'
 
 function createStorage() {
@@ -51,6 +59,179 @@ test('stores and restores a snapshot for the matching history entry', () => {
   assert.deepEqual(
     readEventsListingSnapshot(location, storage, 11_000),
     snapshot,
+  )
+})
+
+test('exposes all existing event categories with the requested navigation labels', () => {
+  assert.deepEqual(
+    EVENT_CATEGORIES.map(({ value, navigationLabel }) => [
+      value,
+      navigationLabel,
+    ]),
+    [
+      ['technical', 'Technology'],
+      ['cultural', 'Culture'],
+      ['academic', 'Academics'],
+      ['sports', 'Sports'],
+      ['business', 'Business'],
+      ['entertainment', 'Entertainment'],
+      ['social', 'Community'],
+      ['political', 'Politics'],
+      ['workshop', 'Workshops'],
+      ['other', 'Other'],
+    ],
+  )
+})
+
+test('updates category and format while preserving view and unrelated parameters', () => {
+  const updatedSearch = updateEventsListingSearch(
+    '?view=scheduled&campaign=community&category=other&category=sports&format=offline',
+    { category: 'technical', format: 'hybrid' },
+  )
+  const params = new URLSearchParams(updatedSearch)
+
+  assert.deepEqual(params.getAll('category'), ['technical'])
+  assert.deepEqual(params.getAll('format'), ['hybrid'])
+  assert.equal(params.get('view'), 'scheduled')
+  assert.equal(params.get('campaign'), 'community')
+})
+
+test('category URL updates preserve the route and hash', () => {
+  assert.deepEqual(
+    updateEventsListingLocation(
+      {
+        pathname: '/events',
+        search: '?view=happening&campaign=community',
+        hash: '#event-list',
+      },
+      { category: 'sports', format: 'offline' },
+    ),
+    {
+      pathname: '/events',
+      search: '?view=happening&campaign=community&category=sports&format=offline',
+      hash: '#event-list',
+    },
+  )
+})
+
+test('All Events removes only category and keeps format and other filters', () => {
+  const updatedSearch = updateEventsListingSearch(
+    '?view=ended&category=technical&format=online&campaign=fall',
+    { category: '', format: 'online' },
+  )
+  const params = new URLSearchParams(updatedSearch)
+
+  assert.equal(params.has('category'), false)
+  assert.equal(params.get('format'), 'online')
+  assert.equal(params.get('view'), 'ended')
+  assert.equal(params.get('campaign'), 'fall')
+})
+
+test('URL filters override snapshots and invalid category values select All Events', () => {
+  assert.deepEqual(
+    getInitialEventsListingFilters(
+      '?category=technical',
+      { category: 'cultural', format: 'offline' },
+    ),
+    { category: 'technical', format: 'offline' },
+  )
+  assert.deepEqual(
+    getInitialEventsListingFilters(
+      '?category=not-a-category&format=hybrid',
+      { category: 'cultural', format: 'offline' },
+    ),
+    { category: '', format: 'hybrid' },
+  )
+  assert.deepEqual(
+    getInitialEventsListingFilters(
+      '',
+      { category: 'cultural', format: 'offline' },
+    ),
+    { category: 'cultural', format: 'offline' },
+  )
+})
+
+test('browser history entries recover their category and format from the URL', () => {
+  assert.equal(getEventsCategoryFromSearch('?category=technical'), 'technical')
+  assert.equal(getEventsFormatFromSearch('?category=technical&format=offline'), 'offline')
+  assert.equal(
+    shouldRestoreEventsListingSnapshot('POP', 'navigate', true),
+    true,
+  )
+  assert.equal(getEventsCategoryFromSearch('?category=cultural'), 'cultural')
+})
+
+test('global category navigation uses canonical values for every category', () => {
+  for (const { value } of EVENT_CATEGORIES) {
+    assert.deepEqual(
+      getEventsCategoryNavigationLocation(
+        { pathname: '/home', search: '?feed=following', hash: '#top' },
+        value,
+      ),
+      {
+        pathname: '/events',
+        search: `?category=${value}`,
+        hash: '',
+      },
+    )
+  }
+})
+
+test('global Events selection preserves listing filters, unrelated params, and hash', () => {
+  assert.deepEqual(
+    getEventsCategoryNavigationLocation(
+      {
+        pathname: '/events',
+        search: '?view=ended&format=online&campaign=summer&category=other&category=sports',
+        hash: '#results',
+      },
+      'technical',
+    ),
+    {
+      pathname: '/events',
+      search: '?view=ended&format=online&campaign=summer&category=technical',
+      hash: '#results',
+    },
+  )
+})
+
+test('global Map category selection updates only category and remains on the map', () => {
+  assert.deepEqual(
+    getEventsCategoryNavigationLocation(
+      {
+        pathname: '/map',
+        search: '?city=Lucknow&category=other&category=sports',
+        hash: '#map',
+      },
+      'cultural',
+    ),
+    {
+      pathname: '/map',
+      search: '?city=Lucknow&category=cultural',
+      hash: '#map',
+    },
+  )
+  assert.equal(
+    updateEventCategorySearch('?city=Lucknow&category=technical', ''),
+    '?city=Lucknow',
+  )
+})
+
+test('All Events from Map removes category without changing other URL state', () => {
+  assert.deepEqual(
+    getEventsCategoryNavigationLocation(
+      {
+        pathname: '/discover',
+        search: '?category=technical&city=Lucknow&zoom=12',
+        hash: '#map',
+      },
+      '',
+    ),
+    {
+      pathname: '/discover',
+      search: '?city=Lucknow&zoom=12',
+      hash: '#map',
+    },
   )
 })
 

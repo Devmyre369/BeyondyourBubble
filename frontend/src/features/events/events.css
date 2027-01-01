@@ -8,7 +8,7 @@
 }
 
 .events-page-header {
-  margin-bottom: 24px;
+  margin-bottom: 12px;
 }
 
 .events-page-title-row {
@@ -55,6 +55,20 @@
 
 .events-results-title-group {
   min-width: 0;
+}
+
+.events-selected-category {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  margin-top: 7px;
+  padding: 0 9px;
+  color: var(--byb-crimson-hover);
+  background: var(--byb-crimson-soft);
+  border: 1px solid var(--byb-crimson-border);
+  border-radius: var(--byb-radius-full);
+  font-size: 10px;
+  font-weight: 700;
 }
 
 .events-results-heading h2 {
@@ -347,7 +361,7 @@
   }
 
   .events-page-header {
-    margin-bottom: 20px;
+    margin-bottom: 12px;
   }
 
   .events-page-title-row {

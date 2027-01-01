@@ -10,7 +10,6 @@ import './app-layout.css'
 
 const mobileNavigation = [
   { label: 'Home', path: '/home', icon: 'home', available: true },
-  { label: 'Search', path: '/search', icon: 'explore', available: true },
   { label: 'Handshakes', path: '/handshakes', icon: 'handshakes', available: true },
   { label: 'Profile', path: '/profile', icon: 'profile', available: true },
 ] as const

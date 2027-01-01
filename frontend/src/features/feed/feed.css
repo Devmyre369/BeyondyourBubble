@@ -137,6 +137,18 @@
   min-width: 0;
 }
 
+.create-post-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.create-post-title-row .byb-back-button {
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
+}
+
 .feed-search-eyebrow {
   display: block;
   margin-bottom: 7px;
@@ -1185,7 +1197,7 @@
     padding-bottom: 17px;
   }
 
-  .feed-refresh { align-self: flex-start; }
+  .feed-refresh { align-self: flex-end; }
 
   .feed-header h1 {
     font-size: 23px;

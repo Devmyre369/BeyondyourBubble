@@ -1,6 +1,8 @@
 
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../../context/AuthContext'
+import BackButton from '../../../components/navigation/BackButton'
 import '../information.css'
 
 type InformationSection = {
@@ -22,11 +24,21 @@ function InformationDocument({
   sections: InformationSection[]
   children?: ReactNode
 }) {
+  const { isAuthenticated } = useAuth()
+
   return (
     <article className="information-page">
       <header className="information-hero">
-        <span className="information-eyebrow">{eyebrow}</span>
-        <h1 className="information-title">{title}</h1>
+        <div className="information-heading-row">
+          <BackButton
+            fallbackTo={isAuthenticated ? '/home' : '/'}
+            className="information-back-button"
+          />
+          <div className="information-heading-copy">
+            <span className="information-eyebrow">{eyebrow}</span>
+            <h1 className="information-title">{title}</h1>
+          </div>
+        </div>
         <p className="information-lead">{lead}</p>
       </header>
 

@@ -12,7 +12,6 @@ import FollowButton from '../profile/components/FollowButton'
 import ShareProfileButton from '../profile/components/ShareProfileButton'
 import VibeSpaceProfile from '../profile/components/VibeSpaceProfile'
 import HandshakeButton from '../handshakes/HandshakeButton'
-import BackButton from '../../components/navigation/BackButton'
 import {
   resolveProfileClubCategory,
   resolveProfileEventCategory,
@@ -36,7 +35,7 @@ export default function PublicUserProfilePage({
     section: sectionParam,
     category: categoryParam,
   } = useParams()
-  const { user, isAuthenticated } = useAuth()
+  const { user } = useAuth()
   const section = isEventsRoute
     ? 'events'
     : isClubsRoute
@@ -169,11 +168,6 @@ export default function PublicUserProfilePage({
 
   return (
     <main className="vibespace-profile-page">
-      {isAuthenticated && !isOwnProfile && (
-        <div className="vibespace-profile-back">
-          <BackButton fallbackTo="/home" />
-        </div>
-      )}
       <VibeSpaceProfile
         key={profile.username}
         profile={profile}

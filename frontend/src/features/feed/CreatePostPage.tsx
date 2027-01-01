@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { hubsApi, type HubListItem } from '../../services/hubsApi'
 import vibespaceApi, { type EventChoice } from '../../services/vibespaceApi'
 import { eventsApi, type EventCategory, type EventFormat, type EventRegistrationMode } from '../../services/eventsApi'
+import BackButton from '../../components/navigation/BackButton'
 import './feed.css'
 
 type ContentType = 'vibe' | 'moment'
@@ -216,8 +217,11 @@ export default function CreatePostPage({
   return (
     <div className="feed-page create-post-page">
       <header className="feed-header">
-        <div>
-          <h1>Create BYB Vibes</h1>
+        <div className="feed-search-intro">
+          <div className="create-post-title-row">
+            <BackButton fallbackTo="/home" />
+            <h1>Create BYB Vibes</h1>
+          </div>
           <p>Share a Text Vibes and Moments with your community.</p>
         </div>
       </header>

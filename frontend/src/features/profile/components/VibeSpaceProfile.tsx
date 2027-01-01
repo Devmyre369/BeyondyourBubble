@@ -1,7 +1,10 @@
 
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
+import { useAuth } from '../../../context/AuthContext'
+import BackButton from '../../../components/navigation/BackButton'
+import { getRouteBackFallback } from '../../../components/navigation/routeBackFallback'
 import type {
   ProfileStatistics as ProfileStatisticsData,
   UserProfile,
@@ -389,6 +392,8 @@ export default function VibeSpaceProfile({
   showAbout,
   actions,
 }: VibeSpaceProfileProps) {
+  const { isAuthenticated } = useAuth()
+  const location = useLocation()
   const [failedAvatarUrl, setFailedAvatarUrl] = useState('')
 
   const displayName =
@@ -402,6 +407,17 @@ export default function VibeSpaceProfile({
   return (
     <div className="vibespace-profile">
       <header className="vibespace-profile-header">
+        {isAuthenticated && (
+          <div className="vibespace-profile-header-back">
+            <BackButton
+              fallbackTo={getRouteBackFallback(
+                location.pathname,
+                location.state,
+                isAuthenticated,
+              )}
+            />
+          </div>
+        )}
         <div className="vibespace-profile-identity-group">
           <div className="vibespace-profile-avatar">
             {profile.profile_picture && !avatarFailed ? (

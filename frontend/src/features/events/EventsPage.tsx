@@ -543,7 +543,7 @@ function EventsListing({
           <h1>
             {selectedView
               ? `${selectedView[0].toUpperCase()}${selectedView.slice(1)} Events`
-              : 'Discover Events'}
+              : 'Events'}
           </h1>
         </div>
         <p>

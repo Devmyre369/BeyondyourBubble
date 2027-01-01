@@ -464,9 +464,7 @@ export default function FeedPage() {
     <div className="feed-page">
       <header className="feed-header">
         <div className="feed-search-intro">
-          <span className="feed-search-eyebrow">DISCOVER BYB</span>
-          <h1>Find what moves you.</h1>
-          <p>Find people, posts, Vibes, events, and Clubs using the search above.</p>
+          <span className="feed-search-eyebrow">FEED</span>
         </div>
         <button
           className="feed-refresh"

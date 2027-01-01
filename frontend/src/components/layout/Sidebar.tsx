@@ -18,7 +18,7 @@ const navigationItems = [
   { label: 'Discover', path: '/discover', icon: 'discover', available: true },
   { label: 'Notifications', path: '/notifications', icon: 'bell', available: true },
   { label: 'Handshakes', path: '/handshakes', icon: 'handshake', available: true },
-  { label: 'Events', path: '/my/events', icon: 'events', available: true },
+  { label: 'My Events', path: '/my/events', icon: 'events', available: true },
   { label: 'Clubs', path: '/clubs', icon: '\u25C8', available: true },
   { label: 'Saved', path: '/saved', icon: '\u2661', available: true },
 ]
@@ -125,7 +125,13 @@ export default function Sidebar({
                 : 'Collapse sidebar'
           }
         >
-          {mobile ? '\u00D7' : collapsed ? '\u00BB' : '\u00AB'}
+          {mobile
+            ? mobileOpen
+              ? '\u00AB'
+              : '\u00BB'
+            : collapsed
+              ? '\u00BB'
+              : '\u00AB'}
         </button>
       </div>
 
@@ -231,7 +237,7 @@ export default function Sidebar({
                     <span className="byb-nav-text">{item.label}</span>
                   </NavLink>
 
-                  {item.label === 'Events' && (
+                  {item.label === 'My Events' && (
                     <div className="byb-event-shortcuts">
                       <button
                         type="button"
@@ -297,12 +303,12 @@ export default function Sidebar({
                         aria-expanded={clubsOpen}
                         aria-controls="byb-your-clubs-list"
                         onClick={() => setClubsOpen((open) => !open)}
-                        title="Your clubs"
+                        title="My clubs"
                       >
                         <span className="byb-nav-icon" aria-hidden="true">
                           ◉
                         </span>
-                        <span className="byb-nav-text">Your clubs</span>
+                        <span className="byb-nav-text">My clubs</span>
                         <span
                           className="byb-your-clubs-chevron"
                           aria-hidden="true"

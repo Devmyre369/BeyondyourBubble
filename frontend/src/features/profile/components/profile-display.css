@@ -12,10 +12,6 @@
   box-sizing: border-box;
 }
 
-.vibespace-profile-back {
-  margin-bottom: 14px;
-}
-
 .vibespace-profile {
   display: grid;
   gap: 16px;
@@ -31,6 +27,17 @@
     var(--byb-bg-secondary);
   border: 1px solid var(--byb-border);
   border-radius: var(--byb-radius-xl);
+}
+
+.vibespace-profile-header-back {
+  height: 40px;
+  margin: -10px 0 4px -10px;
+}
+
+.vibespace-profile-header-back .byb-back-button {
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
 }
 
 .vibespace-profile-identity-group {
@@ -233,6 +240,64 @@
 .follow-control {
   position: relative;
   display: inline-flex;
+}
+
+.follow-control .follow-button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 13px;
+  color: var(--byb-text-secondary);
+  background: var(--byb-surface);
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-full);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--byb-transition-fast),
+    background var(--byb-transition-fast),
+    border-color var(--byb-transition-fast),
+    transform var(--byb-transition-fast);
+}
+
+.follow-control .follow-button:not(.is-following) {
+  color: #fff;
+  background: var(--byb-gradient-primary);
+  border-color: transparent;
+}
+
+.follow-control .follow-button:hover:not(:disabled) {
+  color: var(--byb-text);
+  background: var(--byb-surface-hover);
+  border-color: var(--byb-border-light);
+}
+
+.follow-control .follow-button:not(.is-following):hover:not(:disabled) {
+  color: #fff;
+  background: var(--byb-gradient-primary);
+  border-color: transparent;
+  filter: brightness(1.08);
+}
+
+.follow-control .follow-button:focus-visible {
+  outline: 2px solid var(--byb-crimson);
+  outline-offset: 3px;
+}
+
+.follow-control .follow-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.follow-control.feed-author-follow .follow-button {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 10px;
 }
 
 .vibespace-share-feedback,

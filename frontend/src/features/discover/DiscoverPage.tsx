@@ -1,0 +1,701 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import L, {
+  type LatLngBounds,
+  type Marker as LeafletMarker,
+} from 'leaflet'
+import { Link } from 'react-router-dom'
+import {
+  MapContainer,
+  Marker,
+  Popup,
+  TileLayer,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet'
+
+import EventCard from '../events/components/EventCard'
+import { getMapTileConfig } from '../events/components/mapTileConfig'
+import {
+  eventsApi,
+  type Event,
+  type EventCategory,
+  type EventFormat,
+} from '../../services/eventsApi'
+import { hubsApi, type HubListItem } from '../../services/hubsApi'
+import {
+  buildEventMapParams,
+  createMapRequestGate,
+  getEventCoordinates,
+  getGeocodedEvents,
+  getMapResultState,
+  type DiscoverFilters,
+  type EventMapViewport,
+} from './discoverUtils'
+import './discover.css'
+import 'leaflet/dist/leaflet.css'
+
+const LUCKNOW_CENTER: [number, number] = [26.8467, 80.9462]
+const INITIAL_VIEWPORT: EventMapViewport = {
+  south: 26.55,
+  west: 80.55,
+  north: 27.15,
+  east: 81.35,
+}
+
+const CATEGORIES: { value: EventCategory; label: string }[] = [
+  { value: 'technical', label: 'Technical' },
+  { value: 'cultural', label: 'Cultural' },
+  { value: 'academic', label: 'Academic' },
+  { value: 'sports', label: 'Sports' },
+  { value: 'business', label: 'Business & Entrepreneurship' },
+  { value: 'entertainment', label: 'Entertainment' },
+  { value: 'social', label: 'Social & Community' },
+  { value: 'political', label: 'Political & Public Affairs' },
+  { value: 'workshop', label: 'Workshop & Seminar' },
+  { value: 'other', label: 'Other' },
+]
+
+const FORMATS: { value: EventFormat; label: string }[] = [
+  { value: 'offline', label: 'Offline' },
+  { value: 'online', label: 'Online' },
+  { value: 'hybrid', label: 'Hybrid' },
+]
+
+const INITIAL_FILTERS: DiscoverFilters = {
+  search: '',
+  category: '',
+  city: '',
+  format: '',
+  upcoming: false,
+  hubId: '',
+}
+
+const mapTileConfig = getMapTileConfig(
+  import.meta.env.VITE_MAP_TILE_URL,
+  import.meta.env.VITE_MAP_TILE_ATTRIBUTION,
+  import.meta.env.DEV,
+)
+
+interface MapData {
+  events: Event[]
+  count: number
+  truncated: boolean
+  loading: boolean
+  error: string
+}
+
+function viewportFromBounds(bounds: LatLngBounds): EventMapViewport {
+  return {
+    south: bounds.getSouth(),
+    west: bounds.getWest(),
+    north: bounds.getNorth(),
+    east: bounds.getEast(),
+  }
+}
+
+function sameViewport(
+  first: EventMapViewport | null,
+  second: EventMapViewport,
+) {
+  return Boolean(
+    first &&
+      first.south === second.south &&
+      first.west === second.west &&
+      first.north === second.north &&
+      first.east === second.east,
+  )
+}
+
+function MapViewportReporter({
+  active,
+  onChange,
+}: {
+  active: boolean
+  onChange: (viewport: EventMapViewport) => void
+}) {
+  const map = useMap()
+  const reportBounds = useCallback(() => {
+    if (!active) return
+    onChange(viewportFromBounds(map.getBounds()))
+  }, [active, map, onChange])
+
+  useMapEvents({ moveend: reportBounds })
+
+  useEffect(() => {
+    if (!active) return
+
+    const frame = window.requestAnimationFrame(() => {
+      map.invalidateSize()
+      reportBounds()
+    })
+
+    return () => window.cancelAnimationFrame(frame)
+  }, [active, map, reportBounds])
+
+  return null
+}
+
+function formatEventDate(value: string | null) {
+  if (!value) return 'Date to be announced'
+
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Date to be announced'
+
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date)
+}
+
+function formatLabel(value: string) {
+  return value
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+}
+
+function DiscoverEventMarker({
+  event,
+  selected,
+  onSelect,
+}: {
+  event: Event
+  selected: boolean
+  onSelect: (event: Event) => void
+}) {
+  const markerRef = useRef<LeafletMarker | null>(null)
+  const coordinates = getEventCoordinates(event)
+  const icon = useMemo(
+    () =>
+      L.divIcon({
+        className: `discover-event-marker${selected ? ' is-selected' : ''}`,
+        html: '<span></span>',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      }),
+    [selected],
+  )
+
+  useEffect(() => {
+    if (selected) markerRef.current?.openPopup()
+  }, [selected])
+
+  if (!coordinates) return null
+
+  return (
+    <Marker
+      ref={markerRef}
+      position={[coordinates.latitude, coordinates.longitude]}
+      icon={icon}
+      eventHandlers={{
+        click: () => onSelect(event),
+      }}
+    >
+      <Popup className="discover-event-popup">
+        <div className="discover-popup-content">
+          <span>
+            {formatLabel(event.category)} · {formatEventDate(event.starts_at)}
+          </span>
+          <strong>{event.title}</strong>
+          <p>
+            {[event.venue_name, event.city].filter(Boolean).join(' · ') ||
+              'Location details coming soon'}
+          </p>
+          <Link to={`/events/${encodeURIComponent(event.id)}`}>
+            View event details <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+      </Popup>
+    </Marker>
+  )
+}
+
+export default function DiscoverPage() {
+  const [viewport, setViewport] =
+    useState<EventMapViewport>(INITIAL_VIEWPORT)
+  const [filters, setFilters] =
+    useState<DiscoverFilters>(INITIAL_FILTERS)
+  const [mapData, setMapData] = useState<MapData>({
+    events: [],
+    count: 0,
+    truncated: false,
+    loading: true,
+    error: '',
+  })
+  const [selectedEventId, setSelectedEventId] = useState('')
+  const [retryCount, setRetryCount] = useState(0)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [mobileView, setMobileView] = useState<'map' | 'list'>('map')
+  const [organizerSearch, setOrganizerSearch] = useState('')
+  const [organizers, setOrganizers] = useState<HubListItem[]>([])
+  const [selectedOrganizer, setSelectedOrganizer] =
+    useState<HubListItem | null>(null)
+  const [organizerLoading, setOrganizerLoading] = useState(false)
+  const [organizerError, setOrganizerError] = useState('')
+  const [requestGate] = useState(createMapRequestGate)
+
+  const mapParams = useMemo(
+    () => buildEventMapParams(viewport, filters),
+    [filters, viewport],
+  )
+
+  useEffect(() => {
+    const requestId = requestGate.begin()
+    const timeout = window.setTimeout(() => {
+      if (!requestGate.isCurrent(requestId)) return
+
+      setMapData((previous) => ({
+        ...previous,
+        loading: true,
+        error: '',
+      }))
+
+      void eventsApi
+        .getMapEvents(mapParams)
+        .then((response) => {
+          if (!requestGate.isCurrent(requestId)) return
+
+          const events = getGeocodedEvents(response.results)
+          setMapData({
+            events,
+            count: response.count,
+            truncated: response.truncated,
+            loading: false,
+            error: '',
+          })
+          setSelectedEventId((previous) =>
+            events.some((event) => event.id === previous) ? previous : '',
+          )
+        })
+        .catch((error: unknown) => {
+          if (!requestGate.isCurrent(requestId)) return
+
+          console.error('Unable to load geographic event discovery:', error)
+          setMapData((previous) => ({
+            ...previous,
+            loading: false,
+            error: 'Events could not be loaded. Please try again.',
+          }))
+        })
+    }, 280)
+
+    return () => {
+      window.clearTimeout(timeout)
+      requestGate.invalidate(requestId)
+    }
+  }, [mapParams, requestGate, retryCount])
+
+  useEffect(() => {
+    let active = true
+    const timeout = window.setTimeout(() => {
+      setOrganizerLoading(true)
+      setOrganizerError('')
+
+      void hubsApi
+        .getHubs({
+          search: organizerSearch.trim() || undefined,
+          page: 1,
+        })
+        .then((response) => {
+          if (active) setOrganizers(response.results)
+        })
+        .catch((error: unknown) => {
+          if (!active) return
+          console.error('Unable to load Club organizer options:', error)
+          setOrganizerError('Club organizers could not be loaded.')
+        })
+        .finally(() => {
+          if (active) setOrganizerLoading(false)
+        })
+    }, 220)
+
+    return () => {
+      active = false
+      window.clearTimeout(timeout)
+    }
+  }, [organizerSearch])
+
+  const updateFilter = <K extends keyof DiscoverFilters>(
+    key: K,
+    value: DiscoverFilters[K],
+  ) => {
+    setFilters((previous) => ({ ...previous, [key]: value }))
+  }
+
+  const updateViewport = useCallback((nextViewport: EventMapViewport) => {
+    setViewport((previous) =>
+      sameViewport(previous, nextViewport) ? previous : nextViewport,
+    )
+  }, [])
+
+  const selectEvent = useCallback((event: Event) => {
+    setSelectedEventId(event.id)
+  }, [])
+
+  const selectedEvent = mapData.events.find(
+    (event) => event.id === selectedEventId,
+  )
+  const resultState = getMapResultState(
+    mapData.events.length,
+    mapData.truncated,
+  )
+  const activeFilterCount =
+    Number(Boolean(filters.search.trim())) +
+    Number(Boolean(filters.category)) +
+    Number(Boolean(filters.city.trim())) +
+    Number(Boolean(filters.format)) +
+    Number(filters.upcoming) +
+    Number(Boolean(filters.hubId))
+
+  const organizerOptions = useMemo(() => {
+    if (
+      !selectedOrganizer ||
+      organizers.some((organizer) => organizer.id === selectedOrganizer.id)
+    ) {
+      return organizers
+    }
+    return [selectedOrganizer, ...organizers]
+  }, [organizers, selectedOrganizer])
+
+  const clearFilters = () => {
+    setFilters(INITIAL_FILTERS)
+    setOrganizerSearch('')
+    setSelectedOrganizer(null)
+  }
+
+  return (
+    <main className="discover-page" aria-labelledby="discover-title">
+      <header className="discover-header">
+        <div className="discover-heading">
+          <span className="discover-eyebrow">DISCOVER</span>
+          <h1 id="discover-title">Events on the map</h1>
+          <p>Explore what’s happening in Lucknow and beyond.</p>
+        </div>
+
+        <div className="discover-toolbar">
+          <label className="discover-search">
+            <span className="discover-visually-hidden">Search events</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.8" cy="10.8" r="6.8" />
+              <path d="m16 16 4.5 4.5" />
+            </svg>
+            <input
+              type="search"
+              value={filters.search}
+              placeholder="Search events"
+              onChange={(event) =>
+                updateFilter('search', event.currentTarget.value)
+              }
+            />
+          </label>
+
+          <button
+            type="button"
+            className={`discover-filter-toggle${filtersOpen ? ' is-open' : ''}`}
+            aria-expanded={filtersOpen}
+            aria-controls="discover-filters"
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path
+                d="M3 5h14M5.5 10h9M8 15h4"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+            Filters
+            {activeFilterCount > 0 && (
+              <span>{activeFilterCount}</span>
+            )}
+          </button>
+        </div>
+
+        {filtersOpen && (
+          <section
+            className="discover-filters"
+            id="discover-filters"
+            aria-label="Event filters"
+          >
+            <label>
+              Category
+              <select
+                value={filters.category}
+                onChange={(event) =>
+                  updateFilter(
+                    'category',
+                    event.currentTarget.value as EventCategory | '',
+                  )
+                }
+              >
+                <option value="">All categories</option>
+                {CATEGORIES.map((category) => (
+                  <option value={category.value} key={category.value}>
+                    {category.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              City
+              <input
+                value={filters.city}
+                placeholder="Any city"
+                onChange={(event) =>
+                  updateFilter('city', event.currentTarget.value)
+                }
+              />
+            </label>
+
+            <label>
+              Format
+              <select
+                value={filters.format}
+                onChange={(event) =>
+                  updateFilter(
+                    'format',
+                    event.currentTarget.value as EventFormat | '',
+                  )
+                }
+              >
+                <option value="">All formats</option>
+                {FORMATS.map((format) => (
+                  <option value={format.value} key={format.value}>
+                    {format.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="discover-organizer-filter">
+              <label htmlFor="discover-organizer-search">
+                Find Club organizer
+              </label>
+              <input
+                id="discover-organizer-search"
+                type="search"
+                value={organizerSearch}
+                placeholder="Search Clubs"
+                onChange={(event) =>
+                  setOrganizerSearch(event.currentTarget.value)
+                }
+              />
+              <select
+                aria-label="Filter by Club organizer"
+                value={filters.hubId}
+                onChange={(event) => {
+                  const hubId = event.currentTarget.value
+                  const selected = organizers.find(
+                    (organizer) => organizer.id === hubId,
+                  )
+                  setSelectedOrganizer(selected ?? null)
+                  updateFilter('hubId', hubId)
+                }}
+              >
+                <option value="">
+                  {organizerLoading
+                    ? 'Loading organizers…'
+                    : 'All Club organizers'}
+                </option>
+                {organizerOptions.map((organizer) => (
+                  <option value={organizer.id} key={organizer.id}>
+                    {organizer.name}
+                    {organizer.city ? ` · ${organizer.city}` : ''}
+                  </option>
+                ))}
+              </select>
+              {organizerError && (
+                <span className="discover-filter-error" role="alert">
+                  {organizerError}
+                </span>
+              )}
+            </div>
+
+            <label className="discover-upcoming-filter">
+              <input
+                type="checkbox"
+                checked={filters.upcoming}
+                onChange={(event) =>
+                  updateFilter('upcoming', event.currentTarget.checked)
+                }
+              />
+              Upcoming events only
+            </label>
+
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                className="discover-clear-filters"
+                onClick={clearFilters}
+              >
+                Clear filters
+              </button>
+            )}
+          </section>
+        )}
+      </header>
+
+      <div
+        className="discover-view-switch"
+        role="group"
+        aria-label="Choose map or list view"
+      >
+        <button
+          type="button"
+          aria-pressed={mobileView === 'map'}
+          onClick={() => setMobileView('map')}
+        >
+          Map
+        </button>
+        <button
+          type="button"
+          aria-pressed={mobileView === 'list'}
+          onClick={() => setMobileView('list')}
+        >
+          List
+        </button>
+      </div>
+
+      <div className={`discover-layout is-${mobileView}-view`}>
+        <section className="discover-map-panel" aria-label="Event map">
+          <div className="discover-map-heading">
+            <div>
+              <strong>Map</strong>
+              <span>
+                {mapData.loading
+                  ? 'Updating this area…'
+                  : `${mapData.events.length} mapped ${
+                      mapData.events.length === 1 ? 'event' : 'events'
+                    }`}
+              </span>
+            </div>
+          </div>
+
+          {mapTileConfig ? (
+            <MapContainer
+              className="discover-map"
+              center={LUCKNOW_CENTER}
+              zoom={12}
+              scrollWheelZoom
+            >
+              <TileLayer
+                url={mapTileConfig.url}
+                attribution={mapTileConfig.attribution}
+              />
+              <MapViewportReporter
+                active={mobileView === 'map'}
+                onChange={updateViewport}
+              />
+              {mapData.events.map((event) => (
+                <DiscoverEventMarker
+                  key={event.id}
+                  event={event}
+                  selected={event.id === selectedEventId}
+                  onSelect={selectEvent}
+                />
+              ))}
+            </MapContainer>
+          ) : (
+            <div className="discover-map-unavailable" role="status">
+              <strong>Map tiles are not configured</strong>
+              <span>
+                Set VITE_MAP_TILE_URL and VITE_MAP_TILE_ATTRIBUTION to an
+                approved tile provider. The event list is still available.
+              </span>
+            </div>
+          )}
+        </section>
+
+        <section
+          className="discover-results-panel"
+          aria-label="Events in the current map area"
+        >
+          <div className="discover-results-heading">
+            <div>
+              <strong>Events in this area</strong>
+              <span>
+                {mapData.loading
+                  ? 'Loading…'
+                  : `${mapData.count} ${
+                      mapData.count === 1 ? 'event' : 'events'
+                    }`}
+              </span>
+            </div>
+          </div>
+
+          {mapData.truncated && (
+            <p className="discover-truncated-note" role="status">
+              Showing up to 200 mapped events. Zoom in to narrow the area and
+              see more precise results.
+            </p>
+          )}
+
+          {mapData.error && (
+            <div className="discover-error" role="alert">
+              <span>{mapData.error}</span>
+              <button
+                type="button"
+                onClick={() => setRetryCount((count) => count + 1)}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {mapData.loading && mapData.events.length === 0 && (
+            <div className="discover-state" role="status">
+              <span className="discover-spinner" aria-hidden="true" />
+              Finding events in this area…
+            </div>
+          )}
+
+          {mapData.events.length > 0 && (
+            <div className="discover-event-list">
+              {mapData.events.map((event) => (
+                <div
+                  className={`discover-event-card${
+                    event.id === selectedEventId ? ' is-selected' : ''
+                  }`}
+                  key={event.id}
+                >
+                  <EventCard
+                    event={event}
+                    compact
+                    onSelect={selectEvent}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {!mapData.loading &&
+            !mapData.error &&
+            (resultState === 'empty' || resultState === 'truncated-empty') && (
+              <div className="discover-state discover-empty-state" role="status">
+                <strong>No mapped events match this view</strong>
+                <p>
+                  Try moving the map or clearing filters. Events without map
+                  locations are still listed in the event catalogue.
+                </p>
+                <Link to="/events">Browse all events</Link>
+              </div>
+            )}
+
+          {selectedEvent && (
+            <p className="discover-selection-status" role="status">
+              Selected: {selectedEvent.title}
+            </p>
+          )}
+        </section>
+      </div>
+    </main>
+  )
+}

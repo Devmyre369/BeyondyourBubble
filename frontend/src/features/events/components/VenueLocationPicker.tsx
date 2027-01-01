@@ -7,14 +7,12 @@ import {
   useMapEvents,
 } from 'react-leaflet'
 
+import { getMapTileConfig } from './mapTileConfig'
 import type { VenueCoordinates } from './venueCoordinates'
 import './venue-location-picker.css'
 import 'leaflet/dist/leaflet.css'
 
 const LUCKNOW_CENTER: [number, number] = [26.8467, 80.9462]
-const DEVELOPMENT_TILE_URL =
-  'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
-const DEVELOPMENT_TILE_ATTRIBUTION = '&copy; OpenStreetMap contributors'
 
 const markerIcon = L.divIcon({
   className: 'venue-location-marker',
@@ -23,18 +21,11 @@ const markerIcon = L.divIcon({
   iconAnchor: [12, 12],
 })
 
-const configuredTileUrl = import.meta.env.VITE_MAP_TILE_URL?.trim() || ''
-const configuredTileAttribution =
-  import.meta.env.VITE_MAP_TILE_ATTRIBUTION?.trim() || ''
-const isDevelopmentTileFallback =
-  import.meta.env.DEV && !configuredTileUrl
-const tileUrl = configuredTileUrl || (
-  isDevelopmentTileFallback ? DEVELOPMENT_TILE_URL : ''
+const mapTileConfig = getMapTileConfig(
+  import.meta.env.VITE_MAP_TILE_URL,
+  import.meta.env.VITE_MAP_TILE_ATTRIBUTION,
+  import.meta.env.DEV,
 )
-const tileAttribution = configuredTileAttribution || (
-  isDevelopmentTileFallback ? DEVELOPMENT_TILE_ATTRIBUTION : ''
-)
-const mapTilesConfigured = Boolean(tileUrl && tileAttribution)
 
 function MapClickHandler({
   onSelect,
@@ -109,14 +100,17 @@ export default function VenueLocationPicker({
         </button>
       </div>
 
-      {mapTilesConfigured ? (
+      {mapTileConfig ? (
         <MapContainer
           className="venue-location-map"
           center={center}
           zoom={value ? 15 : 12}
           scrollWheelZoom
         >
-          <TileLayer url={tileUrl} attribution={tileAttribution} />
+          <TileLayer
+            url={mapTileConfig.url}
+            attribution={mapTileConfig.attribution}
+          />
           <MapClickHandler onSelect={onChange} />
           {value && (
             <SelectedLocationMarker

@@ -1054,19 +1054,15 @@ export default function VibeSpaceContent({
         )}
 
         {openComments[key] && (
-          <div className="vibespace-comments">
-            <h4>Discussion</h4>
-
+          <div className="feed-comments">
             {commentLoading[key] ? (
-              <p className="vibespace-interaction-empty">
+              <p className="feed-comments-empty">
                 Loading comments...
               </p>
             ) : (comments[key] || []).length === 0 ? (
-              <p className="vibespace-interaction-empty">
-                No comments yet. Start the conversation.
-              </p>
+              <p className="feed-comments-empty">No comments yet.</p>
             ) : (
-              <div className="vibespace-comment-list">
+              <div className="feed-comment-list">
                 {(comments[key] || [])
                   .filter((comment) => !comment.reply_to)
                   .map((comment) => {
@@ -1075,8 +1071,8 @@ export default function VibeSpaceContent({
                       comment.author_username === currentUsername
 
                     return (
-                      <article className="vibespace-comment" key={comment.id}>
-                        <div className="vibespace-comment-header">
+                      <article className="feed-comment" key={comment.id}>
+                        <div className="feed-comment-header">
                           <strong>@{comment.author_username}</strong>
                           <span>{formatDate(comment.created_at)}</span>
                         </div>
@@ -1130,10 +1126,10 @@ export default function VibeSpaceContent({
                           .filter((reply) => reply.reply_to === comment.id)
                           .map((reply) => (
                             <div
-                              className="vibespace-comment-reply"
+                              className="feed-comment-reply"
                               key={reply.id}
                             >
-                              <div className="vibespace-comment-header">
+                              <div className="feed-comment-header">
                                 <strong>@{reply.author_username}</strong>
                                 <span>{formatDate(reply.created_at)}</span>
                               </div>
@@ -1143,7 +1139,7 @@ export default function VibeSpaceContent({
 
                         {isAuthenticated && (
                           <button
-                            className="vibespace-reply-toggle"
+                            className="feed-reply-toggle"
                             type="button"
                             onClick={() =>
                               setReplyingTo((previous) => ({
@@ -1158,12 +1154,12 @@ export default function VibeSpaceContent({
 
                         {replyingTo[comment.id] && (
                           <form
-                            className="vibespace-comment-form vibespace-reply-form"
+                            className="feed-comment-form"
                             onSubmit={(event) =>
                               void handleCommentSubmit(event, type, id, comment.id)
                             }
                           >
-                            <textarea
+                            <input
                               value={replyInputs[comment.id] || ''}
                               onChange={(event) =>
                                 setReplyInputs((previous) => ({
@@ -1231,12 +1227,12 @@ export default function VibeSpaceContent({
 
             {isAuthenticated ? (
               <form
-                className="vibespace-comment-form"
+                className="feed-comment-form"
                 onSubmit={(event) =>
                   void handleCommentSubmit(event, type, id)
                 }
               >
-                <textarea
+                <input
                   value={commentInputs[key] || ''}
                   onChange={(event) =>
                     setCommentInputs((previous) => ({
@@ -1246,7 +1242,7 @@ export default function VibeSpaceContent({
                   }
                   placeholder="Write a comment..."
                   maxLength={1000}
-                  rows={2}
+                  aria-label="Write a comment"
                   required
                 />
 
@@ -1257,7 +1253,7 @@ export default function VibeSpaceContent({
                     !commentInputs[key]?.trim()
                   }
                 >
-                  {commentSubmitting[key] ? 'Posting...' : 'Post comment'}
+                  {commentSubmitting[key] ? 'Posting...' : 'Post'}
                 </button>
               </form>
             ) : (
@@ -1319,10 +1315,6 @@ export default function VibeSpaceContent({
 
       {section === 'posts' && (
         <section className="vibespace-section vibespace-post-section">
-          <div className="vibespace-section-heading">
-            <h2>Posts</h2>
-          </div>
-
           <div className="vibespace-post-list">
             {loading ? (
               <p className="vibespace-empty-state">Loading posts...</p>
@@ -1373,13 +1365,11 @@ export default function VibeSpaceContent({
                     <span className={`feed-content-type type-${type}`}>
                       {type.toUpperCase()}
                     </span>
-                    {item.author_username !== currentUsername && (
-                      <FollowButton
-                        username={item.author_username}
-                        initialFollowing={item.is_following}
-                        className="feed-author-follow"
-                      />
-                    )}
+                    <FollowButton
+                      username={item.author_username}
+                      initialFollowing={item.is_following}
+                      className="feed-author-follow"
+                    />
                   </div>
 
                   {item.event_title && (

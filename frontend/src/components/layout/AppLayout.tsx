@@ -42,14 +42,6 @@ function MobileNavigationIcon({
         </>
       )}
 
-      {name === 'explore' && (
-        <>
-          <circle cx="11" cy="11" r="7.5" />
-          <path d="m16.5 16.5 4 4" />
-          <path d="m13.8 8.2-1.7 4.1-4.1 1.7 1.7-4.1 4.1-1.7Z" />
-        </>
-      )}
-
       {name === 'handshakes' && (
         <>
           <path d="m8 12 2.2 2.2a2 2 0 0 0 2.8 0l3-3" />
@@ -100,6 +92,12 @@ export default function AppLayout() {
       mobileSearchToggleButtonRef.current?.focus(),
     )
   }
+
+  useEffect(() => {
+    if (isMobile && location.pathname === '/search') {
+      navigate('/home', { replace: true })
+    }
+  }, [isMobile, location.pathname, navigate])
 
   useEffect(() => {
     const mobileQuery = window.matchMedia('(max-width: 850px)')
@@ -267,7 +265,7 @@ export default function AppLayout() {
       <NavLink
         key={item.path}
         to={item.path}
-        end={item.path === '/home' || item.path === '/search'}
+        end={item.path === '/home'}
         className={({ isActive }) =>
           `byb-mobile-nav-item${isActive ? ' active' : ''}`
         }
@@ -380,39 +378,41 @@ export default function AppLayout() {
           </NavLink>
 
           <div className="byb-header-actions">
-            <button
-              ref={mobileSearchToggleButtonRef}
-              type="button"
-              className="byb-header-search-toggle"
-              aria-label={
-                mobileSearchOpen ? 'Close search' : 'Open search'
-              }
-              aria-controls="byb-global-search-slot"
-              aria-expanded={isCompactMobile && mobileSearchOpen}
-              onClick={() => {
-                if (mobileSearchOpen) closeMobileSearch()
-                else setMobileSearchOpen(true)
-              }}
-            >
-              {mobileSearchOpen ? (
-                <svg
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path d="m6 6 12 12M18 6 6 18" />
-                </svg>
-              ) : (
-                <svg
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <circle cx="10.8" cy="10.8" r="6.8" />
-                  <path d="m16 16 4.5 4.5" />
-                </svg>
-              )}
-            </button>
+            {!isMobile && (
+              <button
+                ref={mobileSearchToggleButtonRef}
+                type="button"
+                className="byb-header-search-toggle"
+                aria-label={
+                  mobileSearchOpen ? 'Close search' : 'Open search'
+                }
+                aria-controls="byb-global-search-slot"
+                aria-expanded={isCompactMobile && mobileSearchOpen}
+                onClick={() => {
+                  if (mobileSearchOpen) closeMobileSearch()
+                  else setMobileSearchOpen(true)
+                }}
+              >
+                {mobileSearchOpen ? (
+                  <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg>
+                ) : (
+                  <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <circle cx="10.8" cy="10.8" r="6.8" />
+                    <path d="m16 16 4.5 4.5" />
+                  </svg>
+                )}
+              </button>
+            )}
 
             <NavLink
               to="/notifications"
@@ -441,26 +441,28 @@ export default function AppLayout() {
             </NavLink>
           </div>
 
-          <div
-            id="byb-global-search-slot"
-            className={`byb-global-search-slot${isCompactMobile && mobileSearchOpen ? ' is-mobile-search-open' : ''}`}
-          >
-            <GlobalSearchBox
-              key={
-                location.pathname === '/search'
-                  ? `search:${searchQuery}`
-                  : 'global-search'
-              }
-              initialQuery={searchQuery}
-              onSearch={handleGlobalSearch}
-              mobileExpanded={
-                isCompactMobile ? mobileSearchOpen : undefined
-              }
-              onMobileClose={
-                isCompactMobile ? closeMobileSearch : undefined
-              }
-            />
-          </div>
+          {!isMobile && (
+            <div
+              id="byb-global-search-slot"
+              className={`byb-global-search-slot${isCompactMobile && mobileSearchOpen ? ' is-mobile-search-open' : ''}`}
+            >
+              <GlobalSearchBox
+                key={
+                  location.pathname === '/search'
+                    ? `search:${searchQuery}`
+                    : 'global-search'
+                }
+                initialQuery={searchQuery}
+                onSearch={handleGlobalSearch}
+                mobileExpanded={
+                  isCompactMobile ? mobileSearchOpen : undefined
+                }
+                onMobileClose={
+                  isCompactMobile ? closeMobileSearch : undefined
+                }
+              />
+            </div>
+          )}
         </header>
 
         <nav
@@ -485,16 +487,6 @@ export default function AppLayout() {
             }
           >
             Discover
-          </NavLink>
-
-          <NavLink
-            to="/search"
-            end
-            className={({ isActive }) =>
-              `byb-category-item${isActive ? ' active' : ''}`
-            }
-          >
-            Search
           </NavLink>
 
           <NavLink

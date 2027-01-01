@@ -413,6 +413,12 @@
   gap: 20px;
 }
 
+.vibespace-post-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
 /* POST CARD */
 
 .feed-card {

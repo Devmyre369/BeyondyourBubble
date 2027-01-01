@@ -16,6 +16,7 @@ import type {
   ProfileEventCategory,
   ProfileSection,
 } from './profileSectionUtils'
+import './profile-display.css'
 import '../pages/vibespace.css'
 
 interface VibeSpaceProfileProps {

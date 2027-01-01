@@ -1,0 +1,128 @@
+.venue-location-picker {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.venue-location-picker-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.venue-location-picker-heading h3 {
+  margin: 0;
+  color: var(--byb-text);
+  font-size: 14px;
+}
+
+.venue-location-picker-heading h3 span,
+.venue-location-picker-heading p {
+  color: var(--byb-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.venue-location-picker-heading p {
+  margin: 4px 0 0;
+  line-height: 1.5;
+}
+
+.venue-location-clear {
+  min-height: 34px;
+  flex: 0 0 auto;
+  padding: 0 10px;
+  color: var(--byb-text-secondary);
+  background: var(--byb-surface);
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-sm);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.venue-location-clear:hover:not(:disabled) {
+  color: var(--byb-text);
+  border-color: var(--byb-border-light);
+}
+
+.venue-location-clear:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.venue-location-map {
+  width: 100%;
+  height: 300px;
+  overflow: hidden;
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-md);
+  background: var(--byb-surface-light);
+  z-index: 0;
+}
+
+.venue-location-map-unavailable {
+  display: grid;
+  min-height: 180px;
+  place-items: center;
+  padding: 20px;
+  color: var(--byb-muted);
+  background: var(--byb-surface-light);
+  border: 1px dashed var(--byb-border-light);
+  border-radius: var(--byb-radius-md);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.venue-location-coordinates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--byb-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.venue-location-coordinates strong {
+  margin-right: 4px;
+  color: var(--byb-text-secondary);
+  font-weight: 700;
+}
+
+.venue-location-marker {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+}
+
+.venue-location-marker span {
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--byb-crimson);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.55);
+}
+
+.venue-location-picker .leaflet-control-attribution {
+  font-size: 9px;
+}
+
+@media (max-width: 560px) {
+  .venue-location-picker-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .venue-location-clear {
+    align-self: flex-start;
+  }
+
+  .venue-location-map {
+    height: 250px;
+  }
+}

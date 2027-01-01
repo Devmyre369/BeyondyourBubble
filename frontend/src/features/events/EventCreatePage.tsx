@@ -19,6 +19,11 @@ import {
   hubsApi,
   type HubDetail,
 } from '../../services/hubsApi'
+import VenueLocationPicker from './components/VenueLocationPicker'
+import {
+  toVenueCoordinateFields,
+  type VenueCoordinates,
+} from './components/venueCoordinates'
 import './event-create.css'
 
 const CATEGORIES = [
@@ -46,6 +51,7 @@ type Values = {
   venue_name: string
   venue_address: string
   city: string
+  venueCoordinates: VenueCoordinates | null
   online_join_url: string
   online_access_instructions: string
   organiser_contact_name: string
@@ -68,6 +74,7 @@ const INITIAL_VALUES: Values = {
   venue_name: '',
   venue_address: '',
   city: '',
+  venueCoordinates: null,
   online_join_url: '',
   online_access_instructions: '',
   organiser_contact_name: '',
@@ -348,6 +355,9 @@ export default function EventCreatePage() {
       organiser_whatsapp: values.organiser_whatsapp.trim(),
       organiser_email: values.organiser_email.trim(),
       organiser_contact_consent: values.organiser_contact_consent,
+      ...(values.format !== 'online' && values.venueCoordinates
+        ? toVenueCoordinateFields(values.venueCoordinates)
+        : {}),
     }
 
     if (values.venue_name.trim()) payload.venue_name = values.venue_name.trim()
@@ -568,7 +578,12 @@ export default function EventCreatePage() {
                         name="format"
                         value={format}
                         checked={values.format === format}
-                        onChange={() => updateField('format', format)}
+                        onChange={() => {
+                          updateField('format', format)
+                          if (format === 'online') {
+                            updateField('venueCoordinates', null)
+                          }
+                        }}
                       />
                       <span>{format.charAt(0).toUpperCase() + format.slice(1)}</span>
                     </label>
@@ -672,6 +687,15 @@ export default function EventCreatePage() {
                     {fieldErrors.city && (
                       <span className="event-create-error">{fieldErrors.city}</span>
                     )}
+                  </div>
+
+                  <div className="event-create-field event-create-field-full">
+                    <VenueLocationPicker
+                      value={values.venueCoordinates}
+                      onChange={(coordinates) =>
+                        updateField('venueCoordinates', coordinates)
+                      }
+                    />
                   </div>
                 </>
               )}
@@ -874,6 +898,15 @@ export default function EventCreatePage() {
                 <div>
                   <dt>Venue</dt>
                   <dd>{values.venue_name}, {values.city}</dd>
+                </div>
+              )}
+              {values.venueCoordinates && (
+                <div>
+                  <dt>Map location</dt>
+                  <dd>
+                    {values.venueCoordinates.latitude.toFixed(6)},{' '}
+                    {values.venueCoordinates.longitude.toFixed(6)}
+                  </dd>
                 </div>
               )}
               {values.online_join_url && (

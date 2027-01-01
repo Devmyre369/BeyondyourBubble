@@ -59,6 +59,25 @@ export interface EventDiscoveryParams {
   hub?: string
 }
 
+export interface EventMapParams {
+  south: number
+  west: number
+  north: number
+  east: number
+  search?: string
+  category?: EventCategory
+  city?: string
+  format?: EventFormat
+  upcoming?: boolean
+  hub_id?: string
+}
+
+export interface EventMapResponse {
+  count: number
+  truncated: boolean
+  results: Event[]
+}
+
 export interface Event {
   id: string
   title: string
@@ -71,6 +90,8 @@ export interface Event {
   venue_name: string
   venue_address: string
   city: string
+  venue_latitude: string | null
+  venue_longitude: string | null
   online_join_url: string
   online_access_instructions: string
   status: EventStatus
@@ -123,6 +144,8 @@ export interface EventSubmissionRequest {
   venue_name?: string
   venue_address?: string
   city?: string
+  venue_latitude?: number | null
+  venue_longitude?: number | null
   online_join_url?: string
   online_access_instructions?: string
 }
@@ -137,6 +160,8 @@ export interface CommunityEventSubmissionRequest {
   venue_name?: string
   venue_address?: string
   city?: string
+  venue_latitude?: number | null
+  venue_longitude?: number | null
   online_join_url?: string
   external_organiser_name: string
   external_organiser_url?: string
@@ -159,6 +184,8 @@ export interface EventUpdateRequest {
   venue_name?: string
   venue_address?: string
   city?: string
+  venue_latitude?: number | null
+  venue_longitude?: number | null
   online_join_url?: string
   online_access_instructions?: string
 }
@@ -210,6 +237,8 @@ export interface EventModerationItem {
   venue_name: string
   venue_address: string
   city: string
+  venue_latitude: string | null
+  venue_longitude: string | null
   online_join_url: string
   online_access_instructions: string
   organiser_type: EventOrganiserKind
@@ -322,6 +351,16 @@ export const eventsApi = {
   ): Promise<PaginatedResponse<Event>> => {
     const response = await api.get<PaginatedResponse<Event>>(
       '/events/',
+      { params },
+    )
+    return response.data
+  },
+
+  getMapEvents: async (
+    params: EventMapParams,
+  ): Promise<EventMapResponse> => {
+    const response = await api.get<EventMapResponse>(
+      '/events/map/',
       { params },
     )
     return response.data

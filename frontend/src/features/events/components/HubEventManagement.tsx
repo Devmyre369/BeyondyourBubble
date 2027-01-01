@@ -11,6 +11,12 @@ import {
   type EventUpdateRequest,
   type ManagedEvent,
 } from '../../../services/eventsApi'
+import VenueLocationPicker from './VenueLocationPicker'
+import {
+  parseVenueCoordinates,
+  toVenueCoordinateFields,
+  type VenueCoordinates,
+} from './venueCoordinates'
 
 import './hub-event-management.css'
 
@@ -24,6 +30,7 @@ type EditValues = {
   venue_name: string
   venue_address: string
   city: string
+  venueCoordinates: VenueCoordinates | null
   online_join_url: string
   online_access_instructions: string
 }
@@ -110,6 +117,10 @@ function valuesFromEvent(event: ManagedEvent): EditValues {
     venue_name: event.venue_name,
     venue_address: event.venue_address,
     city: event.city,
+    venueCoordinates: parseVenueCoordinates(
+      event.venue_latitude,
+      event.venue_longitude,
+    ),
     online_join_url: event.online_join_url,
     online_access_instructions: event.online_access_instructions,
   }
@@ -126,6 +137,9 @@ function toRequest(values: EditValues): EventUpdateRequest {
     venue_name: values.venue_name.trim(),
     venue_address: values.venue_address.trim(),
     city: values.city.trim(),
+    ...toVenueCoordinateFields(
+      values.format === 'online' ? null : values.venueCoordinates,
+    ),
     online_join_url: values.online_join_url.trim(),
     online_access_instructions: values.online_access_instructions.trim(),
   }
@@ -843,12 +857,16 @@ export default function HubEventManagement({
                   <select
                     id="hub-event-format"
                     value={values.format}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const format = event.currentTarget.value as EventFormat
                       update(
                         'format',
-                        event.currentTarget.value as EventFormat,
+                        format,
                       )
-                    }
+                      if (format === 'online') {
+                        update('venueCoordinates', null)
+                      }
+                    }}
                   >
                     {formats.map((value) => (
                       <option key={value} value={value}>
@@ -924,6 +942,13 @@ export default function HubEventManagement({
                     required
                     onChange={(event) =>
                       update('city', event.currentTarget.value)
+                    }
+                  />
+
+                  <VenueLocationPicker
+                    value={values.venueCoordinates}
+                    onChange={(coordinates) =>
+                      update('venueCoordinates', coordinates)
                     }
                   />
                 </>

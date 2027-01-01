@@ -444,13 +444,13 @@ export default function AppLayout() {
           </NavLink>
 
           <NavLink
-            to="/discover"
+            to="/map"
             end
             className={({ isActive }) =>
               `byb-category-item${isActive ? ' active' : ''}`
             }
           >
-            Discover
+            BYB Map
           </NavLink>
 
           <NavLink

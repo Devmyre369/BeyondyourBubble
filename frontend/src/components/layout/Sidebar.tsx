@@ -15,7 +15,7 @@ type SidebarProps = {
 
 const navigationItems = [
   { label: 'Home', path: '/home', icon: '\u2302', available: true },
-  { label: 'Discover', path: '/discover', icon: 'discover', available: true },
+  { label: 'BYB Map', path: '/map', icon: 'discover', available: true },
   { label: 'Notifications', path: '/notifications', icon: 'bell', available: true },
   { label: 'Handshakes', path: '/handshakes', icon: 'handshake', available: true },
   { label: 'My Events', path: '/my/events', icon: 'events', available: true },

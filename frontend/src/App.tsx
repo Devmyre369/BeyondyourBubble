@@ -319,6 +319,7 @@ export default function App() {
                 <Route path="/saved" element={<SavedPage />} />
 
                 <Route path="/discover" element={<DiscoverPage />} />
+                <Route path="/map" element={<DiscoverPage />} />
 
                 <Route
                   path="/create"

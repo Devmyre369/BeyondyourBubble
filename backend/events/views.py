@@ -160,6 +160,7 @@ class EventDiscoveryListCreateView(generics.ListCreateAPIView):
                 Q(title__icontains=search)
                 | Q(description__icontains=search)
                 | Q(venue_name__icontains=search)
+                | Q(venue_address__icontains=search)
                 | Q(city__icontains=search)
             )
 
@@ -219,6 +220,23 @@ class EventMapView(EventDiscoveryListCreateView):
     def get_queryset(self):
         params = self.request.query_params
         bounds = {}
+        date_values = {}
+
+        for name in ("date_from", "date_to"):
+            raw_value = params.get(name, "").strip()
+            if not raw_value:
+                date_values[name] = None
+                continue
+
+            try:
+                parsed_value = parse_date(raw_value)
+            except ValueError:
+                parsed_value = None
+            if parsed_value is None:
+                raise ValidationError({
+                    name: "Provide a valid date in YYYY-MM-DD format."
+                })
+            date_values[name] = parsed_value
 
         for name in ("south", "west", "north", "east"):
             raw_value = params.get(name)
@@ -272,26 +290,48 @@ class EventMapView(EventDiscoveryListCreateView):
                 "viewport": "South must be less than north."
             })
 
-        if west >= east:
+        if west == east:
             raise ValidationError({
                 "viewport": (
-                    "West must be less than east. "
-                    "Antimeridian-crossing viewports are not supported."
+                    "West and east must not be equal."
                 )
             })
 
-        return (
-            super()
-            .get_queryset()
-            .filter(
-                venue_latitude__isnull=False,
-                venue_longitude__isnull=False,
-                venue_latitude__gte=south,
-                venue_latitude__lte=north,
+        date_from = date_values["date_from"]
+        date_to = date_values["date_to"]
+        if date_from and date_to and date_from > date_to:
+            raise ValidationError({
+                "date_to": "The end date must be on or after the start date."
+            })
+
+        queryset = super().get_queryset().filter(
+            status=Event.Status.PUBLISHED,
+            moderation_status=Event.ModerationStatus.APPROVED,
+            lifecycle_status=Event.LifecycleStatus.ACTIVE,
+            format__in=(Event.Format.OFFLINE, Event.Format.HYBRID),
+            venue_latitude__isnull=False,
+            venue_longitude__isnull=False,
+            venue_latitude__gte=south,
+            venue_latitude__lte=north,
+        )
+
+        if west < east:
+            queryset = queryset.filter(
                 venue_longitude__gte=west,
                 venue_longitude__lte=east,
             )
-        )
+        else:
+            queryset = queryset.filter(
+                Q(venue_longitude__gte=west)
+                | Q(venue_longitude__lte=east)
+            )
+
+        if date_from:
+            queryset = queryset.filter(starts_at__date__gte=date_from)
+        if date_to:
+            queryset = queryset.filter(starts_at__date__lte=date_to)
+
+        return queryset
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset()

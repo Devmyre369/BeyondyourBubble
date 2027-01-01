@@ -6,6 +6,7 @@ import {
   createMapRequestGate,
   getGeocodedEvents,
   getMapResultState,
+  normalizeMapViewport,
 } from './discoverUtils.ts'
 
 test('builds viewport params and forwards supported filters together', () => {
@@ -17,6 +18,8 @@ test('builds viewport params and forwards supported filters together', () => {
         category: 'cultural',
         city: 'Lucknow',
         format: 'offline',
+        dateFrom: '2027-01-10',
+        dateTo: '2027-01-25',
         upcoming: true,
         hubId: 'club-42',
       },
@@ -30,6 +33,8 @@ test('builds viewport params and forwards supported filters together', () => {
       category: 'cultural',
       city: 'Lucknow',
       format: 'offline',
+      date_from: '2027-01-10',
+      date_to: '2027-01-25',
       upcoming: true,
       hub_id: 'club-42',
     },
@@ -45,6 +50,8 @@ test('omits empty filters while retaining all viewport bounds', () => {
         category: '',
         city: '',
         format: '',
+        dateFrom: '',
+        dateTo: '',
         upcoming: false,
         hubId: '',
       },
@@ -61,6 +68,38 @@ test('filters events without a valid coordinate pair from map results', () => {
   ]
 
   assert.deepEqual(getGeocodedEvents(events), [events[0]])
+})
+
+test('normalizes global viewports and preserves antimeridian crossings', () => {
+  assert.deepEqual(
+    normalizeMapViewport({
+      south: -95,
+      west: 170,
+      north: 95,
+      east: 190,
+    }),
+    {
+      south: -90,
+      west: 170,
+      north: 90,
+      east: -170,
+    },
+  )
+
+  assert.deepEqual(
+    normalizeMapViewport({
+      south: -80,
+      west: -250,
+      north: 80,
+      east: 250,
+    }),
+    {
+      south: -80,
+      west: -180,
+      north: 80,
+      east: 180,
+    },
+  )
 })
 
 test('invalidates old viewport requests before they can update results', () => {

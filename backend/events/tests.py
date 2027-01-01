@@ -3070,7 +3070,7 @@ class EventDiscoveryAPITests(APITestCase):
                     response.data,
                 )
 
-    def test_map_preserves_existing_event_visibility_rules(self):
+    def test_map_only_returns_public_eligible_events_to_organizers(self):
         public_event = self.create_event(
             title="Public Map Event",
             venue_latitude="26.846700",
@@ -3083,6 +3083,32 @@ class EventDiscoveryAPITests(APITestCase):
             moderation_status=Event.ModerationStatus.PENDING,
             venue_latitude="26.850000",
             venue_longitude="80.950000",
+        )
+
+        self.create_event(
+            title="Rejected Map Event",
+            status=Event.Status.DRAFT,
+            moderation_status=Event.ModerationStatus.REJECTED,
+            venue_latitude="26.851000",
+            venue_longitude="80.951000",
+        )
+        self.create_event(
+            title="Cancelled Map Event",
+            status=Event.Status.CANCELLED,
+            venue_latitude="26.852000",
+            venue_longitude="80.952000",
+        )
+        self.create_event(
+            title="Archived Map Event",
+            status=Event.Status.ARCHIVED,
+            venue_latitude="26.853000",
+            venue_longitude="80.953000",
+        )
+        self.create_event(
+            title="Online Map Event",
+            format=Event.Format.ONLINE,
+            venue_latitude="26.854000",
+            venue_longitude="80.954000",
         )
 
         viewport = {
@@ -3124,7 +3150,110 @@ class EventDiscoveryAPITests(APITestCase):
         }
 
         self.assertIn(str(public_event.pk), owner_ids)
-        self.assertIn(str(pending_event.pk), owner_ids)
+        self.assertNotIn(str(pending_event.pk), owner_ids)
+
+        self.authenticate(self.staff)
+        staff_response = self.client.get(
+            "/api/events/map/",
+            viewport,
+        )
+        self.assertEqual(staff_response.status_code, 200)
+        staff_ids = {item["id"] for item in staff_response.data["results"]}
+        self.assertIn(str(public_event.pk), staff_ids)
+        self.assertNotIn(str(pending_event.pk), staff_ids)
+
+    def test_map_searches_venue_address_and_filters_by_date_range(self):
+        matching_event = self.create_event(
+            title="Riverfront Gathering",
+            venue_address="55 Riverfront Lane",
+            starts_at=self.starts_at,
+            venue_latitude="26.846700",
+            venue_longitude="80.946200",
+        )
+        self.create_event(
+            title="Another Riverfront Gathering",
+            venue_address="55 Riverfront Lane",
+            starts_at=self.starts_at + timedelta(days=14),
+            venue_latitude="26.846700",
+            venue_longitude="80.946200",
+        )
+        self.authenticate(self.non_member)
+
+        response = self.client.get(
+            "/api/events/map/",
+            {
+                "south": "26.7",
+                "west": "80.7",
+                "north": "27.0",
+                "east": "81.2",
+                "search": "Riverfront Lane",
+                "date_from": (self.starts_at.date() - timedelta(days=1)).isoformat(),
+                "date_to": (self.starts_at.date() + timedelta(days=1)).isoformat(),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(
+            [item["id"] for item in response.data["results"]],
+            [str(matching_event.pk)],
+        )
+
+    def test_map_rejects_invalid_or_reversed_date_ranges(self):
+        self.authenticate(self.non_member)
+        base_params = {
+            "south": "26.7",
+            "west": "80.7",
+            "north": "27.0",
+            "east": "81.2",
+        }
+
+        invalid_ranges = [
+            {"date_from": "not-a-date"},
+            {"date_to": "2027-02-30"},
+            {"date_from": "2027-01-02", "date_to": "2027-01-01"},
+        ]
+        for date_range in invalid_ranges:
+            with self.subTest(date_range=date_range):
+                response = self.client.get(
+                    "/api/events/map/",
+                    {**base_params, **date_range},
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+
+    def test_map_supports_antimeridian_crossing_viewports(self):
+        east_event = self.create_event(
+            title="East Dateline Event",
+            venue_latitude="0",
+            venue_longitude="179.5",
+        )
+        west_event = self.create_event(
+            title="West Dateline Event",
+            venue_latitude="0",
+            venue_longitude="-179.5",
+        )
+        self.create_event(
+            title="Midpoint Event",
+            venue_latitude="0",
+            venue_longitude="0",
+        )
+        self.authenticate(self.non_member)
+
+        response = self.client.get(
+            "/api/events/map/",
+            {
+                "south": "-10",
+                "west": "170",
+                "north": "10",
+                "east": "-170",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        returned_ids = {item["id"] for item in response.data["results"]}
+        self.assertEqual(
+            returned_ids,
+            {str(east_event.pk), str(west_event.pk)},
+        )
 
     def test_map_limits_results_to_200_markers(self):
         for index in range(201):

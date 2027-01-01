@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
 import { eventsApi, type Event, type EventReportCategory } from '../../services/eventsApi'
+import { parseVenueCoordinates } from './components/venueCoordinates'
 import './event-detail.css'
 
 function formatDateTime(value: string | null, options: Intl.DateTimeFormatOptions) {
@@ -62,6 +63,15 @@ export default function EventDetailPage() {
 
   const dateOptions: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }
   const timeOptions: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }
+  const venueCoordinates = event.format === 'online'
+    ? null
+    : parseVenueCoordinates(event.venue_latitude, event.venue_longitude)
+  const venueMapUrl = venueCoordinates
+    ? `https://www.openstreetmap.org/?mlat=${venueCoordinates.latitude}&mlon=${venueCoordinates.longitude}#map=17/${venueCoordinates.latitude}/${venueCoordinates.longitude}`
+    : ''
+  const venueDirectionsUrl = venueCoordinates
+    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${venueCoordinates.latitude},${venueCoordinates.longitude}`)}`
+    : ''
 
   async function toggleRegistration() {
     if (!event || registrationBusy) return
@@ -176,6 +186,22 @@ export default function EventDetailPage() {
             <div><dt>Ends</dt><dd>{formatDateTime(event.ends_at, dateOptions)}{event.ends_at && ` · ${formatDateTime(event.ends_at, timeOptions)}`}</dd></div>
             <div><dt>Location</dt><dd>{event.format === 'online' ? 'Online' : [event.venue_name, event.city].filter(Boolean).join(', ') || 'To be announced'}</dd></div>
             {event.venue_address && <div><dt>Address</dt><dd>{event.venue_address}</dd></div>}
+            {venueCoordinates && (
+              <div>
+                <dt>Map location</dt>
+                <dd>
+                  {venueCoordinates.latitude.toFixed(6)}, {venueCoordinates.longitude.toFixed(6)}
+                  <div className="event-detail-map-actions">
+                    <a href={venueMapUrl} target="_blank" rel="noopener noreferrer">
+                      View on OpenStreetMap
+                    </a>
+                    <a href={venueDirectionsUrl} target="_blank" rel="noopener noreferrer">
+                      Get directions
+                    </a>
+                  </div>
+                </dd>
+              </div>
+            )}
             {event.official_source_url && (
               <div>
                 <dt>Official source</dt>

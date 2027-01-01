@@ -68,6 +68,8 @@ export interface EventMapParams {
   category?: EventCategory
   city?: string
   format?: EventFormat
+  date_from?: string
+  date_to?: string
   upcoming?: boolean
   hub_id?: string
 }

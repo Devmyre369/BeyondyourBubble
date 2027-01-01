@@ -34,6 +34,7 @@ import {
   getEventCoordinates,
   getGeocodedEvents,
   getMapResultState,
+  normalizeMapViewport,
   type DiscoverFilters,
   type EventMapViewport,
 } from './discoverUtils'
@@ -63,7 +64,6 @@ const CATEGORIES: { value: EventCategory; label: string }[] = [
 
 const FORMATS: { value: EventFormat; label: string }[] = [
   { value: 'offline', label: 'Offline' },
-  { value: 'online', label: 'Online' },
   { value: 'hybrid', label: 'Hybrid' },
 ]
 
@@ -72,6 +72,8 @@ const INITIAL_FILTERS: DiscoverFilters = {
   category: '',
   city: '',
   format: '',
+  dateFrom: '',
+  dateTo: '',
   upcoming: false,
   hubId: '',
 }
@@ -91,12 +93,12 @@ interface MapData {
 }
 
 function viewportFromBounds(bounds: LatLngBounds): EventMapViewport {
-  return {
+  return normalizeMapViewport({
     south: bounds.getSouth(),
     west: bounds.getWest(),
     north: bounds.getNorth(),
     east: bounds.getEast(),
-  }
+  })
 }
 
 function sameViewport(
@@ -208,6 +210,7 @@ function DiscoverEventMarker({
             {[event.venue_name, event.city].filter(Boolean).join(' · ') ||
               'Location details coming soon'}
           </p>
+          {event.venue_address && <p>{event.venue_address}</p>}
           <Link to={`/events/${encodeURIComponent(event.id)}`}>
             View event details <span aria-hidden="true">→</span>
           </Link>
@@ -351,6 +354,7 @@ export default function DiscoverPage() {
     Number(Boolean(filters.category)) +
     Number(Boolean(filters.city.trim())) +
     Number(Boolean(filters.format)) +
+    Number(Boolean(filters.dateFrom || filters.dateTo)) +
     Number(filters.upcoming) +
     Number(Boolean(filters.hubId))
 
@@ -374,9 +378,9 @@ export default function DiscoverPage() {
     <main className="discover-page" aria-labelledby="discover-title">
       <header className="discover-header">
         <div className="discover-heading">
-          <span className="discover-eyebrow">DISCOVER</span>
-          <h1 id="discover-title">Events on the map</h1>
-          <p>Explore what’s happening in Lucknow and beyond.</p>
+          <span className="discover-eyebrow">BYB MAP</span>
+          <h1 id="discover-title">Explore events by location</h1>
+          <p>Find public events, venues, and directions on the map.</p>
         </div>
 
         <div className="discover-toolbar">
@@ -389,7 +393,7 @@ export default function DiscoverPage() {
             <input
               type="search"
               value={filters.search}
-              placeholder="Search events"
+              placeholder="Search event, venue, or address"
               onChange={(event) =>
                 updateFilter('search', event.currentTarget.value)
               }
@@ -473,6 +477,30 @@ export default function DiscoverPage() {
                   </option>
                 ))}
               </select>
+            </label>
+
+            <label>
+              From
+              <input
+                type="date"
+                max={filters.dateTo || undefined}
+                value={filters.dateFrom}
+                onChange={(event) =>
+                  updateFilter('dateFrom', event.currentTarget.value)
+                }
+              />
+            </label>
+
+            <label>
+              Through
+              <input
+                type="date"
+                min={filters.dateFrom || undefined}
+                value={filters.dateTo}
+                onChange={(event) =>
+                  updateFilter('dateTo', event.currentTarget.value)
+                }
+              />
             </label>
 
             <div className="discover-organizer-filter">

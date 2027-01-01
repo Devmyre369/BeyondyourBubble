@@ -233,10 +233,12 @@ function ProfileStatistics({
   basePath,
   statistics,
   error,
+  isOwner,
 }: {
   basePath: string
   statistics: ProfileStatisticsData | null
   error: string
+  isOwner: boolean
 }) {
   if (!statistics) {
     return error ? (
@@ -289,7 +291,7 @@ function ProfileStatistics({
     },
     {
       key: 'clubs',
-      title: 'Your Clubs',
+      title: isOwner ? 'Your Clubs' : 'Clubs',
       items: clubItems,
     },
   ]
@@ -298,7 +300,7 @@ function ProfileStatistics({
     <section className="vibespace-statistics" aria-label="Profile activity">
       <h2 className="vibespace-statistics-heading">
         <span aria-hidden="true">⌁</span>
-        Your Activity
+        {isOwner ? 'Your Activity' : 'Activity'}
       </h2>
 
       <div className="vibespace-statistics-groups">
@@ -460,6 +462,7 @@ export default function VibeSpaceProfile({
         basePath={basePath}
         statistics={statistics}
         error={statisticsError}
+        isOwner={isOwner}
       />
 
       {showAbout && <ProfileAbout profile={profile} />}
@@ -507,9 +510,13 @@ export default function VibeSpaceProfile({
 
           {isMomentsSection && (
             <VibeSpaceContent
-              key={`${profile.username}:moments`}
+              key={`${profile.username}:${section}`}
               username={profile.username}
-              section="posts"
+              section={
+                section === 'vibes' || section === 'moments'
+                  ? section
+                  : 'posts'
+              }
               isOwner={isOwner}
             />
           )}

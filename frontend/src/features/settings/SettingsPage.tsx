@@ -12,6 +12,7 @@ import api from '../../services/api'
 import profileApi, {
   type ProfileVisibility,
 } from '../../services/profileApi'
+import BackButton from '../../components/navigation/BackButton'
 import './settings.css'
 
 type ThemeMode = 'dark' | 'light' | 'system'
@@ -549,12 +550,15 @@ export default function SettingsPage() {
   return (
     <main className="settings-page">
       <header className="settings-header">
-        <div>
-          <span className="settings-eyebrow">
-            BEYOND YOUR BUBBLE
-          </span>
-          <h1>Settings</h1>
-          <p>Manage your preferences, privacy, and account security.</p>
+        <div className="settings-header-main">
+          <BackButton fallbackTo="/profile" />
+          <div>
+            <span className="settings-eyebrow">
+              BEYOND YOUR BUBBLE
+            </span>
+            <h1>Settings</h1>
+            <p>Manage your preferences, privacy, and account security.</p>
+          </div>
         </div>
       </header>
 

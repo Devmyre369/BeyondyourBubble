@@ -1,5 +1,5 @@
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from unittest.mock import patch
 from accounts.models import Notification, UserSettings
 from accounts.models import Profile
@@ -3256,6 +3256,166 @@ class EventDiscoveryAPITests(APITestCase):
         self.assertEqual(
             [item["id"] for item in response.data["results"]],
             [str(matching_event.pk)],
+        )
+
+    def test_map_date_range_matches_discovery_for_overlapping_multiday_events(self):
+        first_day = timezone.localtime(self.starts_at).date()
+        last_day = first_day + timedelta(days=1)
+
+        def at(day, hour=12):
+            return timezone.make_aware(datetime.combine(day, time(hour=hour)))
+
+        coordinates = {
+            "venue_latitude": "26.846700",
+            "venue_longitude": "80.946200",
+        }
+        expected_events = [
+            self.create_event(
+                title="Within Date Range",
+                starts_at=at(first_day),
+                ends_at=at(last_day),
+                **coordinates,
+            ),
+            self.create_event(
+                title="Started Before Date Range",
+                starts_at=at(first_day - timedelta(days=1)),
+                ends_at=at(first_day + timedelta(days=1)),
+                **coordinates,
+            ),
+            self.create_event(
+                title="Ends After Date Range",
+                starts_at=at(last_day),
+                ends_at=at(last_day + timedelta(days=2)),
+                **coordinates,
+            ),
+        ]
+        self.create_event(
+            title="Entirely Before Date Range",
+            starts_at=at(first_day - timedelta(days=3)),
+            ends_at=at(first_day - timedelta(days=2)),
+            **coordinates,
+        )
+        self.create_event(
+            title="Entirely After Date Range",
+            starts_at=at(last_day + timedelta(days=1)),
+            ends_at=at(last_day + timedelta(days=2)),
+            **coordinates,
+        )
+
+        self.authenticate(self.non_member)
+        date_params = {
+            "date_from": first_day.isoformat(),
+            "date_to": last_day.isoformat(),
+        }
+        viewport_params = {
+            "south": "26.7",
+            "west": "80.7",
+            "north": "27.0",
+            "east": "81.2",
+            **date_params,
+        }
+        map_response = self.client.get(
+            "/api/events/map/",
+            viewport_params,
+        )
+        discovery_response = self.client.get(
+            "/api/events/",
+            {**date_params, "page_size": 50},
+        )
+
+        self.assertEqual(map_response.status_code, 200, map_response.data)
+        self.assertEqual(
+            discovery_response.status_code,
+            200,
+            discovery_response.data,
+        )
+        expected_ids = {str(event.pk) for event in expected_events}
+        map_ids = {
+            event["id"] for event in map_response.data["results"]
+        }
+        discovery_ids = {
+            event["id"] for event in discovery_response.data["results"]
+        }
+        self.assertEqual(map_ids, expected_ids)
+        self.assertEqual(discovery_ids, expected_ids)
+
+    def test_map_single_day_range_respects_local_timezone_boundaries(self):
+        selected_day = timezone.localtime(self.starts_at).date()
+        local_midnight = timezone.make_aware(
+            datetime.combine(selected_day, time.min)
+        )
+        previous_day_event = self.create_event(
+            title="Ends At Local Midnight",
+            starts_at=local_midnight - timedelta(days=1),
+            ends_at=local_midnight,
+            venue_latitude="26.846700",
+            venue_longitude="80.946200",
+        )
+        within_day_event = self.create_event(
+            title="Within Single Local Day",
+            starts_at=local_midnight,
+            ends_at=local_midnight + timedelta(hours=1),
+            venue_latitude="26.846700",
+            venue_longitude="80.946200",
+        )
+        self.create_event(
+            title="Ended Before Local Midnight",
+            starts_at=local_midnight - timedelta(days=1),
+            ends_at=local_midnight - timedelta(microseconds=1),
+            venue_latitude="26.846700",
+            venue_longitude="80.946200",
+        )
+        self.create_event(
+            title="Starts After Selected Local Day",
+            starts_at=local_midnight + timedelta(days=1),
+            ends_at=local_midnight + timedelta(days=1, hours=1),
+            venue_latitude="26.846700",
+            venue_longitude="80.946200",
+        )
+
+        self.assertEqual(
+            timezone.localtime(previous_day_event.ends_at).date(),
+            selected_day,
+        )
+        self.assertEqual(
+            timezone.localtime(within_day_event.starts_at).date(),
+            selected_day,
+        )
+
+        self.authenticate(self.non_member)
+        date_params = {
+            "date_from": selected_day.isoformat(),
+            "date_to": selected_day.isoformat(),
+        }
+        map_response = self.client.get(
+            "/api/events/map/",
+            {
+                "south": "26.7",
+                "west": "80.7",
+                "north": "27.0",
+                "east": "81.2",
+                **date_params,
+            },
+        )
+        discovery_response = self.client.get("/api/events/", date_params)
+
+        self.assertEqual(map_response.status_code, 200, map_response.data)
+        self.assertEqual(
+            discovery_response.status_code,
+            200,
+            discovery_response.data,
+        )
+        expected_ids = {
+            str(previous_day_event.pk),
+            str(within_day_event.pk),
+        }
+        self.assertEqual(
+            {event["id"] for event in map_response.data["results"]},
+            expected_ids,
+        )
+        self.assertEqual(
+            {event["id"] for event in discovery_response.data["results"]},
+            expected_ids,
         )
 
     def test_map_rejects_invalid_or_reversed_date_ranges(self):

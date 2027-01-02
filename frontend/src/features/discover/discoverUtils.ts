@@ -46,6 +46,13 @@ export interface DiscoverFilters {
   hubId: string
 }
 
+export function getMapModeEventSelectionHandler(
+  view: 'map' | 'list',
+  onSelect: (event: Event) => void,
+) {
+  return view === 'map' ? onSelect : undefined
+}
+
 export function updateMapFiltersSearch(
   search: string,
   filters: DiscoverFilters,

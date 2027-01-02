@@ -5,6 +5,7 @@ import {
   buildEventMapParams,
   createMapRequestGate,
   getGeocodedEvents,
+  getMapModeEventSelectionHandler,
   getMapResultState,
   normalizeMapViewport,
   updateMapFiltersSearch,
@@ -120,6 +121,28 @@ test('filters events without a valid coordinate pair from map results', () => {
   ]
 
   assert.deepEqual(getGeocodedEvents(events), [events[0]])
+})
+
+test('Map mode keeps event-card selection connected to marker selection', () => {
+  const event = { id: 'event-42' }
+  let selectedEvent
+  const selectEvent = (selected) => {
+    selectedEvent = selected
+  }
+
+  const onSelect = getMapModeEventSelectionHandler('map', selectEvent)
+  assert.equal(onSelect, selectEvent)
+  onSelect(event)
+  assert.equal(selectedEvent, event)
+})
+
+test('List mode removes map selection so EventCard can use its detail link', () => {
+  const selectEvent = () => {}
+
+  assert.equal(
+    getMapModeEventSelectionHandler('list', selectEvent),
+    undefined,
+  )
 })
 
 test('normalizes global viewports and preserves antimeridian crossings', () => {

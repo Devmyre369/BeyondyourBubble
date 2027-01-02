@@ -361,11 +361,6 @@ class EventMapView(EventDiscoveryListCreateView):
                 | Q(venue_longitude__lte=east)
             )
 
-        if date_from:
-            queryset = queryset.filter(starts_at__date__gte=date_from)
-        if date_to:
-            queryset = queryset.filter(starts_at__date__lte=date_to)
-
         return queryset
 
     def list(self, request, *args, **kwargs):

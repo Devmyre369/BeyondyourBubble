@@ -38,6 +38,7 @@ import {
   createMapRequestGate,
   getEventCoordinates,
   getGeocodedEvents,
+  getMapModeEventSelectionHandler,
   getMapResultState,
   normalizeMapViewport,
   updateMapFiltersSearch,
@@ -325,6 +326,7 @@ export default function DiscoverPage() {
   const [retryCount, setRetryCount] = useState(0)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [mobileView, setMobileView] = useState<'map' | 'list'>('map')
+  const [resultsPanelCollapsed, setResultsPanelCollapsed] = useState(false)
   const [organizerSearch, setOrganizerSearch] = useState('')
   const [organizers, setOrganizers] = useState<HubListItem[]>([])
   const [selectedOrganizer, setSelectedOrganizer] =
@@ -465,6 +467,8 @@ export default function DiscoverPage() {
     mapData.events.length,
     mapData.truncated,
   )
+  const isResultsPanelCollapsed =
+    resultsPanelCollapsed && mobileView === 'map'
   const activeFilterCount =
     Number(Boolean(filters.search.trim())) +
     Number(Boolean(categoryFromUrl)) +
@@ -542,7 +546,10 @@ export default function DiscoverPage() {
   }
 
   return (
-    <main className="discover-page" aria-labelledby="discover-title">
+    <main
+      className={`discover-page is-${mobileView}-view`}
+      aria-labelledby="discover-title"
+    >
       <header className="discover-header">
         <div className="discover-heading">
           <span className="discover-eyebrow">BYB MAP</span>
@@ -824,11 +831,11 @@ export default function DiscoverPage() {
         </section>
 
         <section
-          className="discover-results-panel"
+          className={`discover-results-panel${isResultsPanelCollapsed ? ' is-collapsed' : ''}`}
           aria-label="Events in the current map area"
         >
           <div className="discover-results-heading">
-            <div>
+            <div className="discover-results-title">
               <strong>Events in this area</strong>
               <span>
                 {mapData.loading
@@ -838,71 +845,108 @@ export default function DiscoverPage() {
                     }`}
               </span>
             </div>
+            <button
+              type="button"
+              className="discover-results-toggle"
+              aria-label={
+                isResultsPanelCollapsed
+                  ? 'Expand event results'
+                  : 'Collapse event results'
+              }
+              aria-expanded={!isResultsPanelCollapsed}
+              aria-controls="discover-results-content"
+              onClick={() =>
+                setResultsPanelCollapsed((collapsed) => !collapsed)
+              }
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path
+                  d={
+                    isResultsPanelCollapsed
+                      ? 'm8 4 6 6-6 6'
+                      : 'm12 4-6 6 6 6'
+                  }
+                />
+              </svg>
+            </button>
           </div>
 
-          {mapData.truncated && (
-            <p className="discover-truncated-note" role="status">
-              Showing up to 200 mapped events. Zoom in to narrow the area and
-              see more precise results.
-            </p>
-          )}
+          <div
+            id="discover-results-content"
+            className="discover-results-content"
+            hidden={isResultsPanelCollapsed}
+          >
+            {mapData.truncated && (
+              <p className="discover-truncated-note" role="status">
+                Showing up to 200 mapped events. Zoom in to narrow the area and
+                see more precise results.
+              </p>
+            )}
 
-          {mapData.error && (
-            <div className="discover-error" role="alert">
-              <span>{mapData.error}</span>
-              <button
-                type="button"
-                onClick={() => setRetryCount((count) => count + 1)}
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
-          {mapData.loading && mapData.events.length === 0 && (
-            <div className="discover-state" role="status">
-              <span className="discover-spinner" aria-hidden="true" />
-              Finding events in this area…
-            </div>
-          )}
-
-          {mapData.events.length > 0 && (
-            <div className="discover-event-list">
-              {mapData.events.map((event) => (
-                <div
-                  className={`discover-event-card${
-                    event.id === selectedEventId ? ' is-selected' : ''
-                  }`}
-                  key={event.id}
+            {mapData.error && (
+              <div className="discover-error" role="alert">
+                <span>{mapData.error}</span>
+                <button
+                  type="button"
+                  onClick={() => setRetryCount((count) => count + 1)}
                 >
-                  <EventCard
-                    event={event}
-                    compact
-                    onSelect={selectEvent}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
-          {!mapData.loading &&
-            !mapData.error &&
-            (resultState === 'empty' || resultState === 'truncated-empty') && (
-              <div className="discover-state discover-empty-state" role="status">
-                <strong>No mapped events match this view</strong>
-                <p>
-                  Try moving the map or clearing filters. Events without map
-                  locations are still listed in the event catalogue.
-                </p>
-                <Link to="/events">Browse all events</Link>
+                  Retry
+                </button>
               </div>
             )}
 
-          {selectedEvent && (
-            <p className="discover-selection-status" role="status">
-              Selected: {selectedEvent.title}
-            </p>
-          )}
+            {mapData.loading && mapData.events.length === 0 && (
+              <div className="discover-state" role="status">
+                <span className="discover-spinner" aria-hidden="true" />
+                Finding events in this area…
+              </div>
+            )}
+
+            {mapData.events.length > 0 && (
+              <div className="discover-event-list">
+                {mapData.events.map((event) => (
+                  <div
+                    className={`discover-event-card${
+                      event.id === selectedEventId ? ' is-selected' : ''
+                    }`}
+                    key={event.id}
+                  >
+                    <EventCard
+                      event={event}
+                      compact
+                      onSelect={getMapModeEventSelectionHandler(
+                        mobileView,
+                        selectEvent,
+                      )}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {!mapData.loading &&
+              !mapData.error &&
+              (resultState === 'empty' ||
+                resultState === 'truncated-empty') && (
+                <div
+                  className="discover-state discover-empty-state"
+                  role="status"
+                >
+                  <strong>No mapped events match this view</strong>
+                  <p>
+                    Try moving the map or clearing filters. Events without map
+                    locations are still listed in the event catalogue.
+                  </p>
+                  <Link to="/events">Browse all events</Link>
+                </div>
+              )}
+
+            {selectedEvent && (
+              <p className="discover-selection-status" role="status">
+                Selected: {selectedEvent.title}
+              </p>
+            )}
+          </div>
         </section>
       </div>
     </main>

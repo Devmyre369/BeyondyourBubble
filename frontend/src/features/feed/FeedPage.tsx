@@ -2,7 +2,9 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
 } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -17,6 +19,13 @@ import vibespaceApi, {
 import PostActionIcon from '../vibespace/components/PostActionIcon'
 import FollowButton from '../profile/components/FollowButton'
 import UpcomingEventsSection from '../events/components/UpcomingEventsSection'
+import {
+  createFeedRequestGate,
+  getFeedPullDistance,
+  mergeFeedEntries,
+  FEED_PULL_REFRESH_THRESHOLD,
+  shouldRefreshFeedPull,
+} from './feedUtils'
 import './feed.css'
 
 const getKey = (entry: FeedEntry) =>
@@ -46,10 +55,20 @@ const createCountsMap = (items: FeedEntry[]): Record<string, PostCounts> =>
 export default function FeedPage() {
   const { user, isAuthenticated } = useAuth()
   const navigate = useNavigate()
+  const feedPageRef = useRef<HTMLDivElement>(null)
+  const feedRequestGate = useRef(createFeedRequestGate())
+  const pullGestureRef = useRef<{
+    identifier: number
+    startX: number
+    startY: number
+    deltaY: number
+  } | null>(null)
   const [entries, setEntries] = useState<FeedEntry[]>([])
   const [nextPage, setNextPage] = useState<number | null>(1)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [pullDistance, setPullDistance] = useState(0)
   const [error, setError] = useState('')
   const [likes, setLikes] = useState<Record<string, LikeState>>({})
   const [likeLoading, setLikeLoading] = useState<Record<string, boolean>>({})
@@ -72,13 +91,7 @@ export default function FeedPage() {
     append = false,
   ) => {
     setEntries((previous) =>
-      append
-        ? Array.from(
-            new Map(
-              [...previous, ...response.results].map((entry) => [getKey(entry), entry]),
-            ).values(),
-          )
-        : response.results,
+      mergeFeedEntries(previous, response.results, append),
     )
     setCounts((previous) =>
       append
@@ -88,10 +101,24 @@ export default function FeedPage() {
     setNextPage(response.next)
   }, [])
 
-  const loadFeed = useCallback(async (page: number, append = false) => {
+  const loadFeed = useCallback(async (
+    page: number,
+    append = false,
+    isRefresh = false,
+  ) => {
+    if (!feedRequestGate.current.tryStart()) {
+      if (isRefresh) setPullDistance(0)
+      return
+    }
+
     try {
       if (append) {
         setLoadingMore(true)
+      } else if (isRefresh) {
+        setRefreshing(true)
+        if (window.matchMedia('(max-width: 850px)').matches) {
+          setPullDistance((current) => current || 44)
+        }
       } else {
         setLoading(true)
       }
@@ -105,10 +132,167 @@ export default function FeedPage() {
       console.error('Feed loading failed:', err)
       setError('Unable to load your feed. Please try again.')
     } finally {
-      setLoading(false)
-      setLoadingMore(false)
+      if (append) {
+        setLoadingMore(false)
+      } else if (isRefresh) {
+        setRefreshing(false)
+        setPullDistance(0)
+      } else {
+        setLoading(false)
+      }
+      feedRequestGate.current.finish()
     }
   }, [applyFeedResponse])
+
+  useEffect(() => {
+    const root = document.documentElement
+    const mobileQuery = window.matchMedia('(max-width: 850px)')
+    const updateOverscrollBehavior = () => {
+      root.classList.toggle('feed-pull-refresh-enabled', mobileQuery.matches)
+    }
+
+    updateOverscrollBehavior()
+    mobileQuery.addEventListener('change', updateOverscrollBehavior)
+
+    return () => {
+      mobileQuery.removeEventListener('change', updateOverscrollBehavior)
+      root.classList.remove('feed-pull-refresh-enabled')
+    }
+  }, [])
+
+  useEffect(() => {
+    const root = feedPageRef.current
+    const mobileQuery = window.matchMedia('(max-width: 850px)')
+    if (!root) return
+
+    const isAtTop = () =>
+      window.scrollY <= 0 &&
+      (document.scrollingElement?.scrollTop ?? 0) <= 0
+
+    const isExcludedTarget = (target: EventTarget | null) => {
+      const element =
+        target instanceof Element
+          ? target
+          : target instanceof Node
+            ? target.parentElement
+            : null
+      if (!element || !root.contains(element)) return true
+
+      if (
+        element.closest(
+          'a, button, input, textarea, select, label, img, video, audio, [role="button"], [contenteditable="true"], .feed-post-actions, .feed-card-header, .byb-mobile-category-navigation, .byb-mobile-navigation, .byb-create-toolbar',
+        )
+      ) {
+        return true
+      }
+
+      for (
+        let ancestor: Element | null = element;
+        ancestor && root.contains(ancestor);
+        ancestor = ancestor.parentElement
+      ) {
+        const style = window.getComputedStyle(ancestor)
+        if (
+          ancestor.scrollWidth > ancestor.clientWidth &&
+          /(auto|scroll)/.test(style.overflowX)
+        ) {
+          return true
+        }
+      }
+
+      return false
+    }
+
+    const resetPullGesture = () => {
+      pullGestureRef.current = null
+      setPullDistance(0)
+    }
+
+    const handleTouchStart = (event: TouchEvent) => {
+      if (
+        !mobileQuery.matches ||
+        event.touches.length !== 1 ||
+        refreshing ||
+        loading ||
+        loadingMore ||
+        !isAtTop() ||
+        isExcludedTarget(event.target)
+      ) {
+        pullGestureRef.current = null
+        return
+      }
+
+      const touch = event.touches[0]
+      pullGestureRef.current = {
+        identifier: touch.identifier,
+        startX: touch.clientX,
+        startY: touch.clientY,
+        deltaY: 0,
+      }
+    }
+
+    const handleTouchMove = (event: TouchEvent) => {
+      const gesture = pullGestureRef.current
+      if (!gesture) return
+
+      if (event.touches.length !== 1) {
+        resetPullGesture()
+        return
+      }
+
+      const touch = Array.from(event.touches).find(
+        (activeTouch) => activeTouch.identifier === gesture.identifier,
+      )
+      if (!touch) {
+        resetPullGesture()
+        return
+      }
+
+      const deltaX = touch.clientX - gesture.startX
+      const deltaY = touch.clientY - gesture.startY
+      const distance = getFeedPullDistance(deltaX, deltaY)
+      if (distance === null || !isAtTop()) {
+        resetPullGesture()
+        return
+      }
+
+      gesture.deltaY = deltaY
+      if (deltaY > 8 && event.cancelable) event.preventDefault()
+      setPullDistance(distance)
+    }
+
+    const handleTouchEnd = () => {
+      const gesture = pullGestureRef.current
+      pullGestureRef.current = null
+
+      if (
+        gesture &&
+        shouldRefreshFeedPull(gesture.deltaY) &&
+        isAtTop()
+      ) {
+        setPullDistance(44)
+        void loadFeed(1, false, true)
+      } else {
+        setPullDistance(0)
+      }
+    }
+
+    const handleTouchCancel = () => {
+      resetPullGesture()
+    }
+
+    root.addEventListener('touchstart', handleTouchStart, { passive: true })
+    root.addEventListener('touchend', handleTouchEnd, { passive: true })
+    root.addEventListener('touchcancel', handleTouchCancel, { passive: true })
+    root.addEventListener('touchmove', handleTouchMove, { passive: false })
+
+    return () => {
+      root.removeEventListener('touchstart', handleTouchStart)
+      root.removeEventListener('touchend', handleTouchEnd)
+      root.removeEventListener('touchcancel', handleTouchCancel)
+      root.removeEventListener('touchmove', handleTouchMove)
+    }
+  }, [loadFeed, loading, loadingMore, refreshing])
 
   useEffect(() => {
     let active = true
@@ -461,7 +645,30 @@ export default function FeedPage() {
   }
 
   return (
-    <div className="feed-page">
+    <div
+      className="feed-page"
+      ref={feedPageRef}
+      data-pull-active={pullDistance > 0 ? 'true' : undefined}
+      style={{
+        '--feed-pull-distance': `${pullDistance}px`,
+      } as CSSProperties}
+    >
+      <div
+        className={`feed-pull-indicator${pullDistance >= FEED_PULL_REFRESH_THRESHOLD * 0.65 ? ' is-armed' : ''}${refreshing ? ' is-refreshing' : ''}`}
+        role="status"
+        aria-hidden={pullDistance === 0 && !refreshing}
+        aria-live="polite"
+      >
+        <span className="feed-pull-spinner" aria-hidden="true" />
+        <span>
+          {refreshing
+            ? 'Refreshing feed...'
+            : pullDistance >= FEED_PULL_REFRESH_THRESHOLD * 0.65
+              ? 'Release to refresh'
+              : 'Pull to refresh'}
+        </span>
+      </div>
+
       <header className="feed-header">
         <div className="feed-search-intro">
           <span className="feed-search-eyebrow">FEED</span>
@@ -469,10 +676,10 @@ export default function FeedPage() {
         <button
           className="feed-refresh"
           type="button"
-          onClick={() => void loadFeed(1)}
-          disabled={loading || loadingMore}
+          onClick={() => void loadFeed(1, false, true)}
+          disabled={loading || loadingMore || refreshing}
         >
-          Refresh feed
+          {refreshing ? 'Refreshing...' : 'Refresh feed'}
         </button>
       </header>
 
@@ -519,7 +726,10 @@ export default function FeedPage() {
       {!loading && error && (
         <div className="feed-error" role="alert">
           <p>{error}</p>
-          <button type="button" onClick={() => loadFeed(1)}>
+          <button
+            type="button"
+            onClick={() => loadFeed(1, false, entries.length > 0)}
+          >
             Try again
           </button>
         </div>

@@ -1,10 +1,94 @@
 
 .feed-page {
+  position: relative;
   width: 100%;
   max-width: 760px;
   margin: 0 auto;
   padding: 34px 28px 70px;
   color: var(--byb-text);
+}
+
+html.feed-pull-refresh-enabled {
+  overscroll-behavior-y: contain;
+}
+
+.feed-page > :not(.feed-pull-indicator) {
+  transition: transform 160ms ease;
+}
+
+.feed-page[data-pull-active="true"] > :not(.feed-pull-indicator) {
+  transform: translateY(var(--feed-pull-distance));
+}
+
+.feed-pull-indicator {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  color: var(--byb-text-secondary);
+  background: var(--byb-surface);
+  border: 1px solid var(--byb-border);
+  border-radius: var(--byb-radius-full);
+  box-shadow: var(--byb-shadow-sm);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, calc(var(--feed-pull-distance, 0px) - 42px));
+  transition:
+    transform 90ms ease-out,
+    opacity 140ms ease;
+}
+
+.feed-pull-indicator[aria-hidden="false"] {
+  opacity: 1;
+}
+
+.feed-pull-indicator.is-armed {
+  color: var(--byb-crimson-hover);
+  border-color: var(--byb-crimson-border);
+}
+
+.feed-pull-spinner {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  border: 2px solid var(--byb-plum-border);
+  border-top-color: var(--byb-crimson);
+  border-radius: 50%;
+  transform: rotate(-45deg);
+}
+
+.feed-pull-indicator.is-refreshing .feed-pull-spinner {
+  animation: feed-pull-spin 700ms linear infinite;
+}
+
+@keyframes feed-pull-spin {
+  to {
+    transform: rotate(315deg);
+  }
+}
+
+@media (min-width: 851px) {
+  .feed-pull-indicator {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-page > :not(.feed-pull-indicator),
+  .feed-pull-indicator {
+    transition-duration: 0.01ms;
+  }
+
+  .feed-pull-indicator.is-refreshing .feed-pull-spinner {
+    animation: none;
+  }
 }
 
 /* Light theme surfaces and copy for the feed and saved posts. */
@@ -1113,6 +1197,27 @@
     display: none;
   }
 
+  .feed-refresh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .feed-refresh:focus-visible {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: 9px 13px;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+  }
+
   .feed-clubs-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1196,8 +1301,6 @@
     margin-bottom: 21px;
     padding-bottom: 17px;
   }
-
-  .feed-refresh { align-self: flex-end; }
 
   .feed-header h1 {
     font-size: 23px;
